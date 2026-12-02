@@ -261,3 +261,23 @@ async function verifySeal(id) {
   catch (e) { toast(e.message, true); }
 }
 function setEvent(id) { S.ev = id; try { localStorage.setItem('thatha_event', id); } catch (_) {} renderView(); renderChrome(); }
+
+// ---------------- Profile picture & personal preferences ----------------
+function avatarHTML(p, cls = '', attrs = '') {
+  const img = p?.avatar_url || '';
+  return `<div class="avatar ${cls}" ${img ? `data-img="${esc(img)}"` : ''} ${attrs}>${esc(initials(p?.full_name))}</div>`;
+}
+const PREF_DEFAULTS = { start: 'dashboard', currency: 'ZAR', text: 'normal', density: 'comfortable', motion: true, notify: {} };
+function prefs() { const p = Object.assign({}, PREF_DEFAULTS, S.me?.prefs || {}); p.notify = Object.assign({}, S.me?.prefs?.notify || {}); return p; }
+async function savePrefs(patch, msg) {
+  const next = Object.assign({}, S.me?.prefs || {}, patch);
+  if (patch.notify) next.notify = Object.assign({}, S.me?.prefs?.notify || {}, patch.notify);
+  S.me.prefs = next; applyPrefs();
+  try { await S.api.updateMyProfile({ prefs: next }); if (msg) toast(msg); } catch (e) { toast(e.message || String(e), true); }
+}
+function applyPrefs(first = false) {
+  const p = prefs(), root = document.documentElement;
+  root.dataset.text = p.text; root.dataset.density = p.density;
+  const mt = $('#motion-toggle'); if (mt && mt.checked !== !!p.motion) { mt.checked = !!p.motion; mt.onchange?.(); }
+  if (first && p.currency && p.currency !== S.cur) { const b = $(`#currency-switcher button[data-curr="${p.currency}"]`); b?.click(); }
+}

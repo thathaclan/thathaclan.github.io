@@ -50,6 +50,9 @@ function createSupabaseApi(url, key, siteUrl) {
     async signOut() { await sb.auth.signOut(); },
     async resetPassword(email) { unwrap(await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: siteUrl || undefined })); },
     async changePassword(pw) { unwrap(await sb.auth.updateUser({ password: pw })); },
+    async changeEmail(email) { unwrap(await sb.auth.updateUser({ email }, { emailRedirectTo: siteUrl || location.origin + location.pathname })); },
+    async signOutEverywhere() { await sb.auth.signOut({ scope: 'global' }); },
+    async sessionInfo() { const { data } = await sb.auth.getUser(); const u = data?.user; return u ? { email: u.email, new_email: u.new_email || null, last_sign_in_at: u.last_sign_in_at, created_at: u.created_at } : null; },
     async myProfile() {
       const id = await uid(); if (!id) return null;
       return unwrap(await sb.from('profiles').select('*').eq('id', id).maybeSingle());

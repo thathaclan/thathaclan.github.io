@@ -13,7 +13,16 @@ const ICONS = {
   members: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.6.2 4.5 1.9 5.2 4.9"/>',
   console: '<path d="M12 2l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 14.4 7.2 17l.9-5.4L4.2 7.7l5.4-.8z"/>',
   profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
-  more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'
+  more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  palette: '<circle cx="13.5" cy="6.5" r="1.3"/><circle cx="17.5" cy="10.5" r="1.3"/><circle cx="8.5" cy="7.5" r="1.3"/><circle cx="6.5" cy="12.5" r="1.3"/><path d="M12 2a10 10 0 0 0 0 20c1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.7 1.7-1.7h2A5.6 5.6 0 0 0 22 10.6C22 5.8 17.5 2 12 2z"/>',
+  sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+  help: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
 };
 const NAV = [
   { sec: 'Clan' },
@@ -27,9 +36,9 @@ const NAV = [
   { id: 'members', label: 'Members & Approvals', min: 2 },
   { id: 'console', label: 'Super Console', min: 4, label4: 'Clan Administration' },
   { sec: 'You' },
-  { id: 'profile', label: 'Profile & Themes', min: 1 }
+  { id: 'settings', label: 'Settings', min: 1 }
 ];
-const TITLES = { dashboard: 'Dashboard', events: 'Events & History', lineage: 'Family Tree', ledger: 'Contributions', reports: 'Reports', confirm: 'Confirm Payments', members: 'Members', console: 'Super Console', profile: 'Profile & Themes' };
+const TITLES = { dashboard: 'Dashboard', events: 'Events & History', lineage: 'Family Tree', ledger: 'Contributions', reports: 'Reports', confirm: 'Confirm Payments', members: 'Members', console: 'Super Console', settings: 'Settings' };
 
 // ---------------- Connection ----------------
 // Built-in settings come encoded from config.js and are never shown on screen.
@@ -174,7 +183,7 @@ function renderSignIn(a, tab) {
 async function doSignIn(form, demoEmail) {
   const f = form ? formData(form) : { email: demoEmail, password: 'demo1234' };
   const msg = $('#auth-msg');
-  try { if (msg) msg.innerHTML = ''; await S.api.signIn(f.email, f.password); await refresh(); if (S.me?.status === 'approved') { toast(`Welcome, ${S.me.full_name}`); go('dashboard'); } }
+  try { if (msg) msg.innerHTML = ''; await S.api.signIn(f.email, f.password); await refresh(); if (S.me?.status === 'approved') { toast(`Welcome, ${S.me.full_name}`); applyPrefs(true); go(prefs().start || 'dashboard'); } }
   catch (e) { if (msg) msg.innerHTML = `<div class="err">${esc(e.message)}</div>`; else toast(e.message, true); }
 }
 async function doRegister(form) {
@@ -211,8 +220,9 @@ function renderChrome() {
   const me = S.me;
   $('#me-name').textContent = me.full_name;
   $('#me-role').outerHTML = `<span id="me-role">${roleBadge(me.role)}</span>`;
-  const av = $('#me-avatar'); av.textContent = initials(me.full_name);
-  const myP = person(me.person_id); if (myP?.photo_url) { av.dataset.img = myP.photo_url; hydrateImages(av.parentElement); }
+  const av = $('#me-avatar'); av.textContent = initials(me.full_name); av.style.backgroundImage = '';
+  const pic = me.avatar_url || person(me.person_id)?.photo_url;
+  if (pic) { av.dataset.img = pic; hydrateImages(av.parentElement); } else delete av.dataset.img;
   $('#demo-flag').classList.toggle('hidden', S.api.mode !== 'demo');
   const queue = myReviewQueue().length;
   const approvals = D().members.filter(m => m.status === 'pending' && can.manageMember(m)).length;
@@ -233,7 +243,94 @@ function renderChrome() {
   $('#side-pct').textContent = (m ? m.pct : 0) + '% collected';
   $('#side-target').textContent = m ? 'of ' + fmt(m.target) : '';
   $('#ab-title').textContent = TITLES[S.view] || 'Thatha Descendants';
+  renderTopbar(badges);
 }
+
+// ---------------- Top bar & user menu ----------------
+function myPic() { return S.me?.avatar_url || person(S.me?.person_id)?.photo_url || ''; }
+function renderTopbar(badges = {}) {
+  const me = S.me; if (!me) return;
+  const tb = $('#topbar'); if (!tb) return;
+  const alerts = (badges.confirm || 0) + (badges.members || 0);
+  const me2 = { ...me, avatar_url: myPic() };
+  tb.innerHTML = `
+    <div class="tb-left"><div class="tb-crumb">Thatha Descendants <span>/</span> <b>${esc(TITLES[S.view] || '')}</b></div></div>
+    <div class="tb-right">
+      ${hasDesktop ? '' : `<span class="tb-live"><i class="sync-dot ${S.api?.mode === 'demo' ? 'off' : ''}"></i>${S.api?.mode === 'demo' ? 'Demo' : 'Live'}</span>`}
+      <button class="tb-icon" title="Change theme" onclick="cycleTheme()"><svg viewBox="0 0 24 24">${ICONS.palette}</svg></button>
+      <button class="tb-icon" title="${alerts ? alerts + ' item(s) need your attention' : 'Nothing waiting for you'}" onclick="${badges.confirm ? "go('confirm')" : badges.members ? "go('members')" : "toast('You are all caught up.')"}"><svg viewBox="0 0 24 24">${ICONS.bell}</svg>${alerts ? `<em>${alerts > 99 ? '99+' : alerts}</em>` : ''}</button>
+      <button class="tb-user" id="tb-user" onclick="toggleUserMenu(event)" aria-haspopup="menu" aria-expanded="false">
+        ${avatarHTML(me2, 'sm')}
+        <span class="tb-user-text"><b>${esc(me.full_name)}</b><small>${esc(ROLES[me.role]?.label || '')}</small></span>
+        <svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <button class="tb-icon tb-logout" title="Log out" onclick="confirmSignOut()"><svg viewBox="0 0 24 24">${ICONS.logout}</svg></button>
+    </div>`;
+  const ab = $('#ab-user'); if (ab) { ab.innerHTML = avatarHTML(me2, 'sm'); }
+  hydrateImages(tb); if (ab) hydrateImages(ab);
+  renderUserMenu();
+}
+function renderUserMenu() {
+  const me = S.me, m = $('#user-menu'); if (!me || !m) return;
+  const theme = document.documentElement.dataset.theme;
+  const item = (icon, label, js, extra = '') => `<button role="menuitem" class="um-item ${extra}" onclick="${js}"><svg viewBox="0 0 24 24">${ICONS[icon]}</svg><span>${label}</span></button>`;
+  m.innerHTML = `
+    <div class="um-head">
+      ${avatarHTML({ ...me, avatar_url: myPic() }, 'lg')}
+      <div style="min-width:0"><b>${esc(me.full_name)}</b><small>${esc(me.email || '')}</small>
+        <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${roleBadge(me.role)}${me.admin_region ? `<span class="chip">${flag(me.admin_region)} ${esc(region(me.admin_region).name)}</span>` : ''}</div></div>
+    </div>
+    ${me.child_house_id ? `<div class="um-house">${esc(houseLabel(me.child_house_id))}</div>` : ''}
+    <div class="um-sec">
+      ${item('profile', 'My profile &amp; photo', "openSettings('profile')")}
+      ${item('lock', 'Account &amp; security', "openSettings('account')")}
+      ${item('palette', 'Appearance', "openSettings('appearance')")}
+      ${item('bell', 'Notifications', "openSettings('notifications')")}
+      ${item('sliders', 'Preferences', "openSettings('preferences')")}
+      ${item('download', 'My data &amp; activity', "openSettings('data')")}
+    </div>
+    <div class="um-themes">${[['green', 'Thatha Green', 'sw-green'], ['dark', 'Midnight', 'sw-dark'], ['light', 'Ivory', 'sw-light'], ['yellow', 'Gold', 'sw-yellow']].map(([k, l, c]) => `<button title="${l}" class="${theme === k ? 'on' : ''}" onclick="setTheme('${k}')"><i class="${c}"></i></button>`).join('')}</div>
+    <div class="um-sec">
+      ${can.rank() >= 2 ? item('members', 'Members &amp; approvals', "go('members')") : ''}
+      ${can.clan() ? item('console', can.super() ? 'Super Console' : 'Clan Administration', "go('console')") : ''}
+      ${item('help', 'Help &amp; about', 'showHelp()')}
+    </div>
+    <div class="um-sec">
+      ${item('logout', 'Log out', 'confirmSignOut()', 'danger')}
+    </div>`;
+  hydrateImages(m);
+}
+function toggleUserMenu(ev) {
+  ev?.stopPropagation();
+  const m = $('#user-menu'); const open = m.classList.contains('hidden');
+  if (open) { renderUserMenu(); m.classList.remove('hidden'); requestAnimationFrame(() => m.classList.add('open')); }
+  else closeUserMenu();
+  $('#tb-user')?.setAttribute('aria-expanded', String(open));
+}
+function closeUserMenu() { const m = $('#user-menu'); if (!m || m.classList.contains('hidden')) return; m.classList.remove('open'); m.classList.add('hidden'); $('#tb-user')?.setAttribute('aria-expanded', 'false'); }
+function openSettings(tab) { S.settingsTab = tab; closeUserMenu(); go('settings'); }
+function cycleTheme() { const order = ['green', 'dark', 'light', 'yellow']; const t = document.documentElement.dataset.theme; setTheme(order[(order.indexOf(t) + 1) % order.length]); toast(`Theme: ${{ green: 'Thatha Green', dark: 'Midnight Dark', light: 'Ivory Light', yellow: 'Heritage Gold' }[document.documentElement.dataset.theme]}`); }
+async function confirmSignOut() {
+  closeUserMenu();
+  if (await confirmBox('Log out?', 'You will need your e-mail and password to sign in again on this device.', 'Log out')) signOut();
+}
+function showHelp() {
+  closeUserMenu();
+  openModal(`<div class="modal-head"><h3>Help &amp; about</h3><button class="x" onclick="closeModal()">✕</button></div>
+    <div class="space-y-3" style="font-size:13.5px;line-height:1.6">
+      <p><b>Thatha Descendants</b> is the family portal of the descendants of Charles Thatha Ncube — the family tree, events, contributions and reports by country.</p>
+      <div class="card pad" style="background:var(--panel-2,rgba(255,255,255,.03))"><b>Quick help</b>
+        <ul style="margin:6px 0 0 18px;list-style:disc">
+          <li>Record a payment under <b>Contributions</b>; your country's administrator confirms it.</li>
+          <li>Find yourself under <b>Family Tree</b> and press <b>This is me</b>.</li>
+          <li>Change your photo, password, theme and e-mails under <b>Settings</b>.</li>
+          <li>Not receiving e-mails? Check Spam and add <b>thatha.descendants@gmail.com</b> to your contacts.</li>
+        </ul></div>
+      <p class="t-muted" style="font-size:12px">Questions or problems: contact your house representative or the family administrators via the e-mail address above. Version ${esc(window.APP_VERSION || '2.1')} · ${S.api?.mode === 'demo' ? 'Demo mode' : 'Live'}.</p>
+    </div>
+    <div class="modal-actions"><button class="btn btn-gold" onclick="closeModal()">Close</button></div>`);
+}
+document.addEventListener('click', (e) => { const m = $('#user-menu'); if (m && !m.classList.contains('hidden') && !m.contains(e.target) && !e.target.closest('#tb-user,#ab-user')) closeUserMenu(); });
 function placeGlider() {
   const g = $('#nav-glider'), a = $('#nav .nav-item.active');
   if (!g) return;
@@ -241,6 +338,8 @@ function placeGlider() {
   g.style.opacity = 1; g.style.transform = `translateY(${a.offsetTop}px)`;
 }
 function go(view, after) {
+  if (view === 'profile') { S.settingsTab = 'profile'; view = 'settings'; }
+  closeUserMenu();
   if (!navVisible().some(n => n.id === view)) view = 'dashboard';
   S.view = view; toggleDrawer(false);
   $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
@@ -263,7 +362,8 @@ function setTheme(t, persist = true) {
   try { localStorage.setItem('thatha_theme', t); } catch (_) {}
   const meta = $('meta[name=theme-color]'); if (meta) meta.content = { green: '#072826', dark: '#0B0B0C', light: '#FAF8F3', yellow: '#F4A91E' }[t];
   if (persist && S.me) S.api.updateMyProfile({ theme: t }).catch(() => {});
-  if (S.view === 'profile') renderView();
+  if (S.view === 'settings') renderView();
+  renderUserMenu();
 }
 
 // ---------------- Boot ----------------
@@ -279,7 +379,7 @@ function setTheme(t, persist = true) {
   // Motion preference
   const mt = $('#motion-toggle');
   try { mt.checked = localStorage.getItem('thatha_motion') !== 'off'; } catch (_) {}
-  const applyMotion = () => { document.body.classList.toggle('no-motion', !mt.checked); Particles.set(mt.checked); try { localStorage.setItem('thatha_motion', mt.checked ? 'on' : 'off'); } catch (_) {} };
+  const applyMotion = () => { document.body.classList.toggle('no-motion', !mt.checked); Particles.set(mt.checked); try { localStorage.setItem('thatha_motion', mt.checked ? 'on' : 'off'); } catch (_) {} if (S.me && prefs().motion !== mt.checked) savePrefs({ motion: mt.checked }); };
   mt.onchange = applyMotion; applyMotion();
 
   // Currency switch
@@ -290,13 +390,14 @@ function setTheme(t, persist = true) {
 
   if (hasDesktop) desktop.onWinState?.(s => { $('#max-icon').innerHTML = s.maximized ? '<rect x="3.5" y="1.5" width="7" height="7" rx="1"/><rect x="1.5" y="3.5" width="7" height="7" rx="1"/>' : '<rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1"/>'; });
   addEventListener('resize', () => { placeGlider(); if (S.view === 'lineage') drawConnectors?.(false); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); toggleDrawer(false); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); toggleDrawer(false); closeUserMenu(); } });
 
   await refresh();
   if (S.me?.theme && S.me.theme !== document.documentElement.dataset.theme) setTheme(S.me.theme, false);
   S.api.subscribe(onRemoteChange);
   fetchLiveRates().then(ok => { if (ok && S.me) renderView(); });
-  if (S.me?.status === 'approved') go(S.view);
+  if (S.me) applyPrefs(true);
+  if (S.me?.status === 'approved') go(S.view === 'dashboard' && prefs().start ? prefs().start : S.view);
 
   setTimeout(() => $('#splash').classList.add('gone'), reduceMotion() ? 200 : 2300);
   if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});

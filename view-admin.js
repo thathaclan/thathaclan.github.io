@@ -188,7 +188,7 @@ function consoleSettings(el) {
     <div class="card pad c12" id="notice-card"><div class="section-title"><span>E-mail notices</span><em id="notice-chip">checking…</em></div>
       <div class="form-grid" style="margin-top:12px">
         <label class="field"><span>Sender name</span><input id="ntc-name" value="${esc(st.notify_from_name || 'Thatha Descendants')}"></label>
-        <label class="field"><span>Sender e-mail (verified in Brevo)</span><input id="ntc-from" type="email" value="${esc(st.notify_from_email || st.super_user_email || SUPER_USER_EMAIL)}"></label>
+        <label class="field"><span>Sender e-mail (the family Gmail)</span><input id="ntc-from" type="email" value="${esc(st.notify_from_email || st.super_user_email || SUPER_USER_EMAIL)}"></label>
         <label class="field full"><span>Portal address used in e-mail buttons</span><input id="ntc-url" value="${esc(st.portal_url || 'https://thathaclan.github.io/')}"></label>
         <label class="toggle" style="grid-column:1/-1;color:var(--text);font-size:13px"><input type="checkbox" id="ntc-on" ${st.notify_enabled === false ? '' : 'checked'}><span></span><b>Send e-mail notices</b></label>
       </div>
@@ -205,10 +205,10 @@ async function loadNoticeStatus() {
   try {
     const st = await S.api.noticeStatus();
     if (st.demo) { chip.textContent = 'demo mode — not sent'; box.innerHTML = '<div class="empty">Notices are sent only from the live portal.</div>'; return; }
-    chip.innerHTML = st.key_set ? `Brevo connected · ${st.sent_24h || 0} sent in 24 h` : '<b style="color:var(--bad,#e5484d)">Brevo API key missing</b>';
+    chip.innerHTML = `Sending from ${esc(st.sender || '')} · ${st.sent_24h || 0} sent in 24 h${st.pending ? ` · ${st.pending} waiting` : ''}`;
     const rows = st.recent || [];
-    const badge = (s) => `<span class="chip ${({ sent: 'ok', queued: 'wait', skipped: 'wait', failed: 'bad', error: 'bad' })[s] || ''}">${esc(s)}</span>`;
-    box.innerHTML = (st.key_set ? '' : `<div class="empty" style="text-align:left">Add your Brevo <b>API key</b> in Supabase → Project Settings → <b>Vault</b> as a secret named <code>brevo_api_key</code>. Until then notices are logged here as <i>skipped</i>.</div>`)
+    const badge = (s) => `<span class="chip ${({ sent: 'ok', queued: 'wait', skipped: 'wait', 'partly sent': 'wait', failed: 'bad', error: 'bad' })[s] || ''}">${esc(s)}</span>`;
+    box.innerHTML = (st.last_error && rows.some(r => r.status === 'failed') ? `<div class="empty" style="text-align:left"><b>Last sending error:</b> ${esc(st.last_error)}<br>If it mentions the username or password, create a new Google App Password and update <code>GMAIL_APP_PASSWORD</code> in Supabase → Edge Functions → Secrets.</div>` : '')
       + (rows.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>When</th><th>Notice</th><th>Subject</th><th>To</th><th>Status</th></tr></thead><tbody>${rows.map(r => `<tr><td class="mono">${esc(new Date(r.at).toLocaleString())}</td><td>${esc(NOTICE_KIND[r.kind] || r.kind)}</td><td>${esc(r.subject || '')}${r.detail ? `<div class="t-muted" style="font-size:11px">${esc(r.detail)}</div>` : ''}</td><td>${r.recipients}</td><td>${badge(r.status)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No notices sent yet.</div>');
   } catch (e) { chip.textContent = 'not set up'; box.innerHTML = `<div class="empty">${esc(e.message || String(e))}</div>`; }
 }
@@ -218,49 +218,229 @@ async function saveNoticeSettings() {
   if (ok) loadNoticeStatus();
 }
 async function sendTestNotice() {
-  try { const r = await S.api.sendTestNotice(); toast(/^queued/.test(r || '') ? `Test sent to ${S.me.email}. Check your inbox (and Spam).` : `Not sent: ${r}`, !/^queued/.test(r || '')); }
+  try { const r = await S.api.sendTestNotice(); toast(/^queued/.test(r || '') ? `Test queued for ${S.me.email} — it should arrive within a minute.` : `Not sent: ${r}`, !/^queued/.test(r || '')); }
   catch (e) { toast(e.message || String(e), true); }
   setTimeout(loadNoticeStatus, 4000);
 }
 async function saveSettings() { act(() => S.api.updateSettings({ clan_name: $('#set-clan').value.trim(), super_user_email: $('#set-super').value.trim().toLowerCase() }), 'Settings saved.'); }
 
-// ---------------- Profile & themes ----------------
-VIEW_RENDER.profile = (el) => {
-  const me = S.me, theme = document.documentElement.dataset.theme;
-  const mine = D().contributions.filter(c => c.submitted_by === me.id).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-  const linked = person(me.person_id);
+// ---------------- Settings (everyone) ----------------
+const SETTINGS_TABS = [
+  ['profile', 'Profile & photo', 'profile', 'Your name, picture and where you live'],
+  ['account', 'Account & security', 'lock', 'E-mail, password and sign-in'],
+  ['appearance', 'Appearance', 'palette', 'Theme, text size and motion'],
+  ['notifications', 'Notifications', 'bell', 'Which e-mails you receive'],
+  ['preferences', 'Preferences', 'sliders', 'Start page and currency'],
+  ['data', 'My data & activity', 'download', 'Your payments and a copy of your data']
+];
+VIEW_RENDER.settings = (el) => {
+  const tab = SETTINGS_TABS.some(t => t[0] === S.settingsTab) ? S.settingsTab : 'profile';
+  S.settingsTab = tab;
+  const t = SETTINGS_TABS.find(x => x[0] === tab);
   el.innerHTML = `
-  <div class="view-head"><div><div class="eyebrow">Your account</div><h1 class="h-display">${esc(me.full_name)}</h1>
-    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">${roleBadge(me.role)}${me.admin_region ? `<span class="chip">${flag(me.admin_region)} Administers ${esc(region(me.admin_region).name)}</span>` : ''}<span class="chip ghost">${esc(houseLabel(me.child_house_id))}</span></div></div>
-    <div class="head-actions"><button class="btn btn-ghost" onclick="signOut()">Sign out</button></div></div>
-  <div class="grid-auto">
-    <div class="card pad c12"><div class="section-title"><span>Theme</span><em>saved to your account on every device</em></div>
-      <div class="themes" style="margin-top:14px">${[['green', 'Thatha Green', 'sw-green'], ['dark', 'Midnight Dark', 'sw-dark'], ['light', 'Ivory Light', 'sw-light'], ['yellow', 'Heritage Gold', 'sw-yellow']].map(([k, l, c]) => `<button class="theme-swatch ${theme === k ? 'on' : ''}" onclick="setTheme('${k}')"><i class="${c}"></i>${l}</button>`).join('')}</div></div>
-    <div class="card pad c7"><div class="section-title"><span>My details</span></div>
+  <div class="view-head"><div><div class="eyebrow">Settings</div><h1 class="h-display">${esc(t[1])}</h1><p class="lead" style="margin-top:6px">${esc(t[3])}</p></div></div>
+  <div class="settings-layout">
+    <nav class="settings-tabs" aria-label="Settings sections">
+      ${SETTINGS_TABS.map(([k, l, ic]) => `<button class="${k === tab ? 'on' : ''}" onclick="S.settingsTab='${k}';renderView()"><svg viewBox="0 0 24 24">${ICONS[ic]}</svg><span>${esc(l)}</span></button>`).join('')}
+      <button class="st-logout" onclick="confirmSignOut()"><svg viewBox="0 0 24 24">${ICONS.logout}</svg><span>Log out</span></button>
+    </nav>
+    <div class="settings-body" id="settings-body">${SETTINGS_RENDER[tab]()}</div>
+  </div>`;
+  if (tab === 'account') loadSessionInfo();
+};
+const SETTINGS_RENDER = {
+  profile() {
+    const me = S.me, linked = person(me.person_id);
+    return `<div class="card pad"><div class="section-title"><span>Profile picture</span><em>shown at the top right, in the menu and in the member list</em></div>
+      <div class="photo-row">
+        ${avatarHTML({ ...me, avatar_url: myPic() }, 'xl', 'id="photo-preview"')}
+        <div class="space-y-3">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <label class="btn btn-gold">${me.avatar_url ? 'Change photo' : 'Upload a photo'}<input type="file" accept="image/*" hidden onchange="uploadAvatar(this.files[0])"></label>
+            ${me.avatar_url ? '<button class="btn btn-ghost" onclick="removeAvatar()">Remove photo</button>' : ''}
+          </div>
+          <p class="t-muted" style="font-size:12px">A clear face photo works best. It is cropped to a circle and resized automatically (JPG or PNG).</p>
+        </div>
+      </div></div>
+    <div class="card pad"><div class="section-title"><span>My details</span></div>
       <div class="form-grid" style="margin-top:14px" id="prof-form">
         <label class="field full"><span>Full name</span><input name="full_name" value="${esc(me.full_name)}"></label>
-        <label class="field"><span>Phone / WhatsApp</span><input name="phone" value="${esc(me.phone || '')}"></label>
+        <label class="field"><span>Phone / WhatsApp</span><input name="phone" value="${esc(me.phone || '')}" placeholder="+27 …"></label>
         <label class="field"><span>Where you live</span><select name="region_code">${regionOptions(me.region_code)}</select></label>
         <label class="field"><span>City / town</span><input name="city" value="${esc(me.city || '')}"></label>
         <label class="field"><span>Country</span><input name="country" value="${esc(me.country || '')}"></label>
-        <label class="field full"><span>How you are connected</span><input name="relationship_note" value="${esc(me.relationship_note || '')}"></label>
-        ${can.clan() ? `<label class="field full"><span>Children House</span><select id="my-house" onchange="act(()=>S.api.adminUpdateMember(S.me.id,{child_house_id:this.value}),'Your house is updated.')">${houseOptions(me.child_house_id, { emptyLabel: '— choose your house —' })}</select><small>As an administrator you can set your own house.</small></label>` : `<label class="field full"><span>Children House</span><input value="${esc(houseLabel(me.child_house_id))}" disabled><small>Ask an administrator if this needs to change.</small></label>`}
+        <label class="field full"><span>How you are connected</span><input name="relationship_note" value="${esc(me.relationship_note || '')}" placeholder="e.g. Grandchild of Grace"></label>
+        ${can.clan() ? `<label class="field full"><span>Children House</span><select onchange="act(()=>S.api.adminUpdateMember(S.me.id,{child_house_id:this.value}),'Your house is updated.')">${houseOptions(me.child_house_id, { emptyLabel: '— choose your house —' })}</select><small>As an administrator you can set your own house.</small></label>`
+        : `<label class="field full"><span>Children House</span><input value="${esc(houseLabel(me.child_house_id))}" disabled><small>Ask an administrator if this needs to change.</small></label>`}
       </div>
       <div class="head-actions" style="margin-top:14px"><button class="btn btn-gold" onclick="saveProfile()">Save details</button></div></div>
-    <div class="card pad c5"><div class="section-title"><span>Security &amp; preferences</span></div>
-      <div class="space-y-3" style="margin-top:14px">
-        <label class="field"><span>New password</span><input id="new-pw" type="password" minlength="8" placeholder="At least 8 characters"></label>
-        <button class="btn btn-ghost" onclick="changePw()">Change password</button>
-        <div style="padding-top:10px;border-top:1px solid var(--line)"><label class="toggle" style="color:var(--text);font-size:13px"><input type="checkbox" id="my-notify" ${me.notify_email === false ? '' : 'checked'} onchange="setMyNotices(this.checked)"><span></span><b>E-mail notices</b></label>
-          <p class="t-muted" style="font-size:11px;margin-top:6px">Approvals, payment confirmations, announcements and new events, sent to ${esc(me.email || 'your e-mail')}.</p></div>
-        <div style="padding-top:10px;border-top:1px solid var(--line)"><div class="t-muted" style="font-size:12px">In the family tree as</div><b>${linked ? esc(linked.full_name) : '— not linked —'}</b>
-          <div style="margin-top:8px"><button class="btn btn-ghost sm" onclick="${me.child_house_id ? `openHouseTree('${me.child_house_id}')` : "toast('Ask an administrator to set your house first.',true)"}">${linked ? 'Open my family tree' : 'Find myself in the tree'}</button></div>
-          <p class="t-muted" style="font-size:11px;margin-top:6px">Open a person card in your house tree and press <b>This is me</b>.</p></div>
+    <div class="card pad"><div class="section-title"><span>In the family tree</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px">
+        <div><div class="t-muted" style="font-size:12px">Linked as</div><b>${linked ? esc(linked.full_name) : '— not linked yet —'}</b>
+          <p class="t-muted" style="font-size:11.5px;margin-top:4px">Open your house tree, tap your own card and press <b>This is me</b>.</p></div>
+        <button class="btn btn-ghost" onclick="${me.child_house_id ? `openHouseTree('${me.child_house_id}')` : "toast('Ask an administrator to set your house first.',true)"}">${linked ? 'Open my family tree' : 'Find myself in the tree'}</button>
+      </div></div>`;
+  },
+  account() {
+    const me = S.me;
+    return `<div class="card pad"><div class="section-title"><span>Sign-in e-mail</span></div>
+      <div class="form-grid" style="margin-top:14px">
+        <label class="field full"><span>Current e-mail</span><input value="${esc(me.email || '')}" disabled></label>
+        <label class="field full"><span>New e-mail address</span><input id="new-email" type="email" placeholder="name@example.com"><small>We send a confirmation link to the new address. The change happens once you click it.</small></label>
+      </div>
+      <div class="head-actions" style="margin-top:12px"><button class="btn btn-ghost" onclick="changeEmail()">Change e-mail</button></div></div>
+    <div class="card pad"><div class="section-title"><span>Password</span></div>
+      <div class="form-grid" style="margin-top:14px">
+        <label class="field"><span>New password</span><input id="new-pw" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters"></label>
+        <label class="field"><span>Repeat new password</span><input id="new-pw2" type="password" minlength="8" autocomplete="new-password"></label>
+      </div>
+      <div class="head-actions" style="margin-top:12px"><button class="btn btn-gold" onclick="changePw()">Change password</button></div></div>
+    <div class="card pad"><div class="section-title"><span>Sign-in &amp; devices</span></div>
+      <div class="kv-list" id="session-info" style="margin-top:10px"><div class="t-muted">Loading…</div></div>
+      <div class="head-actions" style="margin-top:12px;justify-content:flex-start">
+        <button class="btn btn-ghost" onclick="confirmSignOut()">Log out on this device</button>
+        <button class="btn btn-ghost danger" onclick="signOutEverywhere()">Log out on all devices</button>
       </div></div>
-    <div class="card pad c12"><div class="section-title"><span>My submitted payments</span><em>${mine.length}</em></div>
+    <div class="card pad"><div class="section-title"><span>Your role</span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${roleBadge(me.role)}${me.admin_region ? `<span class="chip">${flag(me.admin_region)} Administers ${esc(region(me.admin_region).name)}</span>` : ''}<span class="chip ghost">Member since ${esc(fmtDate(me.created_at))}</span></div>
+      <p class="t-muted" style="font-size:12px;margin-top:8px">Roles are given by the family administrators.</p></div>`;
+  },
+  appearance() {
+    const theme = document.documentElement.dataset.theme, p = prefs();
+    const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${p[key] === v ? 'on' : ''}" onclick="savePrefs({${key}:'${v}'});renderView()">${l}</button>`).join('')}</div>`;
+    return `<div class="card pad"><div class="section-title"><span>Theme</span><em>saved to your account on every device</em></div>
+      <div class="themes" style="margin-top:14px">${[['green', 'Thatha Green', 'sw-green'], ['dark', 'Midnight Dark', 'sw-dark'], ['light', 'Ivory Light', 'sw-light'], ['yellow', 'Heritage Gold', 'sw-yellow']].map(([k, l, c]) => `<button class="theme-swatch ${theme === k ? 'on' : ''}" onclick="setTheme('${k}')"><i class="${c}"></i>${l}</button>`).join('')}</div></div>
+    <div class="card pad"><div class="section-title"><span>Reading</span></div>
+      <div class="setting-row"><div><b>Text size</b><small>Larger text is easier to read on phones</small></div>${seg('text', [['normal', 'Normal'], ['large', 'Large'], ['xl', 'Extra large']])}</div>
+      <div class="setting-row"><div><b>Layout density</b><small>Compact fits more on the screen</small></div>${seg('density', [['comfortable', 'Comfortable'], ['compact', 'Compact']])}</div>
+      <div class="setting-row"><div><b>Background motion</b><small>Gold particles and animations</small></div>
+        <label class="toggle" style="color:var(--text)"><input type="checkbox" ${p.motion ? 'checked' : ''} onchange="savePrefs({motion:this.checked})"><span></span></label></div></div>`;
+  },
+  notifications() {
+    const me = S.me, p = prefs(), on = me.notify_email !== false;
+    const topic = (k, l, d, admin) => (admin && can.rank() < 3) ? '' : `<div class="setting-row ${on ? '' : 'disabled'}"><div><b>${l}</b><small>${d}</small></div>
+      <label class="toggle" style="color:var(--text)"><input type="checkbox" ${p.notify[k] === false ? '' : 'checked'} ${on ? '' : 'disabled'} onchange="savePrefs({notify:{${k}:this.checked}},this.checked?'You will receive these e-mails.':'These e-mails are switched off.')"><span></span></label></div>`;
+    return `<div class="card pad"><div class="section-title"><span>E-mail notices</span><em>sent to ${esc(me.email || '')} from thatha.descendants@gmail.com</em></div>
+      <div class="setting-row"><div><b>Send me e-mail notices</b><small>Switch off to stop all family notices (sign-in e-mails such as password resets still arrive)</small></div>
+        <label class="toggle" style="color:var(--text)"><input type="checkbox" id="my-notify" ${on ? 'checked' : ''} onchange="setMyNotices(this.checked)"><span></span></label></div>
+      ${topic('payments', 'My payments', 'When an administrator confirms or rejects a payment you recorded')}
+      ${topic('announcements', 'Announcements', 'Family news and meetings')}
+      ${topic('events', 'Events', 'When a new event opens or an event is closed and sealed')}
+      ${topic('admin', 'Administrator tasks', 'New registrations and payments waiting for your confirmation', true)}
+      <p class="t-muted" style="font-size:11.5px;margin-top:10px">Account notices (approval, role changes) always arrive while e-mail notices are on. If e-mails land in Spam, mark them "Not spam" and add thatha.descendants@gmail.com to your contacts.</p></div>`;
+  },
+  preferences() {
+    const p = prefs();
+    const starts = [['dashboard', 'Dashboard'], ['events', 'Events & History'], ['lineage', 'Family Tree'], ['ledger', 'Contributions'], ['reports', 'Reports by Country']];
+    return `<div class="card pad"><div class="section-title"><span>Start-up</span></div>
+      <div class="setting-row"><div><b>Open the portal on</b><small>The page you see after signing in</small></div>
+        <select class="pref-select" onchange="savePrefs({start:this.value},'Start page saved.')">${starts.map(([v, l]) => `<option value="${v}" ${p.start === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="setting-row"><div><b>Show amounts in</b><small>Your default currency (you can still switch in the side panel)</small></div>
+        <div class="seg">${['ZAR', 'USD', 'GBP'].map(c => `<button class="${p.currency === c ? 'on' : ''}" onclick="savePrefs({currency:'${c}'},'Default currency: ${c}');$('#currency-switcher button[data-curr=${c}]')?.click();renderView()">${c}</button>`).join('')}</div></div></div>
+    <div class="card pad"><div class="section-title"><span>This device</span></div>
+      <div class="setting-row"><div><b>Clear saved data on this device</b><small>Removes cached pictures and settings stored in this browser. Your account is not affected.</small></div>
+        <button class="btn btn-ghost sm" onclick="clearDeviceCache()">Clear</button></div></div>`;
+  },
+  data() {
+    const me = S.me;
+    const mine = D().contributions.filter(c => c.submitted_by === me.id).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    const confirmed = mine.filter(c => c.status === 'confirmed').reduce((a, c) => a + (Number(c.amount) || 0) * (Number(c.fx_to_zar) || 1), 0);
+    return `<div class="card pad"><div class="section-title"><span>At a glance</span></div>
+      <div class="kpi-mini">
+        <div><b>${mine.length}</b><small>payments recorded</small></div>
+        <div><b>${mine.filter(c => c.status === 'confirmed').length}</b><small>confirmed</small></div>
+        <div><b>${mine.filter(c => c.status === 'submitted').length}</b><small>waiting</small></div>
+        <div><b>${fmt(confirmed)}</b><small>confirmed total</small></div>
+      </div></div>
+    <div class="card pad"><div class="section-title"><span>My submitted payments</span><em>${mine.length}</em></div>
       <div class="pay-list" style="margin-top:12px">${mine.map(c => payRow(c).replace('<div class="who">', `<div class="who">${esc(eventById(c.event_id)?.title || '')} · `)).join('') || '<div class="empty">You have not submitted any payments yet.</div>'}</div></div>
-  </div>`;
+    <div class="card pad"><div class="section-title"><span>Download a copy</span></div>
+      <p class="t-muted" style="font-size:12.5px;margin-top:6px">Your profile and the payments you recorded.</p>
+      <div class="head-actions" style="margin-top:10px;justify-content:flex-start"><button class="btn btn-ghost" onclick="exportMyData('csv')">Payments (CSV)</button><button class="btn btn-ghost" onclick="exportMyData('json')">Everything (JSON)</button></div></div>`;
+  }
 };
 async function saveProfile() { const f = formData($('#prof-form')); if (!f.full_name) return toast('Name cannot be empty.', true); act(() => S.api.updateMyProfile(f), 'Your details are saved.'); }
-async function setMyNotices(on) { act(() => S.api.updateMyProfile({ notify_email: on }), on ? 'E-mail notices are on.' : 'E-mail notices are off.'); }
-async function changePw() { const v = $('#new-pw').value; if (v.length < 8) return toast('Use at least 8 characters.', true); act(() => S.api.changePassword(v), 'Password changed.'); }
+async function setMyNotices(on) { await act(() => S.api.updateMyProfile({ notify_email: on }), on ? 'E-mail notices are on.' : 'E-mail notices are off.'); }
+async function changePw() {
+  const v = $('#new-pw').value, v2 = $('#new-pw2')?.value;
+  if (v.length < 8) return toast('Use at least 8 characters.', true);
+  if (v2 !== undefined && v !== v2) return toast('The two passwords do not match.', true);
+  act(() => S.api.changePassword(v), 'Password changed.');
+}
+async function changeEmail() {
+  const v = ($('#new-email').value || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return toast('Enter a valid e-mail address.', true);
+  if (v === (S.me.email || '').toLowerCase()) return toast('That is already your e-mail.', true);
+  try { await S.api.changeEmail(v); toast(`Check ${v} for a confirmation link to finish the change.`); $('#new-email').value = ''; loadSessionInfo(); }
+  catch (e) { toast(e.message || String(e), true); }
+}
+async function loadSessionInfo() {
+  const box = $('#session-info'); if (!box) return;
+  try {
+    const i = await S.api.sessionInfo();
+    box.innerHTML = i ? `<div><span>Signed in as</span><b>${esc(i.email)}</b></div>
+      ${i.new_email ? `<div><span>Waiting to confirm</span><b>${esc(i.new_email)}</b></div>` : ''}
+      <div><span>Last sign-in</span><b>${esc(i.last_sign_in_at ? new Date(i.last_sign_in_at).toLocaleString() : '—')}</b></div>
+      <div><span>Account created</span><b>${esc(i.created_at ? fmtDate(i.created_at) : '—')}</b></div>
+      <div><span>This device</span><b>${hasDesktop ? 'Windows desktop app' : esc(/Mobi/i.test(navigator.userAgent) ? 'Phone browser' : 'Computer browser')}</b></div>` : '<div class="t-muted">Not signed in.</div>';
+  } catch (e) { box.innerHTML = `<div class="t-muted">${esc(e.message || String(e))}</div>`; }
+}
+async function signOutEverywhere() {
+  if (!await confirmBox('Log out on all devices?', 'You will be signed out on every phone, computer and the desktop app. Sign in again with your e-mail and password.', 'Log out everywhere', true)) return;
+  try { await S.api.signOutEverywhere(); } catch (_) {}
+  S.me = null; S.data = null; location.reload();
+}
+// Crop to a centred square, resize to 400 px and save as JPEG before uploading
+async function shrinkImage(file, size = 400) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('That file is not a picture we can read.')); i.src = url; });
+    const s = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas');
+    c.width = c.height = size;
+    c.getContext('2d').drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, size, size);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86));
+    return new File([blob], 'avatar.jpg', { type: 'image/jpeg' });
+  } finally { URL.revokeObjectURL(url); }
+}
+async function uploadAvatar(file) {
+  if (!file) return;
+  if (!/^image\//.test(file.type)) return toast('Please choose a picture (JPG or PNG).', true);
+  if (file.size > 15 * 1024 * 1024) return toast('That picture is too large (max 15 MB).', true);
+  try {
+    toast('Uploading your photo…');
+    const small = await shrinkImage(file);
+    const ref = await S.api.uploadFile('photos', small);
+    await S.api.updateMyProfile({ avatar_url: ref });
+    S.me.avatar_url = ref; delete S.urlCache[ref];
+    toast('Your profile picture is updated.'); renderChrome(); renderView();
+  } catch (e) { toast(e.message || String(e), true); }
+}
+async function removeAvatar() {
+  if (!await confirmBox('Remove your photo?', 'Your initials will be shown instead.', 'Remove')) return;
+  try { await S.api.updateMyProfile({ avatar_url: null }); S.me.avatar_url = null; toast('Photo removed.'); renderChrome(); renderView(); }
+  catch (e) { toast(e.message || String(e), true); }
+}
+function exportMyData(kind) {
+  const me = S.me, mine = D().contributions.filter(c => c.submitted_by === me.id);
+  const stamp = new Date().toISOString().slice(0, 10);
+  let blob, name;
+  if (kind === 'csv') {
+    const cols = ['created_at', 'event', 'house', 'payer_name', 'amount', 'currency', 'method', 'reference', 'paid_on', 'status', 'review_note'];
+    const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = mine.map(c => [c.created_at, eventById(c.event_id)?.title, houseLabel(c.child_house_id), c.payer_name, c.amount, c.currency, c.method, c.reference, c.paid_on, c.status, c.review_note].map(q).join(','));
+    blob = new Blob(['﻿' + [cols.join(','), ...rows].join('\r\n')], { type: 'text/csv' }); name = `thatha-my-payments-${stamp}.csv`;
+  } else {
+    const { id, full_name, email, phone, region_code, city, country, child_house_id, relationship_note, role, status, created_at, theme, notify_email, prefs: pr } = me;
+    blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), profile: { id, full_name, email, phone, region_code, city, country, child_house: houseLabel(child_house_id), relationship_note, role, status, created_at, theme, notify_email, prefs: pr }, payments: mine }, null, 2)], { type: 'application/json' });
+    name = `thatha-my-data-${stamp}.json`;
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  toast(`Downloaded ${name}`);
+}
+async function clearDeviceCache() {
+  if (!await confirmBox('Clear this device?', 'Cached pictures and local settings in this browser are removed. You stay signed in.', 'Clear')) return;
+  try { ['thatha_theme', 'thatha_motion', 'thatha_ev'].forEach(k => localStorage.removeItem(k)); } catch (_) {}
+  try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch (_) {}
+  S.urlCache = {}; toast('This device is cleared.'); renderView();
+}

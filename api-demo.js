@@ -125,6 +125,9 @@ function createDemoApi() {
     async resetPassword() { return true; },
     async changePassword(pw) { const m = me(); if (!m) fail('Not signed in.'); if (pw.length < 8) fail('Password must be at least 8 characters.'); m._pw = pw; save(); },
     async myProfile() { return me(); },
+    async changeEmail() { fail('Changing your e-mail only works on the live portal, not in Demo mode.'); },
+    async signOutEverywhere() { localStorage.removeItem(SESSION); },
+    async sessionInfo() { const m = me(); return m ? { email: m.email, new_email: null, last_sign_in_at: new Date().toISOString(), created_at: m.created_at } : null; },
 
     async loadAll() {
       const m = me();
