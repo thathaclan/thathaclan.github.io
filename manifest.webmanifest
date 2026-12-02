@@ -1,0 +1,16 @@
+{
+  "name": "Thatha Descendants — Clan Treasury & Family Tree",
+  "short_name": "Thatha",
+  "description": "Charles Thatha Ncube family contributions, events and family tree.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#03120F",
+  "theme_color": "#072826",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

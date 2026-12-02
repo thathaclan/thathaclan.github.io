@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="green">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https://*.supabase.co; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.frankfurter.app https://api.frankfurter.dev; worker-src 'self'; manifest-src 'self'" />
+  <title>Thatha Descendants — Clan Treasury & Family Tree</title>
+  <meta name="theme-color" content="#072826" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Thatha" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="stylesheet" href="fonts.css" />
+  <link rel="stylesheet" href="styles.css" />
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem('thatha_theme') || 'green'; } catch (_) {}</script>
+</head>
+<body class="antialiased">
+
+  <div id="splash" aria-hidden="true">
+    <div class="splash-rays"></div>
+    <div class="splash-core">
+      <div class="splash-ring">
+        <svg viewBox="0 0 200 200"><defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE7A3"/><stop offset=".5" stop-color="#F4A91E"/><stop offset="1" stop-color="#B8730A"/></linearGradient></defs>
+          <circle cx="100" cy="100" r="92" fill="none" stroke="url(#sg)" stroke-width="2" class="ring-a"/>
+          <circle cx="100" cy="100" r="82" fill="none" stroke="rgba(244,169,30,.35)" stroke-width="1" stroke-dasharray="2 6" class="ring-b"/>
+        </svg>
+        <img src="t-icon.png" alt="" class="splash-t" />
+      </div>
+      <div class="splash-word shine-text">THATHA DESCENDANTS</div>
+      <div class="splash-sub">Charles Thatha Ncube · Clan Treasury &amp; Family Tree</div>
+      <div class="splash-bar"><span></span></div>
+    </div>
+  </div>
+
+  <div id="ambient" aria-hidden="true">
+    <div class="aurora a1"></div><div class="aurora a2"></div><div class="aurora a3"></div>
+    <div class="heritage-pattern"></div>
+    <img src="t-icon.png" class="watermark-t" alt="" />
+    <canvas id="particles"></canvas>
+    <div class="vignette"></div>
+  </div>
+
+  <header id="titlebar">
+    <div class="tb-drag">
+      <img src="t-icon.png" style="width:20px;height:20px" alt="" />
+      <span class="tb-title">Thatha Descendants</span>
+      <span class="tb-sub">Clan Treasury &amp; Family Tree</span>
+      <span class="tb-sync"><i class="sync-dot" id="sync-dot"></i><b id="sync-text">Connecting…</b></span>
+    </div>
+    <div class="tb-controls">
+      <button onclick="desktop.minimize()" title="Minimise"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
+      <button onclick="desktop.toggleMax()" title="Maximise"><svg id="max-icon" viewBox="0 0 12 12"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1"/></svg></button>
+      <button onclick="desktop.close()" class="tb-close" title="Close"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+    </div>
+  </header>
+
+  <!-- Mobile app bar -->
+  <div id="appbar">
+    <button onclick="toggleDrawer()" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <img src="t-icon.png" alt="" />
+    <div class="ab-title" id="ab-title">Thatha Descendants</div>
+    <button onclick="go('profile')" aria-label="Profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
+  </div>
+  <div id="drawer-scrim" onclick="toggleDrawer(false)"></div>
+
+  <!-- Auth (sign in / register / pending) -->
+  <div id="auth" class="hidden"></div>
+
+  <div id="shell" class="hidden">
+    <aside id="sidebar">
+      <div class="brand-plaque"><img data-brand-logo src="logo.png" alt="Thatha Descendants" /><div class="plaque-shine"></div></div>
+      <div class="me-card" onclick="go('profile')">
+        <div class="avatar" id="me-avatar">T</div>
+        <div class="me-text" style="min-width:0">
+          <div class="me-name" id="me-name">—</div>
+          <span class="role-badge" id="me-role">Member</span>
+        </div>
+      </div>
+      <nav id="nav"><div id="nav-glider"></div></nav>
+      <div class="side-vault">
+        <div class="sv-label" id="sv-label">Clan Treasury</div>
+        <div class="sv-total mono" id="side-total">R 0.00</div>
+        <div class="sv-track"><div id="side-progress"></div></div>
+        <div class="sv-meta"><span id="side-pct">0%</span><span id="side-target"></span></div>
+        <div class="cur-switch" id="currency-switcher">
+          <button data-curr="ZAR" class="on">ZAR</button><button data-curr="USD">USD</button><button data-curr="GBP">GBP</button>
+          <i class="cur-glider" id="cur-glider"></i>
+        </div>
+      </div>
+      <div class="side-foot">
+        <div id="demo-flag" class="demo-flag hidden">Demo mode · data stays on this device</div>
+        <label class="toggle"><input type="checkbox" id="motion-toggle" checked /><span></span> Ambient motion</label>
+      </div>
+    </aside>
+
+    <main id="main">
+      <section id="view-dashboard" class="view"></section>
+      <section id="view-events" class="view"></section>
+      <section id="view-lineage" class="view"></section>
+      <section id="view-ledger" class="view"></section>
+      <section id="view-confirm" class="view"></section>
+      <section id="view-reports" class="view"></section>
+      <section id="view-members" class="view"></section>
+      <section id="view-console" class="view"></section>
+      <section id="view-profile" class="view"></section>
+    </main>
+  </div>
+
+  <nav id="bottomnav"></nav>
+
+  <div id="modal-root"></div>
+  <div id="tooltip" class="tooltip hidden"></div>
+  <div id="toast" class="toast"><span class="toast-dot"></span><span id="toast-msg"></span></div>
+  <canvas id="fx-burst"></canvas>
+
+  <script src="config.js"></script>
+  <script src="supabase.js"></script>
+  <script src="html2canvas.min.js"></script>
+  <script src="jspdf.umd.min.js"></script>
+  <script src="seed.js"></script>
+  <script src="api-demo.js"></script>
+  <script src="api-supabase.js"></script>
+  <script src="core.js"></script>
+  <script src="effects.js"></script>
+  <script src="view-dashboard.js"></script>
+  <script src="view-lineage.js"></script>
+  <script src="view-ledger.js"></script>
+  <script src="view-events.js"></script>
+  <script src="view-reports.js"></script>
+  <script src="view-admin.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

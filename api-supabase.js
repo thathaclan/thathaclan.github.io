@@ -1,0 +1,146 @@
+/* =====================================================================
+   SUPABASE BACKEND — shared live database for all users worldwide.
+   Every rule (roles, approvals, sealing, four-eyes) is enforced by the
+   database itself (see supabase/schema.sql); this file only calls it.
+   ===================================================================== */
+'use strict';
+
+function createSupabaseApi(url, key, siteUrl) {
+  const sb = window.supabase.createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+  const listeners = new Set();
+  let channel = null;
+  let notifyTimer = null;
+  const notify = () => { clearTimeout(notifyTimer); notifyTimer = setTimeout(() => listeners.forEach(cb => cb()), 350); };
+  const unwrap = ({ data, error }) => { if (error) throw new Error(friendly(error)); return data; };
+  function friendly(e) {
+    const m = e.message || String(e);
+    if (/row-level security/i.test(m)) return 'You do not have permission to do that.';
+    if (/Invalid login credentials/i.test(m)) return 'Invalid e-mail or password.';
+    if (/Email not confirmed/i.test(m)) return 'Please confirm your e-mail address first (check your inbox).';
+    return m.replace(/^.*?ERROR:\s*/, '');
+  }
+  const uid = async () => (await sb.auth.getUser()).data.user?.id || null;
+
+  const api = {
+    mode: 'supabase',
+    client: sb,
+    async init() {
+      sb.auth.onAuthStateChange(() => notify());
+    },
+    subscribe(cb) {
+      listeners.add(cb);
+      if (!channel) {
+        channel = sb.channel('thatha-live');
+        ['contributions', 'events', 'event_exemptions', 'people', 'profiles', 'announcements', 'grand_houses', 'child_houses']
+          .forEach(t => channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, notify));
+        channel.subscribe((status) => { api.realtimeStatus = status; listeners.forEach(cb2 => cb2({ realtime: status })); });
+      }
+      return () => listeners.delete(cb);
+    },
+
+    async session() { return (await sb.auth.getSession()).data.session?.user?.id || null; },
+    async signIn(email, password) { unwrap(await sb.auth.signInWithPassword({ email: email.trim(), password })); },
+    async signUp(f) {
+      const data = unwrap(await sb.auth.signUp({
+        email: f.email.trim(), password: f.password,
+        options: { emailRedirectTo: siteUrl || undefined, data: { full_name: f.full_name, phone: f.phone, region_code: f.region_code, country: f.country, city: f.city, child_house_id: f.child_house_id, relationship_note: f.relationship_note } }
+      }));
+      return { needsConfirm: !data.session };
+    },
+    async signOut() { await sb.auth.signOut(); },
+    async resetPassword(email) { unwrap(await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: siteUrl || undefined })); },
+    async changePassword(pw) { unwrap(await sb.auth.updateUser({ password: pw })); },
+    async myProfile() {
+      const id = await uid(); if (!id) return null;
+      return unwrap(await sb.from('profiles').select('*').eq('id', id).maybeSingle());
+    },
+
+    async loadAll() {
+      const me = await api.myProfile();
+      const appr = me?.status === 'approved';
+      const rank = { member: 1, house_rep: 2, country_admin: 3, clan_admin: 4, super_user: 5 }[me?.role] || 0;
+      const q = (t, sel = '*', mod) => { let x = sb.from(t).select(sel); if (mod) x = mod(x); return x.then(unwrap); };
+      const [settings, regions, grand, houses] = await Promise.all([
+        appr ? q('app_settings', '*', x => x.maybeSingle()) : Promise.resolve(null),
+        q('regions', '*', x => x.order('sort')), q('grand_houses', '*', x => x.order('sort')), q('child_houses', '*', x => x.order('sort'))
+      ]);
+      if (!appr) return { settings, regions, grand, houses, people: [], events: [], exemptions: [], contributions: [], announcements: [], members: me ? [me] : [], audit: [] };
+      const [people, events, exemptions, contributions, announcements, members, audit] = await Promise.all([
+        q('people', '*', x => x.order('birth_date', { nullsFirst: true })),
+        q('events', '*', x => x.order('start_date', { ascending: false })),
+        q('event_exemptions'),
+        q('contributions', '*', x => x.order('created_at', { ascending: false })),
+        q('announcements', '*', x => x.order('created_at', { ascending: false }).limit(50)),
+        rank >= 2 ? q('profiles', '*', x => x.order('full_name')) : q('member_directory', '*', x => x.order('full_name')),
+        q('audit_log', '*', x => x.order('at', { ascending: false }).limit(500))
+      ]);
+      return { settings, regions, grand, houses, people, events, exemptions, contributions, announcements, members, audit };
+    },
+
+    async updateMyProfile(patch) { const id = await uid(); return unwrap(await sb.from('profiles').update(patch).eq('id', id).select().single()); },
+    async adminUpdateMember(id, o) {
+      return unwrap(await sb.rpc('admin_update_member', { p_id: id, p_status: o.status || null, p_role: o.role || null, p_admin_region: o.admin_region || null, p_child_house_id: o.child_house_id || null, p_note: o.note || null }));
+    },
+
+    async savePerson(p) {
+      const row = { ...p }; delete row.created_at; delete row.updated_at; delete row.created_by; delete row.updated_by;
+      if (p.id) return unwrap(await sb.from('people').update(row).eq('id', p.id).select().single());
+      delete row.id; return unwrap(await sb.from('people').insert(row).select().single());
+    },
+    async deletePerson(id) { unwrap(await sb.from('people').delete().eq('id', id)); },
+
+    async saveEvent(e) {
+      const row = { title: e.title, purpose: e.purpose, kind: e.kind, pledge_per_house: e.pledge_per_house, start_date: e.start_date, due_date: e.due_date || null, in_memory_of: e.in_memory_of || null };
+      if (e.id) return unwrap(await sb.from('events').update(row).eq('id', e.id).select().single());
+      return unwrap(await sb.from('events').insert(row).select().single());
+    },
+    async deleteEvent(id) { unwrap(await sb.from('events').delete().eq('id', id)); },
+    async setExemption(eventId, houseId, reason) {
+      if (reason === null || reason === undefined) unwrap(await sb.from('event_exemptions').delete().eq('event_id', eventId).eq('child_house_id', houseId));
+      else unwrap(await sb.from('event_exemptions').upsert({ event_id: eventId, child_house_id: houseId, reason }));
+    },
+    async sealEvent(id, note) { return unwrap(await sb.rpc('seal_event', { p_id: id, p_note: note || null })); },
+    async unsealEvent(id, reason) { return unwrap(await sb.rpc('unseal_event', { p_id: id, p_reason: reason })); },
+    async verifySeal(id) { return unwrap(await sb.rpc('verify_seal', { p_id: id })); },
+
+    async submitContribution(c) {
+      const row = { event_id: c.event_id, child_house_id: c.child_house_id, payer_name: c.payer_name, region_code: c.region_code, amount: c.amount, currency: c.currency, fx_to_zar: c.fx_to_zar, method: c.method, reference: c.reference, paid_on: c.paid_on, notes: c.notes, proof_url: c.proof_url || null, submitted_by: await uid() };
+      return unwrap(await sb.from('contributions').insert(row).select().single());
+    },
+    async updateContribution(id, patch) {
+      const allowed = ['child_house_id', 'payer_name', 'region_code', 'amount', 'currency', 'fx_to_zar', 'method', 'reference', 'paid_on', 'notes', 'proof_url'];
+      const row = Object.fromEntries(Object.entries(patch).filter(([k]) => allowed.includes(k)));
+      return unwrap(await sb.from('contributions').update(row).eq('id', id).select().single());
+    },
+    async deleteContribution(id) { unwrap(await sb.from('contributions').delete().eq('id', id)); },
+    async reviewContribution(id, decision, note, fx) { return unwrap(await sb.rpc('review_contribution', { p_id: id, p_decision: decision, p_note: note || null, p_fx: fx || null })); },
+
+    async saveGrandHouse(g) { unwrap(await sb.from('grand_houses').upsert(g)); },
+    async saveChildHouse(h) {
+      const exists = unwrap(await sb.from('child_houses').select('id').eq('id', h.id)).length > 0;
+      unwrap(await sb.from('child_houses').upsert(h));
+      if (!exists) unwrap(await sb.from('people').insert({ child_house_id: h.id, full_name: h.name.replace(/\s*House$/i, ''), is_house_founder: true }));
+    },
+    async saveAnnouncement(a) {
+      if (a.id) unwrap(await sb.from('announcements').update({ title: a.title, body: a.body, pinned: a.pinned }).eq('id', a.id));
+      else unwrap(await sb.from('announcements').insert({ title: a.title, body: a.body, pinned: !!a.pinned }));
+    },
+    async deleteAnnouncement(id) { unwrap(await sb.from('announcements').delete().eq('id', id)); },
+    async updateSettings(patch) { unwrap(await sb.from('app_settings').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', 1)); },
+
+    async uploadFile(bucket, file) {
+      const id = await uid();
+      const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const path = `${id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      unwrap(await sb.storage.from(bucket).upload(path, file, { upsert: false, contentType: file.type }));
+      return `${bucket}:${path}`;
+    },
+    async fileUrl(ref) {
+      if (!ref || !ref.includes(':') || ref.startsWith('data:') || ref.startsWith('http')) return ref;
+      const [bucket, ...rest] = ref.split(':');
+      const data = unwrap(await sb.storage.from(bucket).createSignedUrl(rest.join(':'), 3600));
+      return data.signedUrl;
+    }
+  };
+  return api;
+}

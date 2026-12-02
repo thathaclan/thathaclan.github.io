@@ -1,0 +1,316 @@
+/* =====================================================================
+   DEMO BACKEND — same interface as the Supabase backend, stored in this
+   browser. Mirrors the database rules so every role can be tried safely.
+   ===================================================================== */
+'use strict';
+
+function createDemoApi() {
+  const KEY = 'thatha_demo_db_v2';
+  const SESSION = 'thatha_demo_session';
+  const PASS = 'demo1234';
+  const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Math.random().toString(36).slice(2) + Date.now());
+  const now = () => new Date().toISOString();
+  const today = () => new Date().toISOString().slice(0, 10);
+  const RANK = { member: 1, house_rep: 2, country_admin: 3, clan_admin: 4, super_user: 5 };
+  let db = null;
+  const listeners = new Set();
+
+  async function sha256(t) {
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+    return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+  }
+  const fail = (m) => { throw new Error(m); };
+  const save = () => { localStorage.setItem(KEY, JSON.stringify(db)); listeners.forEach(cb => cb()); };
+  const me = () => { const id = localStorage.getItem(SESSION); return db.profiles.find(p => p.id === id) || null; };
+  const approved = () => { const m = me(); return m && m.status === 'approved' ? m : null; };
+  const hasRank = (r) => { const m = approved(); return !!m && RANK[m.role] >= RANK[r]; };
+  const audit = (action, entity, entity_id, details) => {
+    const m = me();
+    db.audit.unshift({ id: db.audit.length + 1, at: now(), actor: m?.id || null, actor_name: m?.full_name || 'system', action, entity, entity_id: String(entity_id ?? ''), details });
+  };
+  const eventOf = (id) => db.events.find(e => e.id === id);
+  const assertOpen = (eventId) => { if (eventOf(eventId)?.status === 'sealed') fail('This event is sealed and cannot be altered.'); };
+
+  // ---------------- seed ----------------
+  async function seed() {
+    db = { settings: { super_user_email: SUPER_USER_EMAIL, clan_name: 'Charles Thatha Ncube', base_currency: 'ZAR' },
+      regions: DEFAULT_REGIONS.map(r => ({ ...r })), grand: [], houses: [], people: [], profiles: [], events: [], exemptions: [], contributions: [], announcements: [], audit: [] };
+    DEFAULT_GRAND.forEach(([id, name, accent, kids], gi) => {
+      db.grand.push({ id, name, accent, sort: gi + 1 });
+      kids.forEach((k, ki) => {
+        const [hid, n] = k.split(':');
+        db.houses.push({ id: hid, grand_house_id: id, name: `${n} House`, sort: ki + 1, archived: false });
+        db.people.push({ id: uid(), child_house_id: hid, parent_id: null, full_name: n, is_house_founder: true, is_deceased: false, gender: null, birth_date: null, death_date: null, birth_place: '', resting_place: '', notes: '', photo_url: '', created_at: now(), updated_at: now() });
+      });
+    });
+    const P = (email, full_name, role, region_code, child_house_id, status = 'approved', admin_region = null, extra = {}) =>
+      db.profiles.push({ id: uid(), email, full_name, role, region_code, child_house_id, status, admin_region, phone: '', country: DEFAULT_REGIONS.find(r => r.code === region_code)?.name || '', city: '', created_at: now(), approved_at: status === 'approved' ? now() : null, ...extra });
+    P(SUPER_USER_EMAIL, 'Vuselelo Dube', 'super_user', 'SA', null);
+    P('clan.admin@thatha.demo', 'Nomathemba Masiane', 'clan_admin', 'SA', 'julia-grace');
+    P('sa.admin@thatha.demo', 'Demo SA Administrator', 'country_admin', 'SA', 'paul-charles', 'approved', 'SA');
+    P('uk.admin@thatha.demo', 'Demo UK Administrator', 'country_admin', 'UK', 'eliz-job', 'approved', 'UK');
+    P('zw.admin@thatha.demo', 'Demo Zimbabwe Administrator', 'country_admin', 'ZW', 'esth-ruth', 'approved', 'ZW');
+    P('rep@thatha.demo', 'Demo House Representative', 'house_rep', 'SA', 'julia-michael');
+    P('member@thatha.demo', 'Demo Member (UK)', 'member', 'UK', 'julia-michael', 'approved', null, { city: 'London' });
+    P('pending@thatha.demo', 'Demo Applicant (Zimbabwe)', 'member', 'ZW', 'paul-zeus', 'pending', null, { city: 'Bulawayo', relationship_note: 'Grandchild of Zeus' });
+
+    // Some family-tree depth for Michael House
+    const founder = db.people.find(p => p.child_house_id === 'julia-michael' && p.is_house_founder);
+    Object.assign(founder, { birth_date: '1938-04-12', death_date: '2011-08-30', is_deceased: true, resting_place: 'Bulawayo', gender: 'male' });
+    const kid1 = { id: uid(), child_house_id: 'julia-michael', parent_id: founder.id, full_name: 'Sibusiso Ncube', gender: 'male', birth_date: '1964-02-01', is_deceased: false, created_at: now(), updated_at: now() };
+    const kid2 = { id: uid(), child_house_id: 'julia-michael', parent_id: founder.id, full_name: 'Nokuthula Ncube', gender: 'female', birth_date: '1968-09-17', death_date: '2026-11-20', is_deceased: true, resting_place: 'Johannesburg', created_at: now(), updated_at: now() };
+    const gk = { id: uid(), child_house_id: 'julia-michael', parent_id: kid1.id, full_name: 'Thandi Ncube', gender: 'female', birth_date: '1992-05-05', is_deceased: false, created_at: now(), updated_at: now() };
+    db.people.push(kid1, kid2, gk);
+
+    const su = db.profiles[0];
+    const past = { id: uid(), title: 'Easter Family Gathering 2026', purpose: 'Contribution towards the family Easter gathering and the patriarch\'s memorial service.', kind: 'celebration', pledge_per_house: 300, start_date: '2026-03-01', due_date: '2026-04-01', status: 'open', created_by: su.id, created_at: '2026-03-01T08:00:00Z', updated_at: now() };
+    const cur = { id: uid(), ...DEFAULT_EVENT, in_memory_of: kid2.id, start_date: '2026-11-22', due_date: '2026-12-15', status: 'open', created_by: su.id, created_at: now(), updated_at: now() };
+    db.events.push(past, cur);
+    db.exemptions.push({ event_id: cur.id, child_house_id: 'julia-michael', reason: 'Bereaved house' });
+
+    const C = (ev, house, payer, region, amount, currency, method, status, by, rev) => db.contributions.push({
+      id: uid(), event_id: ev.id, child_house_id: house, payer_name: payer, region_code: region, amount, currency,
+      fx_to_zar: FX_FALLBACK_TO_ZAR[currency], amount_zar: Math.round(amount * FX_FALLBACK_TO_ZAR[currency] * 100) / 100,
+      method, reference: '', paid_on: today(), notes: '', proof_url: '', status, submitted_by: by, reviewed_by: rev, reviewed_at: rev ? now() : null, review_note: '', created_at: now(), updated_at: now() });
+    const byEmail = (e) => db.profiles.find(p => p.email === e).id;
+    // Past event: fully confirmed, then sealed
+    db.houses.forEach((h, i) => { if (i % 3 !== 2) C(past, h.id, h.name.replace(' House', '') + ' family', ['SA', 'UK', 'ZW', 'OTHER'][i % 4], 300 / FX_FALLBACK_TO_ZAR[['ZAR', 'GBP', 'USD', 'USD'][i % 4]], ['ZAR', 'GBP', 'USD', 'USD'][i % 4], ['EFT / Bank Transfer', 'Wise', 'EcoCash', 'PayPal'][i % 4], 'confirmed', su.id, byEmail('clan.admin@thatha.demo')); });
+    db.contributions.forEach(c => { c.amount = Math.round(c.amount * 100) / 100; if (c.event_id === past.id) c.fx_to_zar = Math.round(300 / c.amount * 1e6) / 1e6; c.amount_zar = Math.round(c.amount * c.fx_to_zar * 100) / 100; if (c.event_id === past.id) c.amount_zar = Math.max(c.amount_zar, 300); });
+    // Current event
+    C(cur, 'julia-grace', 'Grace family', 'SA', 750, 'ZAR', 'PayShap', 'confirmed', byEmail('clan.admin@thatha.demo'), byEmail('sa.admin@thatha.demo'));
+    C(cur, 'eliz-job', 'Demo UK Administrator', 'UK', 25, 'GBP', 'UK Faster Payments', 'confirmed', byEmail('uk.admin@thatha.demo'), byEmail('clan.admin@thatha.demo'));
+    C(cur, 'paul-zeus', 'Zeus family', 'ZW', 30, 'USD', 'EcoCash', 'confirmed', byEmail('zw.admin@thatha.demo'), su.id);
+    C(cur, 'julia-lucian', 'Lucian family', 'UK', 22, 'GBP', 'Wise', 'submitted', byEmail('member@thatha.demo'), null);
+    C(cur, 'nya-sophie', 'Sophie family', 'OTHER', 30, 'USD', 'PayPal', 'submitted', byEmail('rep@thatha.demo'), null);
+    C(cur, 'esth-ruth', 'Ruth family', 'ZW', 15, 'USD', 'InnBucks', 'submitted', byEmail('member@thatha.demo'), null);
+
+    db.announcements.push({ id: uid(), title: 'Welcome to the Thatha Descendants portal', body: 'Register, wait for approval, then record your house\'s contributions and help complete the family tree. Payments are confirmed by the administrator for your country.', pinned: true, created_by: su.id, created_at: now() });
+
+    // Seal the past event with the same logic the database uses
+    localStorage.setItem(SESSION, byEmail('clan.admin@thatha.demo'));
+    await api.sealEvent(past.id, 'Closed after the Easter gathering.');
+    localStorage.removeItem(SESSION);
+    save();
+  }
+
+  function load() {
+    try { db = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) { db = null; }
+  }
+
+  // ---------------- API ----------------
+  const api = {
+    mode: 'demo',
+    async init() { load(); if (!db) await seed(); window.addEventListener('storage', (e) => { if (e.key === KEY) { load(); listeners.forEach(cb => cb()); } }); },
+    demoAccounts: () => db.profiles.filter(p => p.email.endsWith('.demo') || p.email === SUPER_USER_EMAIL).map(p => ({ email: p.email, name: p.full_name, role: p.role, status: p.status })),
+    async resetDemo() { localStorage.removeItem(KEY); localStorage.removeItem(SESSION); await seed(); },
+    subscribe(cb) { listeners.add(cb); return () => listeners.delete(cb); },
+
+    async session() { return me()?.id || null; },
+    async signIn(email, password) {
+      const p = db.profiles.find(x => x.email.toLowerCase() === String(email).trim().toLowerCase());
+      if (!p || (password !== PASS && password !== p._pw)) fail('Invalid e-mail or password. (Demo password: demo1234)');
+      localStorage.setItem(SESSION, p.id);
+    },
+    async signUp(f) {
+      if (db.profiles.some(x => x.email.toLowerCase() === f.email.toLowerCase())) fail('An account with this e-mail already exists.');
+      if ((f.password || '').length < 8) fail('Password must be at least 8 characters.');
+      const isSuper = f.email.toLowerCase() === db.settings.super_user_email.toLowerCase();
+      const p = { id: uid(), email: f.email.trim(), _pw: f.password, full_name: f.full_name, phone: f.phone, region_code: f.region_code, country: f.country, city: f.city, child_house_id: f.child_house_id || null, relationship_note: f.relationship_note, role: isSuper ? 'super_user' : 'member', status: isSuper ? 'approved' : 'pending', created_at: now() };
+      db.profiles.push(p);
+      audit('profiles.insert', 'profiles', p.id, { new: { full_name: p.full_name, region_code: p.region_code, child_house_id: p.child_house_id } });
+      localStorage.setItem(SESSION, p.id); save();
+      return { needsConfirm: false };
+    },
+    async signOut() { localStorage.removeItem(SESSION); },
+    async resetPassword() { return true; },
+    async changePassword(pw) { const m = me(); if (!m) fail('Not signed in.'); if (pw.length < 8) fail('Password must be at least 8 characters.'); m._pw = pw; save(); },
+    async myProfile() { return me(); },
+
+    async loadAll() {
+      const m = me();
+      const appr = m && m.status === 'approved';
+      return {
+        settings: db.settings, regions: db.regions, grand: db.grand, houses: db.houses,
+        people: appr ? db.people : [], events: appr ? db.events : [], exemptions: appr ? db.exemptions : [],
+        contributions: appr ? db.contributions : [], announcements: appr ? db.announcements : [],
+        members: appr ? (hasRank('house_rep') ? db.profiles : db.profiles.map(({ email, phone, _pw, ...rest }) => rest)) : (m ? [m] : []),
+        audit: hasRank('house_rep') ? db.audit.slice(0, 500) : appr ? db.audit.filter(a => /^event\.(un)?sealed$/.test(a.action)) : []
+      };
+    },
+
+    async updateMyProfile(patch) {
+      const m = me(); if (!m) fail('Not signed in.');
+      ['role', 'status', 'admin_region', 'email', 'approved_by', 'approved_at'].forEach(k => { if (k in patch && patch[k] !== m[k]) fail('Role, status and approval can only be changed by an administrator.'); });
+      if (m.status === 'approved' && 'child_house_id' in patch && patch.child_house_id !== m.child_house_id) fail('Ask an administrator to move you to a different Children House.');
+      Object.assign(m, patch, { updated_at: now() });
+      audit('profiles.update', 'profiles', m.id, patch); save(); return m;
+    },
+
+    async adminUpdateMember(id, o) {
+      const a = approved(); if (!a) fail('Not authorised.');
+      const t = db.profiles.find(p => p.id === id); if (!t) fail('Member not found.');
+      if (a.role === 'clan_admin' && ['clan_admin', 'super_user'].includes(t.role) && t.id !== a.id) fail('Only the Super User can manage administrators at this level.');
+      if (a.role === 'country_admin') { if (t.region_code !== a.admin_region) fail('You can only manage members in your own country.'); if (RANK[t.role] >= 3) fail('You cannot manage another administrator.'); }
+      if (a.role === 'house_rep') { if (t.child_house_id !== a.child_house_id) fail('You can only manage members of your own house.'); if (t.role !== 'member') fail('You cannot manage another representative.'); }
+      if (a.role === 'member') fail('Not authorised.');
+      if (o.role && o.role !== t.role) {
+        if (t.id === a.id) fail('You cannot change your own role.');
+        if (['clan_admin', 'super_user'].includes(o.role) && a.role !== 'super_user') fail('Only the Super User can appoint this role.');
+        if (o.role === 'country_admin' && RANK[a.role] < 4) fail('Only the Clan Administrator can appoint country administrators.');
+        if (o.role === 'house_rep' && RANK[a.role] < 3) fail('Only administrators can appoint house representatives.');
+      }
+      if (o.child_house_id && o.child_house_id !== t.child_house_id && RANK[a.role] < 3) fail('Only administrators can move members between houses.');
+      if (o.status && t.id === a.id && o.status !== t.status) fail('You cannot change your own status.');
+      const before = { role: t.role, status: t.status, admin_region: t.admin_region, child_house_id: t.child_house_id };
+      if (o.status === 'approved' && t.status !== 'approved') { t.approved_by = a.id; t.approved_at = now(); }
+      if (o.status) t.status = o.status;
+      if (o.role) t.role = o.role;
+      t.admin_region = t.role === 'country_admin' ? (o.admin_region || t.admin_region || t.region_code) : null;
+      if (o.child_house_id) t.child_house_id = o.child_house_id;
+      if (o.note) t.status_note = o.note;
+      audit('profiles.update', 'profiles', t.id, { from: before, to: { role: t.role, status: t.status, admin_region: t.admin_region, child_house_id: t.child_house_id } });
+      save(); return t;
+    },
+
+    async savePerson(p) {
+      const a = approved(); if (!a) fail('Not authorised.');
+      const house = p.child_house_id;
+      if (!(hasRank('clan_admin') || house === a.child_house_id)) fail('You can only edit the family tree of your own house.');
+      if (p.parent_id) { const par = db.people.find(x => x.id === p.parent_id); if (!par || par.child_house_id !== house) fail('A parent must belong to the same Children House.'); if (par.id === p.id) fail('A person cannot be their own parent.'); }
+      if (p.death_date && p.birth_date && p.death_date < p.birth_date) fail('Date of death cannot be before date of birth.');
+      const row = { ...p, is_deceased: !!(p.is_deceased || p.death_date), updated_at: now(), updated_by: a.id };
+      if (p.id) { const i = db.people.findIndex(x => x.id === p.id); if (i < 0) fail('Person not found.'); db.people[i] = { ...db.people[i], ...row }; audit('people.update', 'people', p.id, { name: row.full_name }); save(); return db.people[i]; }
+      row.id = uid(); row.created_at = now(); row.created_by = a.id; db.people.push(row);
+      audit('people.insert', 'people', row.id, { name: row.full_name, house }); save(); return row;
+    },
+    async deletePerson(id) {
+      const a = approved(); const p = db.people.find(x => x.id === id); if (!a || !p) fail('Not authorised.');
+      if (!(hasRank('clan_admin') || (hasRank('house_rep') && p.child_house_id === a.child_house_id && !p.is_house_founder))) fail('Only the house representative or Clan Administrator can remove people.');
+      db.people.forEach(x => { if (x.parent_id === id) x.parent_id = null; });
+      db.people = db.people.filter(x => x.id !== id);
+      audit('people.delete', 'people', id, { name: p.full_name }); save();
+    },
+
+    async saveEvent(e) {
+      if (!hasRank('clan_admin')) fail('Only the Clan Administrator or Super User can manage events.');
+      if (e.id) {
+        const ev = eventOf(e.id); if (!ev) fail('Event not found.');
+        if (ev.status === 'sealed') fail('This event is sealed and cannot be altered.');
+        const { status, seal_hash, snapshot, sealed_at, sealed_by, ...rest } = e;
+        Object.assign(ev, rest, { updated_at: now() }); audit('events.update', 'events', ev.id, rest); save(); return ev;
+      }
+      const ev = { ...e, id: uid(), status: 'open', created_by: me().id, created_at: now(), updated_at: now() };
+      db.events.push(ev); audit('events.insert', 'events', ev.id, { title: ev.title }); save(); return ev;
+    },
+    async deleteEvent(id) {
+      if (!hasRank('super_user')) fail('Only the Super User can delete events.');
+      const ev = eventOf(id); if (ev.status === 'sealed') fail('A sealed event can never be deleted.');
+      if (db.contributions.some(c => c.event_id === id)) fail('This event has contributions; seal it instead of deleting it.');
+      db.events = db.events.filter(x => x.id !== id); db.exemptions = db.exemptions.filter(x => x.event_id !== id);
+      audit('events.delete', 'events', id, { title: ev.title }); save();
+    },
+    async setExemption(eventId, houseId, reason) {
+      if (!hasRank('clan_admin')) fail('Only the Clan Administrator can set exemptions.');
+      assertOpen(eventId);
+      db.exemptions = db.exemptions.filter(x => !(x.event_id === eventId && x.child_house_id === houseId));
+      if (reason !== null && reason !== undefined) db.exemptions.push({ event_id: eventId, child_house_id: houseId, reason });
+      audit('event_exemptions.' + (reason == null ? 'delete' : 'insert'), 'event_exemptions', eventId, { house: houseId, reason }); save();
+    },
+
+    async sealEvent(id, note) {
+      if (!hasRank('clan_admin')) fail('Only the Clan Administrator or Super User can seal an event.');
+      const ev = eventOf(id); if (!ev) fail('Event not found.'); if (ev.status === 'sealed') fail('This event is already sealed.');
+      const pending = db.contributions.filter(c => c.event_id === id && c.status === 'submitted').length;
+      if (pending) fail(`${pending} payment(s) still await confirmation. Confirm or reject them before sealing.`);
+      const conf = db.contributions.filter(c => c.event_id === id && c.status === 'confirmed');
+      const sum = (arr) => Math.round(arr.reduce((a, c) => a + Number(c.amount_zar), 0) * 100) / 100;
+      const group = (k) => conf.reduce((o, c) => { o[c[k]] = Math.round(((o[c[k]] || 0) + Number(c.amount_zar)) * 100) / 100; return o; }, {});
+      const snap = { event: { id: ev.id, title: ev.title, purpose: ev.purpose, kind: ev.kind, pledge_per_house: ev.pledge_per_house, start_date: ev.start_date, due_date: ev.due_date },
+        sealed_at: now(), sealed_by: me().full_name, total_zar: sum(conf), by_region: group('region_code'), by_house: group('child_house_id'),
+        houses: db.houses.filter(h => !h.archived).map(h => ({ id: h.id, name: h.name, grand: db.grand.find(g => g.id === h.grand_house_id)?.name })),
+        exemptions: db.exemptions.filter(x => x.event_id === id).map(x => ({ house: x.child_house_id, reason: x.reason })),
+        contributions: conf.map(c => ({ id: c.id, house: c.child_house_id, payer: c.payer_name, region: c.region_code, amount: c.amount, currency: c.currency, fx: c.fx_to_zar, amount_zar: c.amount_zar, method: c.method, reference: c.reference, paid_on: c.paid_on, confirmed_by: db.profiles.find(p => p.id === c.reviewed_by)?.full_name })) };
+      Object.assign(ev, { status: 'sealed', sealed_at: now(), sealed_by: me().id, seal_note: note || null, snapshot: snap, seal_hash: await sha256(JSON.stringify(snap)) });
+      audit('event.sealed', 'events', id, { title: ev.title, seal_hash: ev.seal_hash, total_zar: snap.total_zar, note });
+      save(); return ev;
+    },
+    async unsealEvent(id, reason) {
+      if (!hasRank('super_user')) fail('Only the Super User can unseal an event.');
+      if (!reason || reason.trim().length < 10) fail('Give a clear reason (at least 10 characters) for unsealing.');
+      const ev = eventOf(id); if (ev.status !== 'sealed') fail('This event is not sealed.');
+      audit('event.unsealed', 'events', id, { title: ev.title, reason, previous_seal_hash: ev.seal_hash, previous_sealed_at: ev.sealed_at });
+      Object.assign(ev, { status: 'open', sealed_at: null, sealed_by: null, seal_hash: null, snapshot: null, seal_note: 'Unsealed: ' + reason });
+      save(); return ev;
+    },
+    async verifySeal(id) { const ev = eventOf(id); return !!ev?.snapshot && (await sha256(JSON.stringify(ev.snapshot))) === ev.seal_hash; },
+
+    async submitContribution(c) {
+      const a = approved(); if (!a) fail('Your account must be approved first.');
+      assertOpen(c.event_id);
+      if (!(Number(c.amount) > 0)) fail('Enter an amount greater than zero.');
+      const row = { ...c, id: uid(), amount: Number(c.amount), fx_to_zar: Number(c.fx_to_zar) || 1, status: 'submitted', submitted_by: a.id, reviewed_by: null, reviewed_at: null, review_note: null, created_at: now(), updated_at: now() };
+      row.amount_zar = Math.round(row.amount * row.fx_to_zar * 100) / 100;
+      db.contributions.push(row); audit('contributions.insert', 'contributions', row.id, { payer: row.payer_name, amount: row.amount, currency: row.currency, region: row.region_code }); save(); return row;
+    },
+    async updateContribution(id, patch) {
+      const a = approved(); const c = db.contributions.find(x => x.id === id); if (!a || !c) fail('Not authorised.');
+      assertOpen(c.event_id);
+      if (c.submitted_by !== a.id && !hasRank('clan_admin')) fail('You can only edit your own submissions.');
+      if (c.status !== 'submitted') fail('This contribution has been reviewed. An administrator must reopen it before it can be edited.');
+      const { status, reviewed_by, reviewed_at, review_note, submitted_by, event_id, ...rest } = patch;
+      Object.assign(c, rest, { updated_at: now() }); c.amount_zar = Math.round(Number(c.amount) * Number(c.fx_to_zar) * 100) / 100;
+      audit('contributions.update', 'contributions', id, rest); save(); return c;
+    },
+    async deleteContribution(id) {
+      const a = approved(); const c = db.contributions.find(x => x.id === id); if (!a || !c) fail('Not authorised.');
+      assertOpen(c.event_id);
+      if (!((c.submitted_by === a.id && c.status === 'submitted') || hasRank('clan_admin'))) fail('You can only withdraw your own unconfirmed submissions.');
+      db.contributions = db.contributions.filter(x => x.id !== id); audit('contributions.delete', 'contributions', id, { payer: c.payer_name, amount: c.amount }); save();
+    },
+    async reviewContribution(id, decision, note, fx) {
+      const a = approved(); const c = db.contributions.find(x => x.id === id); if (!a) fail('Not authorised.'); if (!c) fail('Contribution not found.');
+      assertOpen(c.event_id);
+      if (!(['super_user', 'clan_admin'].includes(a.role) || (a.role === 'country_admin' && a.admin_region === c.region_code))) fail(`Only the administrator for ${c.region_code} can review this payment.`);
+      if (c.submitted_by === a.id && a.role !== 'super_user') fail('Four-eyes rule: another administrator must confirm a payment you submitted.');
+      if (decision === 'submitted' && RANK[a.role] < 4) fail('Only the Clan Administrator can reopen a reviewed payment.');
+      if (decision === 'rejected' && !(note || '').trim()) fail('Please give a reason when rejecting a payment.');
+      const from = c.status;
+      c.status = decision; if (fx) c.fx_to_zar = Number(fx); c.amount_zar = Math.round(c.amount * c.fx_to_zar * 100) / 100;
+      c.reviewed_by = decision === 'submitted' ? null : a.id; c.reviewed_at = decision === 'submitted' ? null : now(); c.review_note = note || null;
+      audit('contributions.update', 'contributions', id, { status: { from, to: decision }, note });
+      save(); return c;
+    },
+
+    async saveGrandHouse(g) {
+      if (!hasRank('clan_admin')) fail('Not authorised.');
+      const i = db.grand.findIndex(x => x.id === g.id);
+      if (i >= 0) db.grand[i] = { ...db.grand[i], ...g }; else db.grand.push({ sort: db.grand.length + 1, ...g });
+      audit('grand_houses.' + (i >= 0 ? 'update' : 'insert'), 'grand_houses', g.id, g); save();
+    },
+    async saveChildHouse(h) {
+      if (!hasRank('clan_admin')) fail('Not authorised.');
+      const i = db.houses.findIndex(x => x.id === h.id);
+      if (i >= 0) db.houses[i] = { ...db.houses[i], ...h };
+      else {
+        db.houses.push({ archived: false, sort: db.houses.filter(x => x.grand_house_id === h.grand_house_id).length + 1, ...h });
+        db.people.push({ id: uid(), child_house_id: h.id, parent_id: null, full_name: h.name.replace(/\s*House$/i, ''), is_house_founder: true, is_deceased: false, created_at: now(), updated_at: now() });
+      }
+      audit('child_houses.' + (i >= 0 ? 'update' : 'insert'), 'child_houses', h.id, h); save();
+    },
+    async saveAnnouncement(a) {
+      if (!hasRank('country_admin')) fail('Not authorised.');
+      if (a.id) { Object.assign(db.announcements.find(x => x.id === a.id), a); }
+      else db.announcements.unshift({ ...a, id: uid(), created_by: me().id, created_at: now() });
+      audit('announcements.insert', 'announcements', a.id || '', { title: a.title }); save();
+    },
+    async deleteAnnouncement(id) { if (!hasRank('country_admin')) fail('Not authorised.'); db.announcements = db.announcements.filter(x => x.id !== id); save(); },
+    async updateSettings(patch) { if (!hasRank('super_user')) fail('Not authorised.'); Object.assign(db.settings, patch); audit('app_settings.update', 'app_settings', 1, patch); save(); },
+
+    async uploadFile(bucket, file) {
+      if (file.size > 1.5 * 1024 * 1024) fail('In demo mode files must be under 1.5 MB.');
+      return await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+    },
+    async fileUrl(path) { return path; }
+  };
+  return api;
+}

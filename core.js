@@ -1,0 +1,263 @@
+/* =====================================================================
+   CORE — state, permissions, money, metrics, UI helpers
+   ===================================================================== */
+'use strict';
+
+const S = {
+  api: null, me: null, data: null, view: 'dashboard', ev: null, cur: 'ZAR',
+  fx: { ...FX_FALLBACK_TO_ZAR }, fxLive: false, urlCache: {}, ledgerFilter: 'all', ledgerSearch: '',
+  collapsed: new Set(), houseTree: null, confirmTab: 'queue', membersTab: 'pending', consoleTab: 'houses', reportRegion: 'ALL'
+};
+const VIEW_RENDER = {};
+const hasDesktop = typeof window.desktop !== 'undefined';
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const reduceMotion = () => document.body.classList.contains('no-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const today = () => new Date().toISOString().slice(0, 10);
+const initials = (n) => String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+const fmtDate = (d, opts = { day: 'numeric', month: 'short', year: 'numeric' }) => d ? new Date(d.length === 10 ? d + 'T00:00:00' : d).toLocaleDateString('en-ZA', opts) : '—';
+const fmtDateTime = (d) => d ? new Date(d).toLocaleString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+const year = (d) => d ? String(d).slice(0, 4) : '';
+function timeAgo(ts) {
+  const s = Math.floor((Date.now() - new Date(ts).getTime()) / 1000);
+  if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago';
+  if (s < 86400) return Math.floor(s / 3600) + ' h ago'; if (s < 604800) return Math.floor(s / 86400) + ' d ago';
+  return fmtDate(ts);
+}
+
+// ---------------- Money ----------------
+const SYM = { ZAR: 'R ', USD: '$', GBP: '£', EUR: '€', AUD: 'A$', CAD: 'C$', NZD: 'NZ$' };
+function fmt(zar, cur = S.cur) {
+  const v = (Number(zar) || 0) / (S.fx[cur] || 1);
+  return (SYM[cur] || cur + ' ') + v.toLocaleString(cur === 'ZAR' ? 'en-ZA' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function fmtIn(amount, cur) {
+  return (SYM[cur] || cur + ' ') + (Number(amount) || 0).toLocaleString(cur === 'ZAR' ? 'en-ZA' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+async function fetchLiveRates() {
+  const syms = CURRENCIES.filter(c => c !== 'ZAR').join(',');
+  for (const u of [`https://api.frankfurter.dev/v1/latest?base=ZAR&symbols=${syms}`, `https://api.frankfurter.app/latest?from=ZAR&to=${syms}`]) {
+    try {
+      const r = await fetch(u); if (!r.ok) continue;
+      const d = await r.json();
+      Object.entries(d.rates || {}).forEach(([k, v]) => { if (v > 0) S.fx[k] = 1 / v; });
+      S.fxLive = true; return true;
+    } catch (_) {}
+  }
+  return false;
+}
+
+// ---------------- Lookups ----------------
+const D = () => S.data || { regions: [], grand: [], houses: [], people: [], events: [], exemptions: [], contributions: [], members: [], audit: [], announcements: [] };
+const region = (code) => D().regions.find(r => r.code === code) || { code, name: code, flag: '🌍', currency: 'USD' };
+const house = (id) => D().houses.find(h => h.id === id);
+const grandOf = (houseId) => D().grand.find(g => g.id === house(houseId)?.grand_house_id);
+const person = (id) => D().people.find(p => p.id === id);
+const member = (id) => D().members.find(m => m.id === id);
+const memberName = (id) => member(id)?.full_name || (id === S.me?.id ? S.me.full_name : 'Member');
+const eventById = (id) => D().events.find(e => e.id === id);
+const currentEvent = () => eventById(S.ev);
+const activeHouses = () => D().houses.filter(h => !h.archived);
+const housesOf = (gid) => activeHouses().filter(h => h.grand_house_id === gid).sort((a, b) => a.sort - b.sort);
+const houseLabel = (id) => { const h = house(id); const g = grandOf(id); return h ? `${h.name}${g ? ' · ' + g.name : ''}` : '—'; };
+
+// ---------------- Permissions (UI mirror of database rules) ----------------
+const RANKN = (r) => ROLES[r]?.rank || 0;
+const can = {
+  rank: () => S.me?.status === 'approved' ? RANKN(S.me.role) : 0,
+  super: () => can.rank() >= 5,
+  clan: () => can.rank() >= 4,
+  countryAdmin: () => can.rank() >= 3,
+  rep: () => can.rank() >= 2,
+  manageEvents: () => can.clan(),
+  submit: (ev) => can.rank() >= 1 && ev && ev.status !== 'sealed',
+  review: (c) => {
+    if (!S.me || S.me.status !== 'approved') return false;
+    const r = S.me.role;
+    const scope = r === 'super_user' || r === 'clan_admin' || (r === 'country_admin' && S.me.admin_region === c.region_code);
+    return scope && (c.submitted_by !== S.me.id || r === 'super_user');
+  },
+  reviewScope: (c) => { const r = S.me?.role; return r === 'super_user' || r === 'clan_admin' || (r === 'country_admin' && S.me.admin_region === c.region_code); },
+  editContribution: (c) => eventById(c.event_id)?.status !== 'sealed' && c.status === 'submitted' && (c.submitted_by === S.me?.id || can.clan()),
+  withdraw: (c) => eventById(c.event_id)?.status !== 'sealed' && ((c.submitted_by === S.me?.id && c.status === 'submitted') || can.clan()),
+  editTree: (houseId) => can.clan() || (can.rank() >= 1 && S.me.child_house_id === houseId),
+  deletePerson: (p) => can.clan() || (can.rep() && S.me.child_house_id === p.child_house_id && !p.is_house_founder),
+  manageMember: (t) => {
+    if (!S.me || S.me.status !== 'approved' || !t) return false;
+    const r = S.me.role;
+    if (r === 'super_user') return true;
+    if (r === 'clan_admin') return !['clan_admin', 'super_user'].includes(t.role) || t.id === S.me.id;
+    if (r === 'country_admin') return t.region_code === S.me.admin_region && RANKN(t.role) < 3;
+    if (r === 'house_rep') return t.child_house_id === S.me.child_house_id && t.role === 'member';
+    return false;
+  },
+  assignable: () => {
+    const r = S.me?.role; const out = ['member'];
+    if (RANKN(r) >= 3) out.push('house_rep');
+    if (RANKN(r) >= 4) out.push('country_admin');
+    if (r === 'super_user') out.push('clan_admin', 'super_user');
+    return out;
+  },
+  announce: () => can.countryAdmin(),
+  audit: () => can.rep(),
+  console: () => can.clan()
+};
+
+// ---------------- Event metrics ----------------
+function eventMetrics(eventId) {
+  const ev = eventById(eventId);
+  const pledge = Number(ev?.pledge_per_house) || 0;
+  const ex = new Map(D().exemptions.filter(x => x.event_id === eventId).map(x => [x.child_house_id, x.reason]));
+  const contribs = D().contributions.filter(c => c.event_id === eventId);
+  const conf = contribs.filter(c => c.status === 'confirmed');
+  const pend = contribs.filter(c => c.status === 'submitted');
+  const hs = activeHouses();
+  const byHouse = {};
+  hs.forEach(h => byHouse[h.id] = { id: h.id, confirmed: 0, pending: 0, n: 0, exempt: ex.has(h.id), reason: ex.get(h.id) });
+  conf.forEach(c => { if (byHouse[c.child_house_id]) { byHouse[c.child_house_id].confirmed += Number(c.amount_zar); byHouse[c.child_house_id].n++; } });
+  pend.forEach(c => { if (byHouse[c.child_house_id]) byHouse[c.child_house_id].pending += Number(c.amount_zar); });
+  Object.values(byHouse).forEach(b => {
+    b.status = b.exempt && b.confirmed === 0 ? 'exempt' : b.confirmed >= pledge && pledge > 0 ? 'full' : b.confirmed > 0 ? 'part' : b.pending > 0 ? 'await' : 'pending';
+    if (pledge === 0 && b.confirmed > 0) b.status = 'full';
+  });
+  const counting = hs.filter(h => !byHouse[h.id].exempt);
+  const target = counting.length * pledge;
+  const collected = conf.reduce((a, c) => a + Number(c.amount_zar), 0);
+  const pendingAmt = pend.reduce((a, c) => a + Number(c.amount_zar), 0);
+  const regions = D().regions.map(r => {
+    const rc = conf.filter(c => c.region_code === r.code);
+    return { ...r, total: rc.reduce((a, c) => a + Number(c.amount_zar), 0), n: rc.length, pending: pend.filter(c => c.region_code === r.code).length,
+      payers: new Set(rc.map(c => c.payer_name)).size, native: rc.reduce((a, c) => { a[c.currency] = (a[c.currency] || 0) + Number(c.amount); return a; }, {}) };
+  });
+  const grands = D().grand.map(g => {
+    const gh = housesOf(g.id);
+    const cnt = gh.filter(h => !byHouse[h.id].exempt);
+    const col = gh.reduce((a, h) => a + byHouse[h.id].confirmed, 0);
+    const tgt = cnt.length * pledge;
+    const paid = gh.filter(h => ['full', 'part'].includes(byHouse[h.id].status)).length;
+    return { ...g, houses: gh, total: gh.length, counting: cnt.length, paid, collected: col, target: tgt, pct: tgt > 0 ? Math.min(100, Math.round(col / tgt * 100)) : (col > 0 ? 100 : 0),
+      complete: cnt.length > 0 && cnt.every(h => ['full'].includes(byHouse[h.id].status)) };
+  });
+  const methods = {};
+  conf.forEach(c => { const k = c.method || 'Not specified'; methods[k] = methods[k] || { amt: 0, n: 0 }; methods[k].amt += Number(c.amount_zar); methods[k].n++; });
+  const st = (s) => Object.values(byHouse).filter(b => b.status === s).length;
+  const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
+  return {
+    ev, pledge, byHouse, contribs, conf, pend, target, collected, pendingAmt, regions, grands, methods,
+    pct: target > 0 ? Math.min(100, Math.round(collected / target * 100)) : 0,
+    totalHouses: hs.length, counting: counting.length, full: st('full'), part: st('part'), await: st('await'), pendingHouses: st('pending') + st('await'), exempt: st('exempt'),
+    paidHouses: st('full') + st('part'), grandDone: grands.filter(g => g.complete).length,
+    shortfall: Math.max(0, target - collected), avgPaid: (st('full') + st('part')) ? collected / (st('full') + st('part')) : 0,
+    today: conf.filter(c => c.reviewed_at && new Date(c.reviewed_at) >= startOfDay).reduce((a, c) => a + Number(c.amount_zar), 0)
+  };
+}
+const myReviewQueue = () => D().contributions.filter(c => c.status === 'submitted' && can.reviewScope(c) && eventById(c.event_id)?.status !== 'sealed');
+
+// ---------------- UI helpers ----------------
+function toast(msg, bad = false) {
+  const t = $('#toast'); $('#toast-msg').textContent = msg;
+  t.classList.toggle('bad', !!bad); t.classList.add('show'); clearTimeout(window._tt);
+  window._tt = setTimeout(() => t.classList.remove('show'), bad ? 5000 : 3200);
+}
+async function act(fn, okMsg) {
+  try { const r = await fn(); if (okMsg) toast(okMsg); await refresh(); return r ?? true; }
+  catch (e) { console.error(e); toast(e.message || String(e), true); return false; }
+}
+function openModal(html, opts = {}) {
+  const root = $('#modal-root');
+  const m = document.createElement('div');
+  m.className = 'modal';
+  m.innerHTML = `<div class="modal-card ${opts.wide ? 'wide' : ''} ${opts.danger ? 'danger' : ''}">${html}</div>`;
+  m.addEventListener('mousedown', e => { if (e.target === m && !opts.sticky) closeModal(m); });
+  root.appendChild(m);
+  setTimeout(() => m.querySelector('input:not([type=hidden]):not([disabled]), textarea, select')?.focus(), 60);
+  return m;
+}
+function closeModal(m) { (m || $('#modal-root .modal:last-child'))?.remove(); }
+function formData(el) {
+  const o = {};
+  $$('[name]', el).forEach(i => { if (i.type === 'checkbox') o[i.name] = i.checked; else if (i.type !== 'file') o[i.name] = i.value.trim(); });
+  return o;
+}
+function confirmBox(title, body, okLabel = 'Confirm', danger = false, withReason = null) {
+  return new Promise(res => {
+    const m = openModal(`<h3>${esc(title)}</h3><p class="mdesc">${body}</p>
+      ${withReason ? `<label class="field" style="margin-top:14px"><span>${esc(withReason)}</span><textarea name="reason" rows="3"></textarea></label>` : ''}
+      <div class="modal-actions"><button class="btn btn-ghost" data-x>Cancel</button><button class="btn ${danger ? 'btn-danger' : 'btn-gold'}" data-ok>${esc(okLabel)}</button></div>`, { danger });
+    m.querySelector('[data-x]').onclick = () => { closeModal(m); res(null); };
+    m.querySelector('[data-ok]').onclick = () => { const r = withReason ? m.querySelector('[name=reason]').value.trim() : true; closeModal(m); res(r); };
+  });
+}
+function animateNumber(el, to, formatter, dur = 1200) {
+  if (!el) return;
+  const from = el._val ?? 0; el._val = to;
+  if (reduceMotion() || from === to) { el.textContent = formatter(to); return; }
+  const t0 = performance.now(); cancelAnimationFrame(el._raf);
+  const step = (t) => { const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 4); el.textContent = formatter(from + (to - from) * e); if (p < 1) el._raf = requestAnimationFrame(step); };
+  el._raf = requestAnimationFrame(step);
+}
+function countUpAll(root) {
+  $$('[data-count]', root).forEach(el => {
+    const to = Number(el.dataset.count); const kind = el.dataset.kind;
+    const f = kind === 'money' ? (v) => fmt(v) : kind === 'pct' ? (v) => Math.round(v) + '%' : (v) => Math.round(v).toString();
+    el._val = 0; animateNumber(el, to, f, 1400);
+  });
+  requestAnimationFrame(() => $$('[data-w]', root).forEach(el => el.style.width = el.dataset.w + '%'));
+  requestAnimationFrame(() => $$('[data-h]', root).forEach(el => el.style.height = el.dataset.h + 'px'));
+  requestAnimationFrame(() => $$('[data-off]', root).forEach(el => el.style.strokeDashoffset = el.dataset.off));
+}
+function showTip(html, x, y) {
+  const t = $('#tooltip'); t.innerHTML = html; t.classList.remove('hidden');
+  const r = t.getBoundingClientRect();
+  t.style.left = Math.min(innerWidth - r.width - 10, x + 14) + 'px';
+  t.style.top = Math.max(10, y - r.height - 12) + 'px';
+}
+const FLAG_FILE = { SA: 'za', UK: 'gb', ZW: 'zw' };
+function flag(code, h = 14) { return `<img class="flag-img" src="${FLAG_FILE[code] || 'globe'}.svg" alt="${esc(code)}" style="height:${h}px;width:auto;vertical-align:-2px;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.15);display:inline-block">`; }
+function fmtShort(zar, cur = S.cur) { const v = (Number(zar) || 0) / (S.fx[cur] || 1); return (SYM[cur] || cur + ' ') + Math.round(v).toLocaleString(cur === 'ZAR' ? 'en-ZA' : 'en-US'); }
+const hideTip = () => $('#tooltip').classList.add('hidden');
+
+function methodOptions(selected) {
+  const known = PAYMENT_METHODS.some(([, l]) => l.includes(selected));
+  return `<option value="">Select payment method…</option>` + (selected && !known ? `<option selected>${esc(selected)}</option>` : '') +
+    PAYMENT_METHODS.map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(o => `<option ${o === selected ? 'selected' : ''}>${esc(o)}</option>`).join('')}</optgroup>`).join('');
+}
+function houseOptions(selected, { includeEmpty = true, emptyLabel = 'Select your Children House…' } = {}) {
+  return (includeEmpty ? `<option value="">${esc(emptyLabel)}</option>` : '') + D().grand.map(g => `<optgroup label="${esc(g.name)} Grand House">${housesOf(g.id).map(h => `<option value="${h.id}" ${h.id === selected ? 'selected' : ''}>${esc(h.name)}</option>`).join('')}</optgroup>`).join('');
+}
+function regionOptions(selected) { return D().regions.map(r => `<option value="${r.code}" ${r.code === selected ? 'selected' : ''}>${esc(r.name)}</option>`).join(''); }
+function roleBadge(role) { return `<span class="role-badge ${role === 'super_user' ? 'super' : ''}">${esc(ROLES[role]?.label || role)}</span>`; }
+function statusChip(s) {
+  const m = { confirmed: ['ok', '✓ Confirmed'], submitted: ['wait', '● Awaiting confirmation'], rejected: ['bad', '✕ Rejected'], approved: ['ok', 'Approved'], pending: ['wait', 'Pending approval'], suspended: ['bad', 'Suspended'], open: ['ok', 'Open'], sealed: ['seal', '🔒 Sealed'] }[s] || ['', s];
+  return `<span class="chip ${m[0]}">${m[1]}</span>`;
+}
+async function resolveUrl(ref) {
+  if (!ref) return '';
+  if (S.urlCache[ref]) return S.urlCache[ref];
+  try { const u = await S.api.fileUrl(ref); S.urlCache[ref] = u; return u; } catch (_) { return ''; }
+}
+function hydrateImages(root = document) {
+  $$('[data-img]', root).forEach(async el => { const u = await resolveUrl(el.dataset.img); if (u) { el.style.backgroundImage = `url("${u}")`; el.textContent = ''; } });
+}
+function eventOptions(selected) {
+  return D().events.slice().sort((a, b) => (b.start_date || '').localeCompare(a.start_date || '')).map(e =>
+    `<option value="${e.id}" ${e.id === selected ? 'selected' : ''}>${e.status === 'sealed' ? '🔒 ' : '● '}${esc(e.title)} · ${fmtDate(e.start_date, { month: 'short', year: 'numeric' })}</option>`).join('');
+}
+function eventPicker(label = 'Viewing event') {
+  if (!D().events.length) return '';
+  return `<div class="event-picker"><span class="eyebrow" style="letter-spacing:.14em">${label}</span><select onchange="setEvent(this.value)">${eventOptions(S.ev)}</select></div>`;
+}
+function sealedBanner(ev) {
+  if (!ev || ev.status !== 'sealed') return '';
+  return `<div class="banner sealed"><div class="seal-medal"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></div>
+    <div style="flex:1;min-width:220px"><b>This event is sealed</b> — sealed ${fmtDateTime(ev.sealed_at)} by ${esc(memberName(ev.sealed_by))}. Records are permanent and cannot be altered.
+    <div class="hash">Fingerprint (SHA-256): ${esc(ev.seal_hash || '')}</div></div>
+    <button class="btn btn-ghost sm" onclick="verifySeal('${ev.id}')">Verify fingerprint</button></div>`;
+}
+async function verifySeal(id) {
+  try { const ok = await S.api.verifySeal(id); toast(ok ? '✓ Fingerprint verified — the sealed record is intact.' : '✕ Fingerprint mismatch — investigate immediately.', !ok); }
+  catch (e) { toast(e.message, true); }
+}
+function setEvent(id) { S.ev = id; try { localStorage.setItem('thatha_event', id); } catch (_) {} renderView(); renderChrome(); }
