@@ -185,7 +185,42 @@ function consoleSettings(el) {
         <label class="field full"><span>Clan name</span><input id="set-clan" value="${esc(st.clan_name || 'Charles Thatha Ncube')}"></label>
         <label class="field full"><span>Super User e-mail (auto-approved on sign-up)</span><input id="set-super" type="email" value="${esc(st.super_user_email || SUPER_USER_EMAIL)}"></label>
       </div><div class="head-actions" style="margin-top:12px"><button class="btn btn-ghost" onclick="saveSettings()">Save settings</button></div></div>
+    <div class="card pad c12" id="notice-card"><div class="section-title"><span>E-mail notices</span><em id="notice-chip">checking…</em></div>
+      <div class="form-grid" style="margin-top:12px">
+        <label class="field"><span>Sender name</span><input id="ntc-name" value="${esc(st.notify_from_name || 'Thatha Descendants')}"></label>
+        <label class="field"><span>Sender e-mail (verified in Brevo)</span><input id="ntc-from" type="email" value="${esc(st.notify_from_email || st.super_user_email || SUPER_USER_EMAIL)}"></label>
+        <label class="field full"><span>Portal address used in e-mail buttons</span><input id="ntc-url" value="${esc(st.portal_url || 'https://thathaclan.github.io/')}"></label>
+        <label class="toggle" style="grid-column:1/-1;color:var(--text);font-size:13px"><input type="checkbox" id="ntc-on" ${st.notify_enabled === false ? '' : 'checked'}><span></span><b>Send e-mail notices</b></label>
+      </div>
+      <div class="head-actions" style="margin-top:12px"><button class="btn btn-ghost" onclick="saveNoticeSettings()">Save</button><button class="btn btn-gold" onclick="sendTestNotice()">Send me a test</button><button class="btn btn-ghost" onclick="loadNoticeStatus()">Refresh log</button></div>
+      <div id="notice-log" style="margin-top:14px"></div></div>
   </div>`;
+  loadNoticeStatus();
+}
+const NOTICE_KIND = { registration: 'New registration', approved: 'Member approved', rejected: 'Registration declined', suspended: 'Access paused', role: 'Role changed',
+  payment_submitted: 'Payment to confirm', payment_confirmed: 'Payment confirmed', payment_rejected: 'Payment rejected', announcement: 'Announcement',
+  event_new: 'New event', event_sealed: 'Event sealed', event_unsealed: 'Event unsealed', test: 'Test' };
+async function loadNoticeStatus() {
+  const chip = $('#notice-chip'), box = $('#notice-log'); if (!box) return;
+  try {
+    const st = await S.api.noticeStatus();
+    if (st.demo) { chip.textContent = 'demo mode — not sent'; box.innerHTML = '<div class="empty">Notices are sent only from the live portal.</div>'; return; }
+    chip.innerHTML = st.key_set ? `Brevo connected · ${st.sent_24h || 0} sent in 24 h` : '<b style="color:var(--bad,#e5484d)">Brevo API key missing</b>';
+    const rows = st.recent || [];
+    const badge = (s) => `<span class="chip ${({ sent: 'ok', queued: 'wait', skipped: 'wait', failed: 'bad', error: 'bad' })[s] || ''}">${esc(s)}</span>`;
+    box.innerHTML = (st.key_set ? '' : `<div class="empty" style="text-align:left">Add your Brevo <b>API key</b> in Supabase → Project Settings → <b>Vault</b> as a secret named <code>brevo_api_key</code>. Until then notices are logged here as <i>skipped</i>.</div>`)
+      + (rows.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>When</th><th>Notice</th><th>Subject</th><th>To</th><th>Status</th></tr></thead><tbody>${rows.map(r => `<tr><td class="mono">${esc(new Date(r.at).toLocaleString())}</td><td>${esc(NOTICE_KIND[r.kind] || r.kind)}</td><td>${esc(r.subject || '')}${r.detail ? `<div class="t-muted" style="font-size:11px">${esc(r.detail)}</div>` : ''}</td><td>${r.recipients}</td><td>${badge(r.status)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No notices sent yet.</div>');
+  } catch (e) { chip.textContent = 'not set up'; box.innerHTML = `<div class="empty">${esc(e.message || String(e))}</div>`; }
+}
+async function saveNoticeSettings() {
+  const ok = await act(() => S.api.updateSettings({ notify_from_name: $('#ntc-name').value.trim() || 'Thatha Descendants', notify_from_email: $('#ntc-from').value.trim().toLowerCase(),
+    portal_url: $('#ntc-url').value.trim() || 'https://thathaclan.github.io/', notify_enabled: $('#ntc-on').checked }), 'E-mail notice settings saved.');
+  if (ok) loadNoticeStatus();
+}
+async function sendTestNotice() {
+  try { const r = await S.api.sendTestNotice(); toast(/^queued/.test(r || '') ? `Test sent to ${S.me.email}. Check your inbox (and Spam).` : `Not sent: ${r}`, !/^queued/.test(r || '')); }
+  catch (e) { toast(e.message || String(e), true); }
+  setTimeout(loadNoticeStatus, 4000);
 }
 async function saveSettings() { act(() => S.api.updateSettings({ clan_name: $('#set-clan').value.trim(), super_user_email: $('#set-super').value.trim().toLowerCase() }), 'Settings saved.'); }
 
@@ -216,6 +251,8 @@ VIEW_RENDER.profile = (el) => {
       <div class="space-y-3" style="margin-top:14px">
         <label class="field"><span>New password</span><input id="new-pw" type="password" minlength="8" placeholder="At least 8 characters"></label>
         <button class="btn btn-ghost" onclick="changePw()">Change password</button>
+        <div style="padding-top:10px;border-top:1px solid var(--line)"><label class="toggle" style="color:var(--text);font-size:13px"><input type="checkbox" id="my-notify" ${me.notify_email === false ? '' : 'checked'} onchange="setMyNotices(this.checked)"><span></span><b>E-mail notices</b></label>
+          <p class="t-muted" style="font-size:11px;margin-top:6px">Approvals, payment confirmations, announcements and new events, sent to ${esc(me.email || 'your e-mail')}.</p></div>
         <div style="padding-top:10px;border-top:1px solid var(--line)"><div class="t-muted" style="font-size:12px">In the family tree as</div><b>${linked ? esc(linked.full_name) : '— not linked —'}</b>
           <div style="margin-top:8px"><button class="btn btn-ghost sm" onclick="${me.child_house_id ? `openHouseTree('${me.child_house_id}')` : "toast('Ask an administrator to set your house first.',true)"}">${linked ? 'Open my family tree' : 'Find myself in the tree'}</button></div>
           <p class="t-muted" style="font-size:11px;margin-top:6px">Open a person card in your house tree and press <b>This is me</b>.</p></div>
@@ -225,4 +262,5 @@ VIEW_RENDER.profile = (el) => {
   </div>`;
 };
 async function saveProfile() { const f = formData($('#prof-form')); if (!f.full_name) return toast('Name cannot be empty.', true); act(() => S.api.updateMyProfile(f), 'Your details are saved.'); }
+async function setMyNotices(on) { act(() => S.api.updateMyProfile({ notify_email: on }), on ? 'E-mail notices are on.' : 'E-mail notices are off.'); }
 async function changePw() { const v = $('#new-pw').value; if (v.length < 8) return toast('Use at least 8 characters.', true); act(() => S.api.changePassword(v), 'Password changed.'); }

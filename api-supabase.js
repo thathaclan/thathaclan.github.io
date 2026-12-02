@@ -127,6 +127,8 @@ function createSupabaseApi(url, key, siteUrl) {
     },
     async deleteAnnouncement(id) { unwrap(await sb.from('announcements').delete().eq('id', id)); },
     async updateSettings(patch) { unwrap(await sb.from('app_settings').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', 1)); },
+    async noticeStatus() { return unwrap(await sb.rpc('notice_status')); },
+    async sendTestNotice() { return unwrap(await sb.rpc('send_test_notice')); },
 
     async uploadFile(bucket, file) {
       const id = await uid();

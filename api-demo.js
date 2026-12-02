@@ -305,6 +305,8 @@ function createDemoApi() {
     },
     async deleteAnnouncement(id) { if (!hasRank('country_admin')) fail('Not authorised.'); db.announcements = db.announcements.filter(x => x.id !== id); save(); },
     async updateSettings(patch) { if (!hasRank('super_user')) fail('Not authorised.'); Object.assign(db.settings, patch); audit('app_settings.update', 'app_settings', 1, patch); save(); },
+    async noticeStatus() { if (!hasRank('clan_admin')) fail('Not authorised.'); return { demo: true, key_set: false, sent_24h: 0, recent: [] }; },
+    async sendTestNotice() { fail('E-mail notices only run on the live portal, not in Demo mode.'); },
 
     async uploadFile(bucket, file) {
       if (file.size > 1.5 * 1024 * 1024) fail('In demo mode files must be under 1.5 MB.');
