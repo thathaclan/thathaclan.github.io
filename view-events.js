@@ -45,6 +45,7 @@ function eventCard(e, m) {
     <div class="ev-actions">
       <button class="btn btn-gold sm" onclick="setEvent('${e.id}');go('dashboard')">Open</button>
       <button class="btn btn-ghost sm" onclick="setEvent('${e.id}');go('reports')">Report</button>
+      <button class="btn btn-ghost sm" onclick="setEvent('${e.id}');S.ledgerFilter='all';S.ledgerSearch='';go('ledger')">Ledger</button>
       ${e.status === 'open' && can.manageEvents() ? `<button class="btn btn-ghost sm" onclick="eventForm(eventById('${e.id}'))">Edit</button><button class="btn btn-teal sm" onclick="sealEventFlow('${e.id}')">🔒 Seal</button>` : ''}
       ${e.status === 'sealed' ? `<button class="btn btn-ghost sm" onclick="verifySeal('${e.id}')">Verify</button>` : ''}
       ${e.status === 'sealed' && can.super() ? `<button class="btn btn-danger sm" onclick="unsealEventFlow('${e.id}')">Unseal</button>` : ''}

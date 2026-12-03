@@ -258,7 +258,8 @@ function renderTopbar(badges = {}) {
     <div class="tb-right">
       ${hasDesktop ? '' : `<span class="tb-live"><i class="sync-dot ${S.api?.mode === 'demo' ? 'off' : ''}"></i>${S.api?.mode === 'demo' ? 'Demo' : 'Live'}</span>`}
       <button class="tb-icon" title="Change theme" onclick="cycleTheme()"><svg viewBox="0 0 24 24">${ICONS.palette}</svg></button>
-      <button class="tb-icon" title="${alerts ? alerts + ' item(s) need your attention' : 'Nothing waiting for you'}" onclick="${badges.confirm ? "go('confirm')" : badges.members ? "go('members')" : "toast('You are all caught up.')"}"><svg viewBox="0 0 24 24">${ICONS.bell}</svg>${alerts ? `<em>${alerts > 99 ? '99+' : alerts}</em>` : ''}</button>
+      <button class="tb-search" onclick="openSearch()" title="Search everything (Ctrl+K)"><svg viewBox="0 0 24 24"><path d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/></svg><span>Search people, houses, payments…</span><kbd>Ctrl K</kbd></button>
+      <button class="tb-icon" data-bell title="${alerts ? alerts + ' item(s) need your attention' : 'Notifications'}" onclick="toggleBell(event)"><svg viewBox="0 0 24 24">${ICONS.bell}</svg>${alerts ? `<em>${alerts > 99 ? '99+' : alerts}</em>` : ''}</button>
       <button class="tb-user" id="tb-user" onclick="toggleUserMenu(event)" aria-haspopup="menu" aria-expanded="false">
         ${avatarHTML(me2, 'sm')}
         <span class="tb-user-text"><b>${esc(me.full_name)}</b><small>${esc(ROLES[me.role]?.label || '')}</small></span>

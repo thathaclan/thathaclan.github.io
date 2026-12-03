@@ -281,3 +281,15 @@ function applyPrefs(first = false) {
   const mt = $('#motion-toggle'); if (mt && mt.checked !== !!p.motion) { mt.checked = !!p.motion; mt.onchange?.(); }
   if (first && p.currency && p.currency !== S.cur) { const b = $(`#currency-switcher button[data-curr="${p.currency}"]`); b?.click(); }
 }
+// Who on the portal is linked to this person in the tree (S.me included)
+function linkedMember(p) {
+  if (!p?.id) return null;
+  if (S.me?.person_id === p.id) return S.me;
+  return D().members.find(m => m.person_id === p.id && m.status === 'approved') || null;
+}
+// A member's picture: their profile photo, else their family-tree photo
+function memberPic(x) { return x?.avatar_url || person(x?.person_id)?.photo_url || ''; }
+function memberAvatar(idOrMember, cls = '') {
+  const x = typeof idOrMember === 'string' ? (member(idOrMember) || (idOrMember === S.me?.id ? S.me : null)) : idOrMember;
+  return avatarHTML({ full_name: x?.full_name || '?', avatar_url: memberPic(x) }, cls);
+}

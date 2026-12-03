@@ -17,7 +17,7 @@ VIEW_RENDER.ledger = (el) => {
     if (F === 'mine' && h.id !== S.me.child_house_id) return false;
     if (q) {
       const g = grandOf(h.id);
-      const hay = [h.name, g?.name, ...D().people.filter(p => p.child_house_id === h.id).map(p => p.full_name), ...m.contribs.filter(c => c.child_house_id === h.id).map(c => c.payer_name + ' ' + (c.reference || ''))].join(' ').toLowerCase();
+      const hay = [h.name, g?.name, ...D().people.filter(p => p.child_house_id === h.id).map(p => p.full_name), ...m.contribs.filter(c => c.child_house_id === h.id).map(c => c.payer_name + ' ' + (c.reference || '') + ' ' + memberName(c.submitted_by))].join(' ').toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -150,12 +150,18 @@ async function paymentDetail(id) {
       <dt>Method</dt><dd>${esc(c.method || '—')}</dd>
       <dt>Reference</dt><dd>${esc(c.reference || '—')}</dd>
       <dt>Date paid</dt><dd>${fmtDate(c.paid_on)}</dd>
-      <dt>Submitted</dt><dd>${esc(memberName(c.submitted_by))} · ${fmtDateTime(c.created_at)}</dd>
-      ${c.reviewed_by ? `<dt>${c.status === 'rejected' ? 'Rejected' : 'Confirmed'} by</dt><dd>${esc(memberName(c.reviewed_by))} · ${fmtDateTime(c.reviewed_at)}</dd>` : ''}
+      <dt>Submitted</dt><dd class="who-cell">${memberAvatar(c.submitted_by, 'xs')} ${esc(memberName(c.submitted_by))} · ${fmtDateTime(c.created_at)}</dd>
+      ${c.reviewed_by ? `<dt>${c.status === 'rejected' ? 'Rejected' : 'Confirmed'} by</dt><dd class="who-cell">${memberAvatar(c.reviewed_by, 'xs')} ${esc(memberName(c.reviewed_by))} · ${fmtDateTime(c.reviewed_at)}</dd>` : ''}
       ${c.review_note ? `<dt>Review note</dt><dd>${esc(c.review_note)}</dd>` : ''}
       ${c.notes ? `<dt>Notes</dt><dd>${esc(c.notes)}</dd>` : ''}
       <dt>Proof</dt><dd>${proof ? (proof.startsWith('data:image') || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(proof) ? `<a href="${esc(proof)}" target="_blank"><img src="${esc(proof)}" style="max-height:180px;border-radius:10px;border:1px solid var(--line)"></a>` : `<a class="linkish" href="${esc(proof)}" target="_blank">Open attachment</a>`) : '—'}</dd>
     </dl>
+    <div class="link-row">
+      <button class="btn btn-ghost sm" data-pd-tree>Family tree</button>
+      <button class="btn btn-ghost sm" data-pd-ledger>House in the ledger</button>
+      ${ev ? `<button class="btn btn-ghost sm" data-pd-event>Event dashboard</button>` : ''}
+      ${can.rank() >= 2 && member(c.submitted_by) ? `<button class="btn btn-ghost sm" data-pd-member>Who submitted it</button>` : ''}
+    </div>
     ${reviewable && c.status === 'submitted' ? `<div class="form-grid" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
       ${c.currency !== 'ZAR' ? `<label class="field"><span>Exchange rate (ZAR per ${c.currency})</span><input name="fx" type="number" step="0.0001" value="${Number(c.fx_to_zar).toFixed(4)}"><small>Adjust to the rate actually received, if needed.</small></label>` : ''}
       <label class="field ${c.currency !== 'ZAR' ? '' : 'full'}"><span>Note (required to reject)</span><input name="note" placeholder="e.g. Matches bank statement"></label></div>` : ''}
@@ -170,6 +176,10 @@ async function paymentDetail(id) {
   const fx = () => { const v = m.querySelector('[name=fx]')?.value; return v ? Number(v) : null; };
   const note = () => m.querySelector('[name=note]')?.value.trim() || '';
   m.querySelector('[data-x]').onclick = () => closeModal(m);
+  m.querySelector('[data-pd-tree]')?.addEventListener('click', () => { closeModal(m); openHouseTree(c.child_house_id); });
+  m.querySelector('[data-pd-ledger]')?.addEventListener('click', () => { closeModal(m); setEvent(c.event_id); jumpToHouse(c.child_house_id); });
+  m.querySelector('[data-pd-event]')?.addEventListener('click', () => { closeModal(m); setEvent(c.event_id); go('dashboard'); });
+  m.querySelector('[data-pd-member]')?.addEventListener('click', () => { closeModal(m); memberModal(c.submitted_by); });
   m.querySelector('[data-edit]')?.addEventListener('click', () => { closeModal(m); paymentForm(c); });
   m.querySelector('[data-del]')?.addEventListener('click', async () => { if (await confirmBox('Withdraw this payment?', 'It will be removed from the ledger. This is recorded in the audit trail.', 'Withdraw', true)) { closeModal(m); act(() => S.api.deleteContribution(c.id), 'Payment withdrawn.'); } });
   m.querySelector('[data-reopen]')?.addEventListener('click', async () => { const why = await confirmBox('Reopen this payment?', 'It returns to "awaiting confirmation" so it can be corrected and reviewed again.', 'Reopen', false, 'Reason'); if (why) { closeModal(m); act(() => S.api.reviewContribution(c.id, 'submitted', why), 'Payment reopened.'); } });
@@ -211,7 +221,7 @@ VIEW_RENDER.confirm = (el) => {
   </div>
   ${rows.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Payer</th><th>House</th><th>Event</th><th>From</th><th>Method / Ref</th><th style="text-align:right">Amount</th><th>Status</th><th></th></tr></thead><tbody>
     ${rows.map(c => { const r = region(c.region_code); const mine = c.submitted_by === S.me.id && S.me.role !== 'super_user'; return `<tr class="click" onclick="if(!event.target.closest('button'))paymentDetail('${c.id}')">
-      <td><b>${esc(c.payer_name)}</b><div class="t-muted" style="font-size:11px">by ${esc(memberName(c.submitted_by))} · ${timeAgo(c.created_at)}</div></td>
+      <td><div class="person-cell">${memberAvatar(c.submitted_by, 'sm')}<div><b>${esc(c.payer_name)}</b><div class="t-muted" style="font-size:11px">by ${esc(memberName(c.submitted_by))} · ${timeAgo(c.created_at)}</div></div></div></td>
       <td>${esc(house(c.child_house_id)?.name || '')}<div class="t-muted" style="font-size:11px">${esc(grandOf(c.child_house_id)?.name || '')}</div></td>
       <td style="max-width:180px"><span style="font-size:12px">${esc(eventById(c.event_id)?.title || '')}</span></td>
       <td>${flag(r.code)} ${esc(r.code)}</td>

@@ -142,7 +142,7 @@ function renderHouseTree(el, hid) {
         ${p.resting_place ? `<small>Resting place: ${esc(p.resting_place)}</small>` : ''}</div>`).join('')}</div>` : '<div class="empty">No one recorded as deceased in this house.</div>'}
     </div>
     <div class="card pad c5"><div class="section-title"><span>Registered members of this house</span><em>${regs.length}</em></div>
-      <div style="margin-top:10px" class="space-y-2">${regs.map(x => `<div class="person-cell"><div class="avatar">${initials(x.full_name)}</div><div><b style="font-size:13px">${esc(x.full_name)}</b><div class="t-muted" style="font-size:11px">${flag(x.region_code)} ${esc(x.city || region(x.region_code).name)} · ${esc(ROLES[x.role]?.label)}</div></div></div>`).join('') || '<div class="empty">No registered members yet.</div>'}</div>
+      <div style="margin-top:10px" class="space-y-2">${regs.map(x => `<div class="person-cell ${can.rank() >= 2 ? 'clickable' : ''}" ${can.rank() >= 2 ? `onclick="memberModal('${x.id}')"` : ''}>${avatarHTML(x)}<div><b style="font-size:13px">${esc(x.full_name)}</b><div class="t-muted" style="font-size:11px">${flag(x.region_code)} ${esc(x.city || region(x.region_code).name)} · ${esc(ROLES[x.role]?.label)}</div></div></div>`).join('') || '<div class="empty">No registered members yet.</div>'}</div>
     </div>
   </div>`;
 }
@@ -151,7 +151,8 @@ function personCard(p, edit) {
   const isMe = S.me?.person_id === p.id;
   return `<div class="pcard ${p.is_house_founder ? 'founder' : ''} ${p.is_deceased ? 'deceased' : ''}" onclick="personForm(person('${p.id}'))">
     ${isMe ? '<span class="me-tag">YOU</span>' : ''}${p.is_deceased ? '<span class="rip">🕯️</span>' : ''}
-    <div class="pava" ${p.photo_url ? `data-img="${esc(p.photo_url)}"` : ''}>${initials(p.full_name)}</div>
+    <div class="pava" ${(p.photo_url || linkedMember(p)?.avatar_url) ? `data-img="${esc(p.photo_url || linkedMember(p).avatar_url)}"` : ''}>${initials(p.full_name)}</div>
+    ${linkedMember(p) && !isMe ? '<span class="reg-dot" title="Registered on the portal"></span>' : ''}
     <div class="pname">${esc(p.full_name)}</div>
     ${yrs ? `<div class="pyears">${yrs}</div>` : ''}
     ${p.is_house_founder ? '<span class="memo">House founder</span>' : p.is_deceased ? '<span class="memo">In loving memory</span>' : ''}
@@ -181,7 +182,16 @@ function personForm(p) {
         <label class="field"><span>Resting place</span><input name="resting_place" value="${esc(p.resting_place || '')}" ${dis}></label>
       </div>
       <label class="field full"><span>Notes / life story</span><textarea name="notes" rows="3" ${dis}>${esc(p.notes || '')}</textarea></label>
-      ${edit ? `<label class="field full"><span>Photo</span><input type="file" name="photo" accept="image/*"><small>${p.photo_url ? 'A photo is saved. Choose a new file to replace it.' : 'Optional.'}</small></label>` : ''}
+      ${edit ? `<div class="field full"><span>Photo</span>
+        <div class="tree-photo">
+          <div class="pava lg" data-tree-pv ${p.photo_url ? `data-img="${esc(p.photo_url)}"` : ''}>${esc(initials(p.full_name || '?'))}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <label class="btn btn-ghost sm">${p.photo_url ? 'Replace photo' : 'Add a photo'}<input type="file" accept="image/*" hidden data-tree-file></label>
+            ${p.photo_url ? '<button type="button" class="btn btn-ghost sm" data-tree-adjust>Adjust</button><button type="button" class="btn btn-ghost sm" data-tree-clear>Remove</button>' : ''}
+            ${linkedMember(p)?.avatar_url ? '<button type="button" class="btn btn-ghost sm" data-tree-member>Use their profile picture</button>' : ''}
+          </div>
+        </div><small>Photos are positioned and cropped to a circle before saving.</small></div>` : ''}
+      ${!isNew && linkedMember(p) ? `<div class="banner info full" style="margin:4px 0 0">${avatarHTML(linkedMember(p), 'sm')} <span><b>${esc(linkedMember(p).full_name)}</b> is registered on the portal as this person${can.rank() >= 2 ? ` · <button type="button" class="linkish" data-open-member>open member</button>` : ''}.</span></div>` : ''}
     </div>
     <div class="modal-actions">
       ${!isNew && can.deletePerson(p) ? '<button class="btn btn-danger" data-del style="margin-right:auto">Remove</button>' : ''}
@@ -191,6 +201,16 @@ function personForm(p) {
       ${edit ? `<button class="btn btn-gold" data-ok>${isNew ? 'Add to tree' : 'Save changes'}</button>` : ''}
     </div>`, { wide: true });
   m.querySelector('[data-x]').onclick = () => closeModal(m);
+  // Photo: every new picture goes through the photo editor (position, zoom, crop)
+  let pickedPhoto = null, photoRef;           // photoRef: undefined = unchanged, null = removed, string = existing file
+  const pv = m.querySelector('[data-tree-pv]');
+  const showPv = (src) => { if (!pv) return; pv.style.backgroundImage = src ? `url("${src}")` : ''; pv.textContent = src ? '' : initials(p.full_name || '?'); };
+  const edit2 = (src) => photoEditor(src, { title: `Photo of ${p.full_name || 'this person'}`, onSave: (file) => { pickedPhoto = file; photoRef = undefined; showPv(URL.createObjectURL(file)); toast('Photo ready — press Save to keep it.'); } });
+  m.querySelector('[data-tree-file]')?.addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) edit2(f); });
+  m.querySelector('[data-tree-adjust]')?.addEventListener('click', async () => edit2(await resolveUrl(p.photo_url)));
+  m.querySelector('[data-tree-clear]')?.addEventListener('click', () => { pickedPhoto = null; photoRef = null; showPv(''); });
+  m.querySelector('[data-tree-member]')?.addEventListener('click', async () => { pickedPhoto = null; photoRef = linkedMember(p).avatar_url; showPv(await resolveUrl(photoRef)); });
+  m.querySelector('[data-open-member]')?.addEventListener('click', () => { closeModal(m); memberModal(linkedMember(p).id); });
   m.querySelector('[data-child]')?.addEventListener('click', () => { closeModal(m); personForm({ child_house_id: p.child_house_id, parent_id: p.id }); });
   m.querySelector('[data-me]')?.addEventListener('click', async () => { if (await act(() => S.api.updateMyProfile({ person_id: p.id }), 'Linked: this person is you.')) closeModal(m); });
   m.querySelector('[data-del]')?.addEventListener('click', async () => {
@@ -201,9 +221,9 @@ function personForm(p) {
     if (!f.full_name) return toast('Enter a name.', true);
     const row = { ...p, full_name: f.full_name, gender: f.gender || null, parent_id: p.is_house_founder ? null : (f.parent_id || null), birth_date: f.birth_date || null, birth_place: f.birth_place,
       is_deceased: !!f.is_deceased, death_date: f.is_deceased ? (f.death_date || null) : null, resting_place: f.is_deceased ? f.resting_place : null, notes: f.notes };
-    const file = m.querySelector('[name=photo]')?.files[0];
     const btn = m.querySelector('[data-ok]'); btn.disabled = true;
-    const ok = await act(async () => { if (file) row.photo_url = await S.api.uploadFile('photos', file); return S.api.savePerson(row); }, isNew ? `${f.full_name} added to the tree.` : 'Saved.');
+    if (photoRef !== undefined) row.photo_url = photoRef;
+    const ok = await act(async () => { if (pickedPhoto) row.photo_url = await S.api.uploadFile('photos', pickedPhoto); return S.api.savePerson(row); }, isNew ? `${f.full_name} added to the tree.` : 'Saved.');
     if (ok) closeModal(m); else btn.disabled = false;
   });
 }

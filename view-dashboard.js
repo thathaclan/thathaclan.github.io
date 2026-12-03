@@ -235,7 +235,7 @@ function announcementsCard() {
   const list = D().announcements.slice().sort((a, b) => (b.pinned - a.pinned) || new Date(b.created_at) - new Date(a.created_at)).slice(0, 4);
   return `<div class="card spot pad c6 reveal">
     <div class="section-title"><span>Family Notices</span>${can.announce() ? '<button class="btn btn-ghost xs" onclick="announcementForm()">+ Post notice</button>' : '<em>from administrators</em>'}</div>
-    ${list.map(a => `<div class="ann ${a.pinned ? 'pinned' : ''}"><h4>${a.pinned ? '📌 ' : ''}${esc(a.title)}${can.announce() ? `<button class="linkish" style="margin-left:auto;font-size:11px" onclick="deleteAnnouncement('${a.id}')">remove</button>` : ''}</h4><p>${esc(a.body || '')}</p><small>${esc(memberName(a.created_by))} · ${timeAgo(a.created_at)}</small></div>`).join('') || '<div class="empty">No notices yet.</div>'}
+    ${list.map(a => `<div class="ann ${a.pinned ? 'pinned' : ''}"><h4>${a.pinned ? '📌 ' : ''}${esc(a.title)}${can.announce() ? `<button class="linkish" style="margin-left:auto;font-size:11px" onclick="deleteAnnouncement('${a.id}')">remove</button>` : ''}</h4><p>${esc(a.body || '')}</p><small class="who-cell">${memberAvatar(a.created_by, 'xs')} ${esc(memberName(a.created_by))} · ${timeAgo(a.created_at)}</small></div>`).join('') || '<div class="empty">No notices yet.</div>'}
   </div>`;
 }
 function announcementForm() {

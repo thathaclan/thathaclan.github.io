@@ -46,7 +46,7 @@ async function renderStatement() {
   const regionRows = m.regions.map(r => {
     const share = m.collected ? (r.total / m.collected * 100) : 0;
     const native = Object.entries(r.native).map(([c, v]) => fmtIn(v, c)).join(' + ') || '—';
-    return `<tr style="border-bottom:1px solid #E5E7EB;${R && r.code === rf ? 'background:#FFF6DD;' : ''}"><td style="padding:7px 10px;font-weight:700;">${flag(r.code)} ${esc(r.name)}</td><td style="padding:7px 10px;text-align:center;">${r.n}</td><td style="padding:7px 10px;${mono};font-size:11px;color:#475569;">${esc(native)}</td>
+    return `<tr style="border-bottom:1px solid #E5E7EB;${R && r.code === rf ? 'background:#FFF6DD;' : ''}"><td style="padding:7px 10px;font-weight:700;cursor:pointer" onclick="S.reportRegion='${r.code}';renderView()" title="Report for ${esc(r.name)} only">${flag(r.code)} ${esc(r.name)}</td><td style="padding:7px 10px;text-align:center;">${r.n}</td><td style="padding:7px 10px;${mono};font-size:11px;color:#475569;">${esc(native)}</td>
       <td style="padding:7px 10px;width:150px;"><div style="height:7px;background:#E8E2D2;border-radius:9px;overflow:hidden"><div style="width:${share.toFixed(1)}%;height:100%;background:#C9830B"></div></div></td>
       <td style="padding:7px 10px;text-align:right;${mono};font-weight:700;">${fmt(r.total)}</td></tr>`;
   }).join('');
@@ -59,7 +59,7 @@ async function renderStatement() {
       const col = st === 'PAID' ? '#047857' : st === 'PARTIAL' ? '#B45309' : st === 'EXEMPT' ? '#64748B' : '#9A3412';
       if (R && !hc.length) return '';
       const payers = showPayers && hc.length ? `<div style="font-size:10.5px;color:#52605E;margin-top:2px;">${hc.map(c => `${flag(c.region_code,11)} ${esc(c.payer_name)} · ${esc(c.method || '')} · ${fmtIn(c.amount, c.currency)}`).join('<br>')}</div>` : '';
-      return `<tr style="background:${i % 2 ? '#FAF8F3' : '#FFFFFF'};border-bottom:1px solid #E5E7EB;"><td style="padding:7px 12px 7px 24px;vertical-align:top;"><div style="font-weight:700;font-size:12.5px;color:#102220;">↳ ${esc(h.name)}</div>${payers}</td>
+      return `<tr style="background:${i % 2 ? '#FAF8F3' : '#FFFFFF'};border-bottom:1px solid #E5E7EB;"><td style="padding:7px 12px 7px 24px;vertical-align:top;"><div style="font-weight:700;font-size:12.5px;color:#102220;cursor:pointer" onclick="jumpToHouse('${h.id}')" title="Open ${esc(h.name)} in the ledger">↳ ${esc(h.name)}</div>${payers}</td>
         <td style="padding:7px 8px;text-align:center;vertical-align:top;font-size:10.5px;font-weight:700;color:${col};">${st}</td>
         <td style="padding:7px 14px;text-align:right;vertical-align:top;${mono};font-size:12.5px;font-weight:700;color:#072826;">${fmt(sum)}</td></tr>`;
     }).join('');

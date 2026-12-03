@@ -24,7 +24,7 @@ VIEW_RENDER.members = (el) => {
   </div>
   ${list.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Member</th><th>House</th><th>Lives in</th><th>Role</th><th>Status</th><th>${tab === 'pending' ? 'Registered' : 'Joined'}</th><th></th></tr></thead><tbody>
     ${list.map(x => `<tr class="click" onclick="if(!event.target.closest('button'))memberModal('${x.id}')">
-      <td><div class="person-cell"><div class="avatar">${initials(x.full_name)}</div><div><b>${esc(x.full_name)}</b>${x.id === S.me.id ? ' <span class="chip">You</span>' : ''}<div class="t-muted" style="font-size:11px">${esc(x.email || '')}${x.phone ? ' · ' + esc(x.phone) : ''}</div>${x.relationship_note ? `<div class="t-muted" style="font-size:11px;font-style:italic">“${esc(x.relationship_note)}”</div>` : ''}</div></div></td>
+      <td><div class="person-cell">${memberAvatar(x)}<div><b>${esc(x.full_name)}</b>${x.id === S.me.id ? ' <span class="chip">You</span>' : ''}<div class="t-muted" style="font-size:11px">${esc(x.email || '')}${x.phone ? ' · ' + esc(x.phone) : ''}</div>${x.relationship_note ? `<div class="t-muted" style="font-size:11px;font-style:italic">“${esc(x.relationship_note)}”</div>` : ''}</div></div></td>
       <td>${esc(house(x.child_house_id)?.name || '—')}<div class="t-muted" style="font-size:11px">${esc(grandOf(x.child_house_id)?.name || '')}</div></td>
       <td>${flag(x.region_code)} ${esc(x.city || '')}<div class="t-muted" style="font-size:11px">${esc(x.country || region(x.region_code).name)}</div></td>
       <td>${roleBadge(x.role)}${x.admin_region ? ` <span class="chip ghost">${flag(x.admin_region)} ${esc(x.admin_region)}</span>` : ''}</td>
@@ -43,7 +43,7 @@ function memberModal(id) {
   const manage = can.manageMember(x) && x.id !== S.me.id;
   const roles = can.assignable();
   const myPayments = D().contributions.filter(c => c.submitted_by === x.id);
-  const m = openModal(`<h3><span class="avatar">${initials(x.full_name)}</span> ${esc(x.full_name)}</h3>
+  const m = openModal(`<h3 class="member-h">${memberAvatar(x, 'lg')} <span>${esc(x.full_name)}</span></h3>
     <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${roleBadge(x.role)} ${statusChip(x.status)}</div>
     <dl class="kv">
       ${x.email ? `<dt>E-mail</dt><dd>${esc(x.email)}</dd>` : ''}${x.phone ? `<dt>Phone</dt><dd>${esc(x.phone)}</dd>` : ''}
@@ -54,17 +54,28 @@ function memberModal(id) {
       <dt>Registered</dt><dd>${fmtDateTime(x.created_at)}</dd>
       ${x.approved_by ? `<dt>Approved by</dt><dd>${esc(memberName(x.approved_by))} · ${fmtDateTime(x.approved_at)}</dd>` : ''}
       ${x.status_note ? `<dt>Note</dt><dd>${esc(x.status_note)}</dd>` : ''}
-      <dt>Payments submitted</dt><dd>${myPayments.length}</dd>
+      <dt>Payments submitted</dt><dd>${myPayments.length}${myPayments.length ? ` · ${myPayments.filter(c => c.status === 'confirmed').length} confirmed` : ''}</dd>
     </dl>
+    <div class="link-row">
+      ${x.child_house_id ? `<button class="btn btn-ghost sm" data-go-tree>Family tree of ${esc(house(x.child_house_id)?.name || 'their house')}</button><button class="btn btn-ghost sm" data-go-ledger>House in the ledger</button>` : ''}
+      ${x.person_id && person(x.person_id) ? `<button class="btn btn-ghost sm" data-go-person>Open their tree card</button>` : ''}
+      ${myPayments.length ? `<button class="btn btn-ghost sm" data-go-pays>Their payments</button>` : ''}
+      ${x.phone ? `<a class="btn btn-ghost sm" target="_blank" rel="noopener" href="https://wa.me/${esc(String(x.phone).replace(/[^0-9]/g, ''))}">WhatsApp</a>` : ''}
+      ${x.email ? `<a class="btn btn-ghost sm" href="mailto:${esc(x.email)}">E-mail</a>` : ''}
+    </div>
     ${manage ? `<div class="form-grid" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
       <label class="field"><span>Status</span><select name="status">${['approved', 'pending', 'suspended', 'rejected'].map(s => `<option ${x.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
       <label class="field"><span>Role</span><select name="role" ${roles.length < 2 ? 'disabled' : ''}>${Object.keys(ROLES).filter(r => roles.includes(r) || r === x.role).map(r => `<option value="${r}" ${x.role === r ? 'selected' : ''}>${ROLES[r].label}</option>`).join('')}</select></label>
       <label class="field"><span>Administers country</span><select name="admin_region">${regionOptions(x.admin_region || x.region_code)}</select><small>Used when the role is Country Administrator.</small></label>
       <label class="field"><span>Children House</span><select name="child_house_id" ${can.countryAdmin() ? '' : 'disabled'}>${houseOptions(x.child_house_id, { emptyLabel: '— none —' })}</select></label>
       <label class="field full"><span>Note</span><input name="note" value="" placeholder="Optional note (e.g. reason for change)"></label>
-    </div>` : x.id === S.me.id ? '<div class="banner info" style="margin-top:14px">You cannot change your own role or status. Edit your details on your Profile page.</div>' : ''}
+    </div>` : x.id === S.me.id ? '<div class="banner info" style="margin-top:14px">You cannot change your own role or status. Edit your own details under Settings.</div>' : ''}
     <div class="modal-actions"><button class="btn btn-ghost" data-x>Close</button>${manage ? '<button class="btn btn-gold" data-ok>Save changes</button>' : ''}</div>`, { wide: true });
   m.querySelector('[data-x]').onclick = () => closeModal(m);
+  m.querySelector('[data-go-tree]')?.addEventListener('click', () => { closeModal(m); openHouseTree(x.child_house_id); });
+  m.querySelector('[data-go-ledger]')?.addEventListener('click', () => { closeModal(m); jumpToHouse(x.child_house_id); });
+  m.querySelector('[data-go-person]')?.addEventListener('click', () => { closeModal(m); personForm(person(x.person_id)); });
+  m.querySelector('[data-go-pays]')?.addEventListener('click', () => { closeModal(m); S.ledgerFilter = 'all'; S.ledgerSearch = x.full_name; go('ledger'); });
   m.querySelector('[data-ok]')?.addEventListener('click', async () => {
     const f = formData(m);
     const o = {};
@@ -137,7 +148,7 @@ function consoleAudit(el) {
   el.innerHTML = `<div class="card pad"><div class="section-title"><span>Permanent audit trail</span><div class="search" style="width:min(300px,100%)"><svg viewBox="0 0 24 24"><path d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/></svg><input type="search" placeholder="Filter…" value="${esc(S.auditSearch || '')}" onchange="S.auditSearch=this.value;renderView()"></div></div>
     <p class="t-muted" style="font-size:12px;margin-top:6px">Written by the database on every change. Nobody — not even the Super User — can edit or delete these entries.</p>
     <div class="tbl-wrap" style="margin-top:10px"><table class="tbl"><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Details</th></tr></thead><tbody>
-    ${rows.map(a => `<tr><td class="mono" style="font-size:11px;white-space:nowrap">${fmtDateTime(a.at)}</td><td>${esc(a.actor_name || 'system')}</td><td>${icon(a)} <b>${esc(a.action)}</b></td><td class="mono" style="font-size:10.5px;color:var(--muted);max-width:520px;word-break:break-all">${summary(a.details)}</td></tr>`).join('') || '<tr><td colspan="4"><div class="empty">No entries.</div></td></tr>'}
+    ${rows.map(a => `<tr><td class="mono" style="font-size:11px;white-space:nowrap">${fmtDateTime(a.at)}</td><td><span class="who-cell">${a.actor ? memberAvatar(a.actor, 'xs') : ''} ${esc(a.actor_name || 'system')}</span></td><td>${icon(a)} ${auditLink(a) ? `<button class="linkish" onclick="${auditLink(a)}"><b>${esc(a.action)}</b></button>` : `<b>${esc(a.action)}</b>`}</td><td class="mono" style="font-size:10.5px;color:var(--muted);max-width:520px;word-break:break-all">${summary(a.details)}</td></tr>`).join('') || '<tr><td colspan="4"><div class="empty">No entries.</div></td></tr>'}
     </tbody></table></div></div>`;
 }
 function consoleData(el) {
@@ -224,6 +235,17 @@ async function sendTestNotice() {
 }
 async function saveSettings() { act(() => S.api.updateSettings({ clan_name: $('#set-clan').value.trim(), super_user_email: $('#set-super').value.trim().toLowerCase() }), 'Settings saved.'); }
 
+// Audit entries open the record they are about
+function auditLink(a) {
+  const id = String(a.entity_id || '');
+  if (!id) return '';
+  if (a.entity === 'contributions' && D().contributions.some(c => c.id === id)) return `paymentDetail('${id}')`;
+  if (a.entity === 'profiles' && member(id)) return `memberModal('${id}')`;
+  if (a.entity === 'people' && person(id)) return `personForm(person('${id}'))`;
+  if (a.entity === 'events' && eventById(id)) return `setEvent('${id}');go('dashboard')`;
+  if (a.entity === 'child_houses' && house(id)) return `openHouseTree('${id}')`;
+  return '';
+}
 // ---------------- Settings (everyone) ----------------
 const SETTINGS_TABS = [
   ['profile', 'Profile & photo', 'profile', 'Your name, picture and where you live'],
@@ -251,15 +273,18 @@ VIEW_RENDER.settings = (el) => {
 const SETTINGS_RENDER = {
   profile() {
     const me = S.me, linked = person(me.person_id);
-    return `<div class="card pad"><div class="section-title"><span>Profile picture</span><em>shown at the top right, in the menu and in the member list</em></div>
+    const treeP = person(me.person_id), canTree = treeP && can.editTree(treeP.child_house_id);
+    return `<div class="card pad"><div class="section-title"><span>Profile picture</span><em>shown at the top right, in the menu, the member list and payments</em></div>
       <div class="photo-row">
-        ${avatarHTML({ ...me, avatar_url: myPic() }, 'xl', 'id="photo-preview"')}
-        <div class="space-y-3">
+        <div class="photo-ring">${avatarHTML({ ...me, avatar_url: myPic() }, 'xl', 'id="photo-preview"')}${me.avatar_url ? '<button class="photo-edit" title="Adjust position and zoom" onclick="adjustAvatar()">✎</button>' : ''}</div>
+        <div class="space-y-3" style="flex:1;min-width:240px">
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <label class="btn btn-gold">${me.avatar_url ? 'Change photo' : 'Upload a photo'}<input type="file" accept="image/*" hidden onchange="uploadAvatar(this.files[0])"></label>
-            ${me.avatar_url ? '<button class="btn btn-ghost" onclick="removeAvatar()">Remove photo</button>' : ''}
+            <label class="btn btn-gold">${me.avatar_url ? 'Change photo' : 'Upload a photo'}<input type="file" accept="image/*" hidden onchange="pickAvatar(this)"></label>
+            <label class="btn btn-ghost">Take a photo<input type="file" accept="image/*" capture="user" hidden onchange="pickAvatar(this)"></label>
+            ${me.avatar_url ? '<button class="btn btn-ghost" onclick="adjustAvatar()">Adjust position</button><button class="btn btn-ghost" onclick="removeAvatar()">Remove</button>' : ''}
+            ${!me.avatar_url && treeP?.photo_url ? '<button class="btn btn-ghost" onclick="useTreePhoto()">Use my family-tree photo</button>' : ''}
           </div>
-          <p class="t-muted" style="font-size:12px">A clear face photo works best. It is cropped to a circle and resized automatically (JPG or PNG).</p>
+          <p class="t-muted" style="font-size:12px">After choosing a picture you can drag it into place, zoom, rotate, mirror and brighten it. ${canTree ? 'You can also use it as your photo in the family tree.' : treeP ? '' : 'Link yourself in the family tree to show it there too.'}</p>
         </div>
       </div></div>
     <div class="card pad"><div class="section-title"><span>My details</span></div>
@@ -390,30 +415,41 @@ async function signOutEverywhere() {
   try { await S.api.signOutEverywhere(); } catch (_) {}
   S.me = null; S.data = null; location.reload();
 }
-// Crop to a centred square, resize to 400 px and save as JPEG before uploading
-async function shrinkImage(file, size = 400) {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('That file is not a picture we can read.')); i.src = url; });
-    const s = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas');
-    c.width = c.height = size;
-    c.getContext('2d').drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, size, size);
-    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86));
-    return new File([blob], 'avatar.jpg', { type: 'image/jpeg' });
-  } finally { URL.revokeObjectURL(url); }
+// Profile picture: every picture goes through the photo editor first
+function avatarExtras() {
+  const tp = person(S.me.person_id);
+  return tp && can.editTree(tp.child_house_id) ? `<label class="toggle pe-extra" style="color:var(--text);font-size:13px"><input type="checkbox" data-extra="tree" ${!tp.photo_url ? 'checked' : ''}><span></span>Also use as my photo in the family tree</label>` : '';
 }
-async function uploadAvatar(file) {
-  if (!file) return;
-  if (!/^image\//.test(file.type)) return toast('Please choose a picture (JPG or PNG).', true);
-  if (file.size > 15 * 1024 * 1024) return toast('That picture is too large (max 15 MB).', true);
+function pickAvatar(input) {
+  const f = input.files[0]; input.value = '';
+  if (!f) return;
+  if (!/^image\//.test(f.type)) return toast('Please choose a picture (JPG or PNG).', true);
+  if (f.size > 25 * 1024 * 1024) return toast('That picture is too large (max 25 MB).', true);
+  photoEditor(f, { title: 'Position your profile picture', extra: avatarExtras(), onSave: saveAvatar });
+}
+async function adjustAvatar() {
+  const url = await resolveUrl(S.me.avatar_url); if (!url) return toast('Could not open your current photo.', true);
+  photoEditor(url, { title: 'Adjust your profile picture', extra: avatarExtras(), onSave: saveAvatar });
+}
+async function saveAvatar(file, extras = {}) {
   try {
-    toast('Uploading your photo…');
-    const small = await shrinkImage(file);
-    const ref = await S.api.uploadFile('photos', small);
+    const ref = await S.api.uploadFile('photos', file);
     await S.api.updateMyProfile({ avatar_url: ref });
-    S.me.avatar_url = ref; delete S.urlCache[ref];
-    toast('Your profile picture is updated.'); renderChrome(); renderView();
-  } catch (e) { toast(e.message || String(e), true); }
+    S.me.avatar_url = ref;
+    const tp = person(S.me.person_id);
+    if (extras.tree && tp) await S.api.savePerson({ ...tp, photo_url: ref });
+    toast(extras.tree && tp ? 'Photo saved — also shown in the family tree.' : 'Your profile picture is updated.');
+    await refresh(); return true;
+  } catch (e) { toast(e.message || String(e), true); return false; }
+}
+async function useTreePhoto() {
+  const tp = person(S.me.person_id); if (!tp?.photo_url) return;
+  if (!/^photos:/.test(tp.photo_url) || !tp.photo_url.startsWith('photos:' + S.me.id + '/')) {
+    // The tree photo lives in someone else's folder: copy it into yours through the editor
+    const url = await resolveUrl(tp.photo_url);
+    return photoEditor(url, { title: 'Use your family-tree photo', onSave: saveAvatar });
+  }
+  await act(() => S.api.updateMyProfile({ avatar_url: tp.photo_url }), 'Your family-tree photo is now your profile picture.');
 }
 async function removeAvatar() {
   if (!await confirmBox('Remove your photo?', 'Your initials will be shown instead.', 'Remove')) return;
