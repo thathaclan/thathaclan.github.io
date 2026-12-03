@@ -175,6 +175,54 @@ function createDemoApi() {
       save(); return t;
     },
 
+    async adminEditMember(id, p) {
+      const a = me(); if (!a) fail('Not signed in.');
+      const t = db.profiles.find(x => x.id === id); if (!t) fail('Member not found.');
+      const self = t.id === a.id;
+      if (!self) {
+        if (a.status !== 'approved') fail('Not authorised.');
+        if (a.role === 'clan_admin' && ['clan_admin', 'super_user'].includes(t.role)) fail('Only the Super User can manage administrators at this level.');
+        if (a.role === 'country_admin') { if (t.region_code !== a.admin_region) fail('You can only manage members in your own country.'); if (RANK[t.role] >= 3) fail('You cannot manage another administrator.'); }
+        if (a.role === 'house_rep') { if (t.child_house_id !== a.child_house_id) fail('You can only manage members of your own house.'); if (t.role !== 'member') fail('You cannot manage another representative.'); }
+        if (a.role === 'member') fail('Not authorised.');
+      }
+      if ('full_name' in p && !String(p.full_name || '').trim()) fail('A name is required.');
+      if ('region_code' in p && p.region_code !== t.region_code && !self && ['country_admin', 'house_rep'].includes(a.role)) fail('Ask a Clan Administrator to move a member to another country.');
+      let house = t.child_house_id, pid = t.person_id;
+      if (p.create_person) {
+        if (!house) fail('Place the member in a Children House first.');
+        const cp = p.create_person;
+        if (cp.parent_id && db.people.find(x => x.id === cp.parent_id)?.child_house_id !== house) fail('A parent must belong to the same Children House.');
+        const row = { id: uid(), child_house_id: house, parent_id: cp.parent_id || null, full_name: (p.full_name || t.full_name).trim(), gender: cp.gender || null, birth_date: cp.birth_date || null, is_deceased: false, created_at: now(), created_by: a.id, updated_at: now() };
+        db.people.push(row); audit('people.insert', 'people', row.id, { name: row.full_name, house }); pid = row.id;
+      } else if ('person_id' in p) {
+        if (!p.person_id) pid = null;
+        else {
+          const per = db.people.find(x => x.id === p.person_id); if (!per) fail('That person is not in the family tree.');
+          if (db.profiles.some(x => x.person_id === per.id && x.id !== t.id)) fail(`${per.full_name} is already linked to another registered member.`);
+          if (per.child_house_id !== house) { if (!house || (!self && RANK[a.role] >= 3)) house = per.child_house_id; else fail('That person belongs to another Children House. An administrator can move the member first.'); }
+          pid = per.id;
+        }
+      }
+      if (p.life) {
+        if (!pid) fail('Link the member to a tree card first.');
+        const L = p.life, per = db.people.find(x => x.id === pid);
+        if (L.death_date && L.birth_date && L.death_date < L.birth_date) fail('Date of death cannot be before date of birth.');
+        const dead = !!L.is_deceased || !!L.death_date;
+        Object.assign(per, { is_deceased: dead, death_date: dead ? L.death_date || null : null, resting_place: dead ? (L.resting_place || '').trim() || null : null, updated_at: now(), updated_by: a.id });
+        if ('birth_date' in L) per.birth_date = L.birth_date || null;
+        if ('gender' in L) per.gender = L.gender || null;
+        audit('people.update', 'people', per.id, { name: per.full_name, life: dead ? 'deceased' : 'alive' });
+      }
+      const before = { ...t };
+      ['full_name', 'phone', 'city', 'country', 'relationship_note'].forEach(k => { if (k in p) t[k] = String(p[k] || '').trim() || (k === 'full_name' ? t[k] : null); });
+      if ('region_code' in p) t.region_code = p.region_code;
+      if (p.clear_avatar) t.avatar_url = null;
+      t.child_house_id = house; t.person_id = pid; t.updated_at = now();
+      audit('profiles.update', 'profiles', t.id, { edited: Object.keys(p), by: a.full_name, from: { person_id: before.person_id, child_house_id: before.child_house_id } });
+      save(); return t;
+    },
+
     async savePerson(p) {
       const a = approved(); if (!a) fail('Not authorised.');
       const house = p.child_house_id;

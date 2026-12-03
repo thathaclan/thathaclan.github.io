@@ -85,6 +85,8 @@ function createSupabaseApi(url, key, siteUrl) {
       return unwrap(await sb.rpc('admin_update_member', { p_id: id, p_status: o.status || null, p_role: o.role || null, p_admin_region: o.admin_region || null, p_child_house_id: o.child_house_id || null, p_note: o.note || null }));
     },
 
+    async adminEditMember(id, patch) { return unwrap(await sb.rpc('admin_edit_member', { p_id: id, p: patch })); },
+
     async savePerson(p) {
       const row = { ...p }; delete row.created_at; delete row.updated_at; delete row.created_by; delete row.updated_by;
       if (p.id) return unwrap(await sb.from('people').update(row).eq('id', p.id).select().single());

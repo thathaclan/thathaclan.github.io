@@ -30,7 +30,7 @@ VIEW_RENDER.members = (el) => {
       <td>${roleBadge(x.role)}${x.admin_region ? ` <span class="chip ghost">${flag(x.admin_region)} ${esc(x.admin_region)}</span>` : ''}</td>
       <td>${statusChip(x.status)}</td>
       <td class="t-muted" style="font-size:11.5px">${timeAgo(x.approved_at || x.created_at)}</td>
-      <td style="white-space:nowrap">${x.status === 'pending' && can.manageMember(x) ? `<button class="btn btn-ok xs" onclick="approveMember('${x.id}')">Approve</button> <button class="btn btn-ghost xs" onclick="rejectMember('${x.id}')">Reject</button>` : can.manageMember(x) ? '<button class="btn btn-ghost xs">Manage</button>' : ''}</td>
+      <td style="white-space:nowrap">${x.status === 'pending' && can.manageMember(x) ? `<button class="btn btn-ok xs" onclick="approveMember('${x.id}')">Approve</button> <button class="btn btn-ghost xs" onclick="rejectMember('${x.id}')">Reject</button>` : can.manageMember(x) ? `<button class="btn btn-ghost xs" onclick="memberModal('${x.id}','details')">Manage</button>` : ''}</td>
     </tr>`).join('')}</tbody></table></div>` : `<div class="card pad"><div class="empty">${tab === 'pending' ? '✓ No one is waiting for approval.' : 'No members match.'}</div></div>`}`;
 };
 async function approveMember(id) { const ok = await act(() => S.api.adminUpdateMember(id, { status: 'approved' }), `${member(id)?.full_name} approved — welcome to the portal.`); if (ok) Burst.at(innerWidth / 2, innerHeight / 2, 30); }
@@ -38,57 +38,218 @@ async function rejectMember(id) {
   const r = await confirmBox(`Reject ${member(id)?.full_name}?`, 'They will see your note when they sign in.', 'Reject', true, 'Note to the applicant');
   if (r !== null) act(() => S.api.adminUpdateMember(id, { status: 'rejected', note: r || 'Not approved' }), 'Registration rejected.');
 }
-function memberModal(id) {
-  const x = member(id); if (!x) return;
-  const manage = can.manageMember(x) && x.id !== S.me.id;
-  const roles = can.assignable();
-  const myPayments = D().contributions.filter(c => c.submitted_by === x.id);
-  const m = openModal(`<h3 class="member-h">${memberAvatar(x, 'lg')} <span>${esc(x.full_name)}</span></h3>
-    <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${roleBadge(x.role)} ${statusChip(x.status)}</div>
-    <dl class="kv">
+// ---------------- Manage a member (overview · details · family tree · access) ----------------
+const MM_TABS = [['overview', 'Overview'], ['details', 'Profile details'], ['tree', 'Family tree'], ['access', 'Access & role']];
+function memberModal(id, tab = 'overview') {
+  const get = () => member(id) || (id === S.me?.id ? S.me : null);
+  if (!get()) return;
+  const m = openModal('<div data-mm></div>', { wide: true });
+  m.classList.add('mm-modal');
+  const draw = (t) => {
+    const x = get(); if (!x) return closeModal(m);
+    const self = x.id === S.me.id, manage = can.manageMember(x), edit = self || manage;
+    const tabs = MM_TABS.filter(([k]) => k === 'overview' || edit);
+    if (!tabs.some(([k]) => k === t)) t = 'overview';
+    m.querySelector('[data-mm]').innerHTML = `
+      <div class="mm-head">${memberAvatar(x, 'lg')}<div><h3>${esc(x.full_name)}${self ? ' <span class="chip">You</span>' : ''}</h3>
+        <div class="mm-badges">${roleBadge(x.role)} ${statusChip(x.status)}${x.person_id && person(x.person_id)?.is_deceased ? ' <span class="chip ghost">✝ Deceased</span>' : ''}</div></div>
+        <button class="x" data-x aria-label="Close">✕</button></div>
+      ${tabs.length > 1 ? `<div class="seg mm-tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${k === t ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
+      <div class="mm-body">${MM_RENDER[t](x, { self, manage })}</div>`;
+    m.querySelector('[data-x]').onclick = () => closeModal(m);
+    m.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => draw(b.dataset.tab));
+    MM_WIRE[t]?.(m, x, { self, manage, redraw: () => draw(t) });
+  };
+  draw(tab);
+  return m;
+}
+const mmSave = async (x, patch, msg) => {
+  const ok = await act(() => S.api.adminEditMember(x.id, patch), msg);
+  if (ok && x.id === S.me.id && ok.id) Object.assign(S.me, ok);
+  return ok;
+};
+const lifeLine = (p) => p.is_deceased ? `✝ Deceased${p.death_date ? ' · ' + fmtDate(p.death_date) : ''}${p.resting_place ? ' · rests at ' + esc(p.resting_place) : ''}` : 'Alive';
+const personLabel = (p) => `${p.full_name}${p.parent_id ? ' — child of ' + (person(p.parent_id)?.full_name || '?') : p.is_house_founder ? ' — house founder' : ''}${p.is_deceased ? ' ✝' : ''}`;
+
+const MM_RENDER = {
+  overview(x) {
+    const pays = D().contributions.filter(c => c.submitted_by === x.id);
+    const tp = person(x.person_id);
+    return `<dl class="kv">
       ${x.email ? `<dt>E-mail</dt><dd>${esc(x.email)}</dd>` : ''}${x.phone ? `<dt>Phone</dt><dd>${esc(x.phone)}</dd>` : ''}
       <dt>Lives in</dt><dd>${flag(x.region_code)} ${esc([x.city, x.country || region(x.region_code).name].filter(Boolean).join(', '))}</dd>
       <dt>House</dt><dd>${esc(houseLabel(x.child_house_id))}</dd>
       ${x.relationship_note ? `<dt>Connection</dt><dd>${esc(x.relationship_note)}</dd>` : ''}
-      ${x.person_id ? `<dt>In the tree as</dt><dd>${esc(person(x.person_id)?.full_name || '')}</dd>` : ''}
+      <dt>In the tree as</dt><dd>${tp ? `${esc(personLabel(tp))}<br><small class="t-muted">${lifeLine(tp)}</small>` : '<span class="t-muted">Not linked yet</span>'}</dd>
       <dt>Registered</dt><dd>${fmtDateTime(x.created_at)}</dd>
       ${x.approved_by ? `<dt>Approved by</dt><dd>${esc(memberName(x.approved_by))} · ${fmtDateTime(x.approved_at)}</dd>` : ''}
       ${x.status_note ? `<dt>Note</dt><dd>${esc(x.status_note)}</dd>` : ''}
-      <dt>Payments submitted</dt><dd>${myPayments.length}${myPayments.length ? ` · ${myPayments.filter(c => c.status === 'confirmed').length} confirmed` : ''}</dd>
+      <dt>Payments submitted</dt><dd>${pays.length}${pays.length ? ` · ${pays.filter(c => c.status === 'confirmed').length} confirmed` : ''}</dd>
     </dl>
     <div class="link-row">
       ${x.child_house_id ? `<button class="btn btn-ghost sm" data-go-tree>Family tree of ${esc(house(x.child_house_id)?.name || 'their house')}</button><button class="btn btn-ghost sm" data-go-ledger>House in the ledger</button>` : ''}
-      ${x.person_id && person(x.person_id) ? `<button class="btn btn-ghost sm" data-go-person>Open their tree card</button>` : ''}
-      ${myPayments.length ? `<button class="btn btn-ghost sm" data-go-pays>Their payments</button>` : ''}
+      ${tp ? `<button class="btn btn-ghost sm" data-go-person>Open tree card</button>` : ''}
+      ${pays.length ? `<button class="btn btn-ghost sm" data-go-pays>Payments</button>` : ''}
       ${x.phone ? `<a class="btn btn-ghost sm" target="_blank" rel="noopener" href="https://wa.me/${esc(String(x.phone).replace(/[^0-9]/g, ''))}">WhatsApp</a>` : ''}
       ${x.email ? `<a class="btn btn-ghost sm" href="mailto:${esc(x.email)}">E-mail</a>` : ''}
-    </div>
-    ${manage ? `<div class="form-grid" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
+    </div>`;
+  },
+  details(x, { self, manage }) {
+    const moveCountry = self || can.rank() >= 4;
+    return `<form class="form-grid" data-f>
+      <label class="field full"><span>Full name</span><input name="full_name" required value="${esc(x.full_name)}"></label>
+      <label class="field"><span>Phone / WhatsApp</span><input name="phone" value="${esc(x.phone || '')}" placeholder="+27…"></label>
+      <label class="field"><span>E-mail</span><input value="${esc(x.email || '')}" disabled><small>${self ? 'Change it under Settings → Account.' : 'Only the member can change their sign-in e-mail.'}</small></label>
+      <label class="field"><span>Country</span><select name="region_code" ${moveCountry ? '' : 'disabled'}>${regionOptions(x.region_code)}</select></label>
+      <label class="field"><span>City / town</span><input name="city" value="${esc(x.city || '')}"></label>
+      <label class="field"><span>Country name (if "Other")</span><input name="country" value="${esc(x.country || '')}"></label>
+      <label class="field full"><span>Connection to the family</span><input name="relationship_note" value="${esc(x.relationship_note || '')}" placeholder="e.g. Son of Norah"></label>
+    </form>
+    <div class="modal-actions"><button class="btn btn-gold" data-save>Save details</button></div>`;
+  },
+  tree(x, { self, manage }) {
+    const tp = person(x.person_id);
+    if (!x.child_house_id) return `<div class="banner info">${self ? 'You are' : 'This member is'} not in a Children House yet. ${manage && can.rank() >= 3 ? 'Choose one under <b>Access &amp; role</b> first.' : 'Ask an administrator to place them.'}</div>`;
+    const wide = !self && can.rank() >= 3;
+    const pool = D().people.filter(p => wide || p.child_house_id === x.child_house_id)
+      .filter(p => p.id === x.person_id || !D().members.some(mm => mm.person_id === p.id && mm.id !== x.id));
+    const byHouse = {}; pool.forEach(p => (byHouse[p.child_house_id] ||= []).push(p));
+    const order = [x.child_house_id, ...Object.keys(byHouse).filter(h => h !== x.child_house_id)];
+    const opts = order.filter(h => byHouse[h]).map(h => `<optgroup label="${esc(house(h)?.name || h)}">${byHouse[h].sort((a, b) => a.full_name.localeCompare(b.full_name)).map(p => `<option value="${p.id}" ${p.id === x.person_id ? 'selected' : ''}>${esc(personLabel(p))}</option>`).join('')}</optgroup>`).join('');
+    const housePeople = D().people.filter(p => p.child_house_id === x.child_house_id);
+    const founder = housePeople.find(p => p.is_house_founder);
+    const first = s => String(s || '').trim().split(/\s+/)[0].toLowerCase();
+    const suspicious = tp && (tp.is_house_founder || first(tp.full_name) !== first(x.full_name));
+    const defParent = suspicious ? tp : (tp && person(tp.parent_id)) || founder;
+    const who = self ? 'you' : esc(x.full_name.split(' ')[0]);
+    return `
+      <div class="mm-card">
+        <div class="mm-card-h">Currently linked to</div>
+        ${tp ? `<div class="mm-linked">${personThumb(tp)}<div><b>${esc(tp.full_name)}</b><small>${esc(house(tp.child_house_id)?.name || '')}${tp.parent_id ? ' · child of ' + esc(person(tp.parent_id)?.full_name || '') : tp.is_house_founder ? ' · house founder' : ''}</small><small>${lifeLine(tp)}</small></div>
+          <button class="btn btn-ghost xs" data-open-card>Open card</button><button class="btn btn-ghost xs" data-unlink>Unlink</button></div>`
+        : `<div class="t-muted">Not linked to anyone in the tree yet.</div>`}
+        ${suspicious ? `<div class="banner warn" style="margin-top:12px">This card is <b>${esc(tp.full_name)}</b>${tp.is_house_founder ? ', the founder of the house' : ''}, which does not look like ${who}. If ${who === 'you' ? 'you are' : who + ' is'} ${esc(tp.full_name)}'s child, use <b>Add as a new person</b> below with ${esc(tp.full_name)} as the parent.</div>` : ''}
+      </div>
+
+      <div class="mm-card"><details ${!tp || suspicious ? 'open' : ''}><summary><div class="mm-card-h">Add ${who} as a new person in the tree</div></summary>
+        <p class="t-muted mm-help">Creates a tree card named <b>${esc(x.full_name)}</b> in ${esc(house(x.child_house_id)?.name || 'the house')} and links it${tp ? `, replacing the link to ${esc(tp.full_name)}` : ''}.</p>
+        <div class="form-grid" data-new>
+          <label class="field"><span>Child of</span><select name="parent_id"><option value="">— no parent recorded —</option>${housePeople.sort((a, b) => a.full_name.localeCompare(b.full_name)).map(p => `<option value="${p.id}" ${defParent?.id === p.id ? 'selected' : ''}>${esc(personLabel(p))}</option>`).join('')}</select></label>
+          <label class="field"><span>Gender</span><select name="gender"><option value="">—</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select></label>
+          <label class="field"><span>Date of birth</span><input type="date" name="birth_date"></label>
+        </div>
+        <div class="modal-actions"><button class="btn btn-gold" data-create>${defParent ? `Add ${who === 'you' ? 'me' : who} as a child of ${esc(defParent.full_name)}` : 'Add to the tree and link'}</button></div>
+      </details></div>
+
+      <div class="mm-card"><details ${!tp ? 'open' : ''}><summary><div class="mm-card-h">${tp ? 'Link to a different person in the tree' : '…or link to someone already in the tree'}</div></summary>
+        <div class="form-grid"><label class="field full"><span>Person</span><select name="link_person" data-link-sel><option value="">— choose —</option>${opts}</select>${wide ? '<small>Choosing someone from another house also moves the member to that house.</small>' : ''}</label></div>
+        <div class="modal-actions"><button class="btn btn-ghost" data-link>Link to this person</button></div>
+      </details></div>
+
+      ${tp ? `<div class="mm-card">
+        <div class="mm-card-h">Life details of ${esc(tp.full_name)}</div>
+        <div class="form-grid" data-life>
+          <label class="field"><span>Status</span><select name="is_deceased"><option value="false" ${tp.is_deceased ? '' : 'selected'}>Alive</option><option value="true" ${tp.is_deceased ? 'selected' : ''}>Deceased</option></select></label>
+          <label class="field"><span>Gender</span><select name="gender">${['', 'male', 'female', 'other'].map(g => `<option value="${g}" ${(tp.gender || '') === g ? 'selected' : ''}>${g ? g[0].toUpperCase() + g.slice(1) : '—'}</option>`).join('')}</select></label>
+          <label class="field"><span>Date of birth</span><input type="date" name="birth_date" value="${esc(tp.birth_date || '')}"></label>
+          <label class="field" data-dead><span>Date of death</span><input type="date" name="death_date" value="${esc(tp.death_date || '')}"></label>
+          <label class="field full" data-dead><span>Resting place</span><input name="resting_place" value="${esc(tp.resting_place || '')}"></label>
+        </div>
+        ${!self && tp.is_deceased && x.status === 'approved' ? '<div class="banner info" style="margin-top:10px">This member is recorded as deceased. You may want to suspend their sign-in under <b>Access &amp; role</b>.</div>' : ''}
+        <div class="modal-actions"><button class="btn btn-gold" data-life-save>Save life details</button></div>
+      </div>` : ''}`;
+  },
+  access(x, { self, manage }) {
+    const roles = can.assignable();
+    const tools = `<div class="mm-card"><div class="mm-card-h">Sign-in help</div>
+      <div class="link-row" style="margin-top:0;border:0;padding-top:0">
+        ${x.email ? `<button class="btn btn-ghost sm" data-reset>Send password-reset e-mail</button>` : ''}
+        ${x.avatar_url ? `<button class="btn btn-ghost sm" data-noavatar>Remove profile picture</button>` : ''}
+        ${self ? `<button class="btn btn-ghost sm" data-settings>Open my Settings</button>` : ''}
+      </div></div>`;
+    if (self) return `<div class="banner info">You cannot change your own role or status — another administrator must do that.</div>${tools}`;
+    if (!manage) return `<div class="banner info">You can view this member but not change their access.</div>`;
+    return `<div class="form-grid" data-acc>
       <label class="field"><span>Status</span><select name="status">${['approved', 'pending', 'suspended', 'rejected'].map(s => `<option ${x.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
       <label class="field"><span>Role</span><select name="role" ${roles.length < 2 ? 'disabled' : ''}>${Object.keys(ROLES).filter(r => roles.includes(r) || r === x.role).map(r => `<option value="${r}" ${x.role === r ? 'selected' : ''}>${ROLES[r].label}</option>`).join('')}</select></label>
       <label class="field"><span>Administers country</span><select name="admin_region">${regionOptions(x.admin_region || x.region_code)}</select><small>Used when the role is Country Administrator.</small></label>
       <label class="field"><span>Children House</span><select name="child_house_id" ${can.countryAdmin() ? '' : 'disabled'}>${houseOptions(x.child_house_id, { emptyLabel: '— none —' })}</select></label>
       <label class="field full"><span>Note</span><input name="note" value="" placeholder="Optional note (e.g. reason for change)"></label>
-    </div>` : x.id === S.me.id ? '<div class="banner info" style="margin-top:14px">You cannot change your own role or status. Edit your own details under Settings.</div>' : ''}
-    <div class="modal-actions"><button class="btn btn-ghost" data-x>Close</button>${manage ? '<button class="btn btn-gold" data-ok>Save changes</button>' : ''}</div>`, { wide: true });
-  m.querySelector('[data-x]').onclick = () => closeModal(m);
-  m.querySelector('[data-go-tree]')?.addEventListener('click', () => { closeModal(m); openHouseTree(x.child_house_id); });
-  m.querySelector('[data-go-ledger]')?.addEventListener('click', () => { closeModal(m); jumpToHouse(x.child_house_id); });
-  m.querySelector('[data-go-person]')?.addEventListener('click', () => { closeModal(m); personForm(person(x.person_id)); });
-  m.querySelector('[data-go-pays]')?.addEventListener('click', () => { closeModal(m); S.ledgerFilter = 'all'; S.ledgerSearch = x.full_name; go('ledger'); });
-  m.querySelector('[data-ok]')?.addEventListener('click', async () => {
-    const f = formData(m);
-    const o = {};
-    if (f.status !== x.status) o.status = f.status;
-    if (f.role && f.role !== x.role) o.role = f.role;
-    if ((f.role || x.role) === 'country_admin' && f.admin_region !== x.admin_region) o.admin_region = f.admin_region;
-    if (f.child_house_id && f.child_house_id !== x.child_house_id) o.child_house_id = f.child_house_id;
-    if (f.note) o.note = f.note;
-    if (!Object.keys(o).length) return closeModal(m);
-    if ((o.role === 'super_user' || o.role === 'clan_admin') && !(await confirmBox('Appoint a senior administrator?', `${esc(x.full_name)} will become <b>${ROLES[o.role].label}</b> with wide powers over the clan records.`, 'Appoint'))) return;
-    if (await act(() => S.api.adminUpdateMember(x.id, o), 'Member updated.')) closeModal(m);
-  });
-}
+    </div>
+    <div class="modal-actions"><button class="btn btn-gold" data-acc-save>Save access</button></div>${tools}`;
+  }
+};
+function personThumb(p) { return avatarHTML({ full_name: p.full_name, avatar_url: p.photo_url || linkedMember(p)?.avatar_url }, 'sm'); }
+
+const MM_WIRE = {
+  overview(m, x) {
+    const go2 = (sel, fn) => m.querySelector(sel)?.addEventListener('click', () => { closeModal(m); fn(); });
+    go2('[data-go-tree]', () => openHouseTree(x.child_house_id));
+    go2('[data-go-ledger]', () => jumpToHouse(x.child_house_id));
+    go2('[data-go-person]', () => personForm(person(x.person_id)));
+    go2('[data-go-pays]', () => { S.ledgerFilter = 'all'; S.ledgerSearch = x.full_name; go('ledger'); });
+  },
+  details(m, x, { redraw }) {
+    m.querySelector('[data-save]').onclick = async () => {
+      const f = formData(m.querySelector('[data-f]'));
+      if (!f.full_name?.trim()) return toast('A name is required.', true);
+      const patch = {};
+      ['full_name', 'phone', 'city', 'country', 'relationship_note', 'region_code'].forEach(k => { if (k in f && (f[k] || '') !== (x[k] || '')) patch[k] = f[k]; });
+      if (!Object.keys(patch).length) return toast('Nothing changed.');
+      if (await mmSave(x, patch, 'Details saved.')) redraw();
+    };
+  },
+  tree(m, x, { redraw }) {
+    m.querySelector('[data-open-card]')?.addEventListener('click', () => { closeModal(m); personForm(person(x.person_id)); });
+    m.querySelector('[data-unlink]')?.addEventListener('click', async () => {
+      if (!(await confirmBox('Unlink from the tree?', `${esc(x.full_name)} will no longer be linked to <b>${esc(person(x.person_id)?.full_name || '')}</b>. The tree card itself stays.`, 'Unlink'))) return;
+      if (await mmSave(x, { person_id: null }, 'Unlinked.')) redraw();
+    });
+    m.querySelector('[data-create]')?.addEventListener('click', async () => {
+      const f = formData(m.querySelector('[data-new]'));
+      if (await mmSave(x, { create_person: { parent_id: f.parent_id || '', gender: f.gender || '', birth_date: f.birth_date || '' } }, 'Added to the family tree and linked.')) redraw();
+    });
+    m.querySelector('[data-link]')?.addEventListener('click', async () => {
+      const pid = m.querySelector('[data-link-sel]').value;
+      if (!pid) return toast('Choose a person first.', true);
+      if (pid === x.person_id) return toast('Already linked to this person.');
+      if (await mmSave(x, { person_id: pid }, `Linked to ${person(pid)?.full_name}.`)) redraw();
+    });
+    const life = m.querySelector('[data-life]');
+    if (life) {
+      const sync = () => { const dead = life.querySelector('[name=is_deceased]').value === 'true'; life.querySelectorAll('[data-dead]').forEach(e => e.style.display = dead ? '' : 'none'); };
+      life.querySelector('[name=is_deceased]').onchange = sync; sync();
+      m.querySelector('[data-life-save]').onclick = async () => {
+        const f = formData(life); const dead = f.is_deceased === 'true';
+        if (dead && f.death_date && f.birth_date && f.death_date < f.birth_date) return toast('Date of death cannot be before date of birth.', true);
+        if (await mmSave(x, { life: { is_deceased: dead, death_date: dead ? f.death_date || '' : '', resting_place: dead ? f.resting_place || '' : '', birth_date: f.birth_date || '', gender: f.gender || '' } }, 'Life details saved.')) redraw();
+      };
+    }
+  },
+  access(m, x, { self, redraw }) {
+    m.querySelector('[data-reset]')?.addEventListener('click', async () => {
+      if (!(await confirmBox('Send a password-reset e-mail?', `A link to set a new password will be sent to <b>${esc(x.email)}</b>.`, 'Send'))) return;
+      act(() => S.api.resetPassword(x.email), 'Password-reset e-mail sent.');
+    });
+    m.querySelector('[data-noavatar]')?.addEventListener('click', async () => {
+      if (!(await confirmBox('Remove the profile picture?', 'Their initials will show instead until a new picture is added.', 'Remove', true))) return;
+      if (await mmSave(x, { clear_avatar: true }, 'Profile picture removed.')) redraw();
+    });
+    m.querySelector('[data-settings]')?.addEventListener('click', () => { closeModal(m); openSettings('profile'); });
+    m.querySelector('[data-acc-save]')?.addEventListener('click', async () => {
+      const f = formData(m.querySelector('[data-acc]'));
+      const o = {};
+      if (f.status !== x.status) o.status = f.status;
+      if (f.role && f.role !== x.role) o.role = f.role;
+      if ((f.role || x.role) === 'country_admin' && f.admin_region !== x.admin_region) o.admin_region = f.admin_region;
+      if (f.child_house_id && f.child_house_id !== x.child_house_id) o.child_house_id = f.child_house_id;
+      if (f.note) o.note = f.note;
+      if (!Object.keys(o).length) return toast('Nothing changed.');
+      if ((o.role === 'super_user' || o.role === 'clan_admin') && !(await confirmBox('Appoint a senior administrator?', `${esc(x.full_name)} will become <b>${ROLES[o.role].label}</b> with wide powers over the clan records.`, 'Appoint'))) return;
+      if (await act(() => S.api.adminUpdateMember(x.id, o), 'Member updated.')) redraw();
+    });
+  }
+};
 
 // ---------------- Super console ----------------
 VIEW_RENDER.console = (el) => {
@@ -304,6 +465,7 @@ const SETTINGS_RENDER = {
         <div><div class="t-muted" style="font-size:12px">Linked as</div><b>${linked ? esc(linked.full_name) : '— not linked yet —'}</b>
           <p class="t-muted" style="font-size:11.5px;margin-top:4px">Open your house tree, tap your own card and press <b>This is me</b>.</p></div>
         <button class="btn btn-ghost" onclick="${me.child_house_id ? `openHouseTree('${me.child_house_id}')` : "toast('Ask an administrator to set your house first.',true)"}">${linked ? 'Open my family tree' : 'Find myself in the tree'}</button>
+        <button class="btn btn-gold" onclick="memberModal(S.me.id,'tree')">${linked ? 'Correct my place in the tree' : 'Add me to the tree'}</button>
       </div></div>`;
   },
   account() {
