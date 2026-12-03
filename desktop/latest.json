@@ -1,0 +1,24 @@
+{
+  "app": "Thatha Descendants Ledger",
+  "version": "2.4.0",
+  "released": "2026-12-03T20:31:27.817Z",
+  "notes": [
+    "Automatic updates: the app now checks for new versions and installs them by itself",
+    "New Settings → App updates page with version, Check for updates and automatic options",
+    "Manage window for members: profile details, family-tree link, alive/deceased and access",
+    "Smaller, faster app"
+  ],
+  "patch": {
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.4.0.exe",
+    "sha256": "38c8553713b89db1b36ce6e595f0470b587e6eeba35f369c4e1b85a1157caa1b",
+    "size": 1069228,
+    "electron": "33.4.11",
+    "minVersion": "2.4.0"
+  },
+  "full": {
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Setup-2.4.0.exe",
+    "sha256": "92c57722eadc1038aa6458c17afaa29ab43ffd6d051f399e23152cde292b68d6",
+    "size": 84633605,
+    "electron": "33.4.11"
+  }
+}

@@ -20,6 +20,7 @@ const ICONS = {
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   palette: '<circle cx="13.5" cy="6.5" r="1.3"/><circle cx="17.5" cy="10.5" r="1.3"/><circle cx="8.5" cy="7.5" r="1.3"/><circle cx="6.5" cy="12.5" r="1.3"/><path d="M12 2a10 10 0 0 0 0 20c1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.7 1.7-1.7h2A5.6 5.6 0 0 0 22 10.6C22 5.8 17.5 2 12 2z"/>',
   sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>',
   download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
   help: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
@@ -289,6 +290,8 @@ function renderUserMenu() {
       ${item('bell', 'Notifications', "openSettings('notifications')")}
       ${item('sliders', 'Preferences', "openSettings('preferences')")}
       ${item('download', 'My data &amp; activity', "openSettings('data')")}
+      ${!window.desktop && !/Android|iPhone|iPad/i.test(navigator.userAgent) ? item('download', 'Get the Windows app', 'getWindowsApp()') : ''}
+      ${window.desktop?.updates ? item('refresh', UPD.s?.state === 'ready' ? `Restart to update to ${esc(UPD.s.latest.version)}` : 'App updates', UPD.s?.state === 'ready' ? 'updInstall()' : "openSettings('updates')", UPD.s?.state === 'ready' ? 'um-update' : '') : ''}
     </div>
     <div class="um-themes">${[['green', 'Thatha Green', 'sw-green'], ['dark', 'Midnight', 'sw-dark'], ['light', 'Ivory', 'sw-light'], ['yellow', 'Gold', 'sw-yellow']].map(([k, l, c]) => `<button title="${l}" class="${theme === k ? 'on' : ''}" onclick="setTheme('${k}')"><i class="${c}"></i></button>`).join('')}</div>
     <div class="um-sec">
