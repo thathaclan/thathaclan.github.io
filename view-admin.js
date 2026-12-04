@@ -520,7 +520,8 @@ const SETTINGS_RENDER = {
   },
   account() {
     const me = S.me;
-    return `<div class="card pad"><div class="section-title"><span>Sign-in e-mail</span></div>
+    if (window.desktop?.credentials) setTimeout(renderSavedSignin, 0);
+    return `${window.desktop?.credentials ? '<div class="card pad" id="saved-signin" style="margin-bottom:16px"></div>' : ''}<div class="card pad"><div class="section-title"><span>Sign-in e-mail</span></div>
       <div class="form-grid" style="margin-top:14px">
         <label class="field full"><span>Current e-mail</span><input value="${esc(me.email || '')}" disabled></label>
         <label class="field full"><span>New e-mail address</span><input id="new-email" type="email" autocomplete="email" placeholder="name@example.com"><small>We send a confirmation link to the new address. The change happens once you click it.</small></label>

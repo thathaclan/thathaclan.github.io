@@ -71,6 +71,7 @@ function afApply(scope) {
     let last = ''; try { last = localStorage.getItem('thatha.lastEmail') || ''; } catch { }
     if (em && !em.value && last) { em.value = last; setTimeout(() => pw?.focus(), 60); }
     sf.addEventListener('submit', () => { try { if (em?.value) localStorage.setItem('thatha.lastEmail', em.value.trim()); } catch { } });
+    rememberSetup(sf);
   }
 }
 
@@ -80,3 +81,72 @@ function startAutofill() {
   afObserver.observe(document.body, { childList: true, subtree: true });
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startAutofill); else startAutofill();
+
+
+// ---------------- Desktop: "Remember me on this computer" ----------------
+// The desktop app has no browser password manager, so the e-mail and password are kept
+// encrypted by the operating system (Windows DPAPI via Electron safeStorage) for this Windows user only.
+const credApi = () => (window.desktop && window.desktop.credentials) || null;
+
+async function rememberSetup(sf) {
+  const api = credApi(); if (!api || sf.dataset.rememberReady) return;
+  sf.dataset.rememberReady = '1';
+  let ok = false; try { ok = await api.available(); } catch { }
+  if (!ok) return;
+  const btn = sf.querySelector('button.btn');
+  const saved = await api.get().catch(() => null);
+  const box = document.createElement('label');
+  box.className = 'remember-me';
+  box.innerHTML = `<input type="checkbox" name="remember" ${saved || !sf.dataset.forgot ? 'checked' : ''}><span>Remember me on this computer</span>`;
+  btn.parentNode.insertBefore(box, btn);
+  if (!saved) return;
+  const em = sf.querySelector('[name=email]'), pw = sf.querySelector('[name=password]');
+  if (em) em.value = saved.email || em.value;
+  if (pw && saved.password) { pw.value = saved.password; sf.dataset.savedPw = '1'; }
+  if (saved.password) {
+    const q = document.createElement('div');
+    q.className = 'quick-signin';
+    q.innerHTML = `${avatarHTML({ full_name: saved.name || saved.email }, '')}<div><small>Welcome back</small><b>${esc(saved.name || saved.email)}</b><span>${esc(saved.email)}</span></div>
+      <button type="button" class="btn btn-gold" data-quick>Continue</button>
+      <button type="button" class="linkish" data-forget>Not you? Forget me</button>`;
+    sf.parentNode.insertBefore(q, sf);
+    q.querySelector('[data-quick]').onclick = () => doSignIn(sf);
+    q.querySelector('[data-forget]').onclick = async () => { await api.forget(); q.remove(); if (em) em.value = ''; if (pw) pw.value = ''; delete sf.dataset.savedPw; const r = sf.querySelector('[name=remember]'); if (r) r.checked = false; try { localStorage.removeItem('thatha.lastEmail'); } catch { } toast('This computer no longer remembers your sign-in.'); };
+    setTimeout(() => q.querySelector('[data-quick]').focus(), 80);
+  } else setTimeout(() => pw?.focus(), 80);
+}
+
+// Called by doSignIn after a successful sign-in / after a failure
+async function rememberAfterSignIn(form, f) {
+  const api = credApi(); if (!api || !form) return;
+  const r = form.querySelector('[name=remember]');
+  if (!r) return;
+  if (r.checked) await api.save({ email: f.email, password: f.password, name: S.me?.full_name || '' }).catch(() => { });
+  else await api.forget().catch(() => { });
+}
+async function rememberOnFail(form, f, err) {
+  const api = credApi(); if (!api || !form || form.dataset.savedPw !== '1') return;
+  if (!/invalid|credential|password/i.test(err?.message || '')) return;
+  await api.save({ email: f.email, password: null, name: '' }).catch(() => { });
+  delete form.dataset.savedPw;
+  document.querySelector('.quick-signin')?.remove();
+  const pw = form.querySelector('[name=password]'); if (pw) { pw.value = ''; pw.focus(); }
+  const msg = document.getElementById('auth-msg');
+  if (msg) msg.innerHTML = '<div class="err">The password saved on this computer no longer works — perhaps it was changed. Please type your current password; it will be remembered again.</div>';
+}
+
+// Settings → Account: manage the saved sign-in
+async function renderSavedSignin() {
+  const el = document.getElementById('saved-signin'); const api = credApi();
+  if (!el || !api) return;
+  const ok = await api.available().catch(() => false);
+  const saved = ok ? await api.get().catch(() => null) : null;
+  el.innerHTML = `<div class="section-title"><span>Sign-in on this computer</span></div>
+    <div class="setting-row"><div><b>${saved ? 'Remembered' : 'Not remembered'}</b><small>${!ok ? 'This computer cannot store passwords securely.' : saved ? `${esc(saved.email)}${saved.password ? ' · password saved (encrypted by Windows)' : ' · e-mail only'}` : 'Tick "Remember me on this computer" when you sign in for one-click sign-in next time.'}</small></div>
+      ${saved ? '<button class="btn btn-ghost sm" onclick="forgetSavedSignin()">Forget</button>' : ''}</div>`;
+}
+async function forgetSavedSignin() {
+  if (!(await confirmBox('Forget your sign-in on this computer?', 'Your saved e-mail and password will be removed from this computer. You will type them next time.', 'Forget'))) return;
+  await credApi()?.forget(); try { localStorage.removeItem('thatha.lastEmail'); } catch { }
+  toast('This computer no longer remembers your sign-in.'); renderSavedSignin();
+}

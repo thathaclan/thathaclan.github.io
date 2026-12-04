@@ -158,7 +158,7 @@ function renderSignIn(a, tab) {
       <label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="username" required></label>
       <label class="field"><span>Password</span><input name="password" type="password" autocomplete="current-password" required></label>
       <div id="auth-msg"></div>
-      <button class="btn btn-gold shine" style="width:100%;margin-top:6px">Sign in</button>
+      <button class="btn btn-gold shine" style="width:100%;margin-top:6px" data-busy-text="Signing in…">Sign in</button>
       <div style="text-align:center"><button type="button" class="linkish" onclick="doReset()">Forgot password?</button></div>
     </form>
     ${demo ? `<div style="margin-top:18px"><div class="eyebrow" style="justify-content:center">Try a demo account · password demo1234</div>
@@ -177,7 +177,7 @@ function renderSignIn(a, tab) {
       <label class="field full"><span>Your Children House</span><select name="child_house_id" required>${houseOptions('')}</select><small>The house you descend from. An administrator confirms this when approving you.</small></label>
       <label class="field full"><span>How are you connected?</span><input name="relationship_note" placeholder="e.g. Grandchild of Grace, son of Sibusiso"></label>
       <div class="full" id="auth-msg"></div>
-      <button class="btn btn-gold shine full">Create account</button>
+      <button class="btn btn-gold shine full" data-busy-text="Creating your account…">Create account</button>
       <p class="full t-muted" style="font-size:11.5px;text-align:center">After registering, an administrator for your house or country approves your account.</p>
     </form>`;
   }
@@ -185,8 +185,8 @@ function renderSignIn(a, tab) {
 async function doSignIn(form, demoEmail) {
   const f = form ? formData(form) : { email: demoEmail, password: 'demo1234' };
   const msg = $('#auth-msg');
-  try { if (msg) msg.innerHTML = ''; await S.api.signIn(f.email, f.password); await refresh(); if (S.me?.status === 'approved') { toast(`Welcome, ${S.me.full_name}`); applyPrefs(true); go(prefs().start || 'dashboard'); } }
-  catch (e) { if (msg) msg.innerHTML = `<div class="err">${esc(e.message)}</div>`; else toast(e.message, true); }
+  try { if (msg) msg.innerHTML = ''; await S.api.signIn(f.email, f.password); await refresh(); if (typeof rememberAfterSignIn === 'function') rememberAfterSignIn(form, f); if (S.me?.status === 'approved') { toast(`Welcome, ${S.me.full_name}`); applyPrefs(true); go(prefs().start || 'dashboard'); } }
+  catch (e) { if (msg) msg.innerHTML = `<div class="err">${esc(e.message)}</div>`; else toast(e.message, true); if (typeof rememberOnFail === 'function') rememberOnFail(form, f, e); }
 }
 async function doRegister(form) {
   const f = formData(form); const msg = $('#auth-msg');
