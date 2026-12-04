@@ -93,6 +93,7 @@ async function refresh() {
     try {
       S.me = await S.api.myProfile();
       S.data = await S.api.loadAll();
+      if (typeof buildDatalists === 'function') buildDatalists();
       if (S.me) { const fresh = S.data.members.find(m => m.id === S.me.id); if (fresh && fresh.email !== undefined) S.me = { ...S.me, ...fresh }; }
       pickEvent();
       if (!S.me || S.me.status !== 'approved') { showAuth(); }
@@ -164,7 +165,7 @@ function renderSignIn(a, tab) {
       <div class="demo-accounts">${accounts.map(x => `<button onclick="doSignIn(null,'${esc(x.email)}')"><b>${esc(x.name)}</b><small>${esc(ROLES[x.role].label)}${x.status !== 'approved' ? ' · ' + x.status : ''}</small></button>`).join('')}</div>
       <div style="text-align:center;margin-top:10px"><button class="linkish" onclick="resetDemo()">Reset demo data</button></div></div>` : ''}`;
   } else {
-    body.innerHTML = `<form class="form-grid" onsubmit="event.preventDefault();doRegister(this)">
+    body.innerHTML = `<form class="form-grid" data-auth-form onsubmit="event.preventDefault();doRegister(this)">
       <label class="field full"><span>Full name</span><input name="full_name" required placeholder="As known in the family"></label>
       <label class="field"><span>E-mail</span><input name="email" type="email" required autocomplete="username"></label>
       <label class="field"><span>Phone / WhatsApp</span><input name="phone" type="tel" placeholder="+27 …"></label>
@@ -192,7 +193,7 @@ async function doRegister(form) {
   if (f.password !== f.password2) return msg.innerHTML = '<div class="err">The passwords do not match.</div>';
   try {
     const r = await S.api.signUp(f);
-    if (r.needsConfirm) { msg.innerHTML = `<div class="okmsg">Almost there! We sent a confirmation link to ${esc(f.email)}. Confirm it, then sign in — an administrator will then approve your account.</div>`; form.querySelector('button.btn').disabled = true; }
+    if (r.needsConfirm) { msg.innerHTML = `<div class="okmsg">Almost there! We sent a confirmation link to ${esc(f.email)}. Confirm it, then sign in — an administrator will then approve your account. No e-mail after a few minutes? Check Spam, or ask your house representative or country administrator to confirm it for you.</div>`; form.querySelector('button.btn').disabled = true; }
     else await refresh();
   } catch (e) { msg.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }

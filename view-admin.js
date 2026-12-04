@@ -3,6 +3,7 @@
 
 // ---------------- Members ----------------
 VIEW_RENDER.members = (el) => {
+  loadAuthFlags();
   const all = D().members;
   const pending = all.filter(x => x.status === 'pending' && can.manageMember(x));
   const tab = S.membersTab === 'pending' && !pending.length ? 'directory' : S.membersTab;
@@ -24,16 +25,46 @@ VIEW_RENDER.members = (el) => {
   </div>
   ${list.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Member</th><th>House</th><th>Lives in</th><th>Role</th><th>Status</th><th>${tab === 'pending' ? 'Registered' : 'Joined'}</th><th></th></tr></thead><tbody>
     ${list.map(x => `<tr class="click" onclick="if(!event.target.closest('button'))memberModal('${x.id}')">
-      <td><div class="person-cell">${memberAvatar(x)}<div><b>${esc(x.full_name)}</b>${x.id === S.me.id ? ' <span class="chip">You</span>' : ''}<div class="t-muted" style="font-size:11px">${esc(x.email || '')}${x.phone ? ' · ' + esc(x.phone) : ''}</div>${x.relationship_note ? `<div class="t-muted" style="font-size:11px;font-style:italic">“${esc(x.relationship_note)}”</div>` : ''}</div></div></td>
+      <td><div class="person-cell">${memberAvatar(x)}<div><b>${esc(x.full_name)}</b>${x.id === S.me.id ? ' <span class="chip">You</span>' : ''}${authChip(x.id)}<div class="t-muted" style="font-size:11px">${esc(x.email || '')}${x.phone ? ' · ' + esc(x.phone) : ''}</div>${x.relationship_note ? `<div class="t-muted" style="font-size:11px;font-style:italic">“${esc(x.relationship_note)}”</div>` : ''}</div></div></td>
       <td>${esc(house(x.child_house_id)?.name || '—')}<div class="t-muted" style="font-size:11px">${esc(grandOf(x.child_house_id)?.name || '')}</div></td>
       <td>${flag(x.region_code)} ${esc(x.city || '')}<div class="t-muted" style="font-size:11px">${esc(x.country || region(x.region_code).name)}</div></td>
       <td>${roleBadge(x.role)}${x.admin_region ? ` <span class="chip ghost">${flag(x.admin_region)} ${esc(x.admin_region)}</span>` : ''}</td>
       <td>${statusChip(x.status)}</td>
       <td class="t-muted" style="font-size:11.5px">${timeAgo(x.approved_at || x.created_at)}</td>
-      <td style="white-space:nowrap">${x.status === 'pending' && can.manageMember(x) ? `<button class="btn btn-ok xs" onclick="approveMember('${x.id}')">Approve</button> <button class="btn btn-ghost xs" onclick="rejectMember('${x.id}')">Reject</button>` : can.manageMember(x) ? `<button class="btn btn-ghost xs" onclick="memberModal('${x.id}','details')">Manage</button>` : ''}</td>
+      <td style="white-space:nowrap">${x.status === 'pending' && can.manageMember(x) ? `${authFlag(x.id) && !authFlag(x.id).email_confirmed ? `<button class="btn btn-ghost xs" onclick="confirmEmailFor('${x.id}')">Confirm e-mail</button> ` : ''}<button class="btn btn-ok xs" onclick="approveMember('${x.id}')">Approve</button> <button class="btn btn-ghost xs" onclick="rejectMember('${x.id}')">Reject</button>` : can.manageMember(x) ? `<button class="btn btn-ghost xs" onclick="memberModal('${x.id}','details')">Manage</button>` : ''}</td>
     </tr>`).join('')}</tbody></table></div>` : `<div class="card pad"><div class="empty">${tab === 'pending' ? '✓ No one is waiting for approval.' : 'No members match.'}</div></div>`}`;
 };
 async function approveMember(id) { const ok = await act(() => S.api.adminUpdateMember(id, { status: 'approved' }), `${member(id)?.full_name} approved — welcome to the portal.`); if (ok) Burst.at(innerWidth / 2, innerHeight / 2, 30); }
+// ---- E-mail confirmation status (who is stuck before they can sign in) ----
+const authFlag = (id) => S.authFlags?.[id];
+function authChip(id) {
+  const f = authFlag(id); if (!f) return '';
+  if (f.pending_email) return ` <span class="chip warn" title="Waiting for them to confirm ${esc(f.pending_email)}">E-mail change pending</span>`;
+  return f.email_confirmed ? '' : ' <span class="chip warn" title="They have not clicked the link in the confirmation e-mail yet">E-mail not confirmed</span>';
+}
+async function loadAuthFlags(force) {
+  if (!S.api.authFlags || can.rank() < 2 || S._authFlagsBusy) return;
+  if (!force && S.authFlagsAt && Date.now() - S.authFlagsAt < 60000) return;
+  S._authFlagsBusy = true;
+  try {
+    const rows = await S.api.authFlags();
+    S.authFlags = Object.fromEntries(rows.map(r => [r.id, r])); S.authFlagsAt = Date.now();
+    if (S.view === 'members') renderView();
+  } catch (e) { /* not fatal: the list works without the badges */ }
+  finally { S._authFlagsBusy = false; }
+}
+async function confirmEmailFor(id, after) {
+  const x = member(id); if (!x) return;
+  const f = authFlag(id);
+  const pending = f?.pending_email;
+  const ok = await confirmBox(pending ? `Complete ${esc(x.full_name)}'s e-mail change?` : `Confirm ${esc(x.full_name)}'s e-mail?`,
+    pending ? `Their sign-in e-mail will change to <b>${esc(pending)}</b> straight away, without them clicking the link. Only do this if you are sure the address is theirs.`
+            : `Use this when they cannot find or open the confirmation e-mail. Only confirm <b>${esc(x.email || '')}</b> if you are sure it belongs to them — for example you spoke to them.`,
+    pending ? 'Change e-mail' : 'Confirm e-mail');
+  if (!ok) return;
+  const r = await act(() => S.api.adminConfirmEmail(id), pending ? 'E-mail changed.' : 'E-mail confirmed — they can sign in now.');
+  if (r) { S.authFlags = { ...(S.authFlags || {}), [id]: { id, email_confirmed: !!r.email_confirmed_at, pending_email: r.pending_email, last_sign_in_at: r.last_sign_in_at } }; if (S.view === 'members') renderView(); after?.(r); }
+}
 async function rejectMember(id) {
   const r = await confirmBox(`Reject ${member(id)?.full_name}?`, 'They will see your note when they sign in.', 'Reject', true, 'Note to the applicant');
   if (r !== null) act(() => S.api.adminUpdateMember(id, { status: 'rejected', note: r || 'Not approved' }), 'Registration rejected.');
@@ -59,9 +90,27 @@ function memberModal(id, tab = 'overview') {
     m.querySelector('[data-x]').onclick = () => closeModal(m);
     m.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => draw(b.dataset.tab));
     MM_WIRE[t]?.(m, x, { self, manage, redraw: () => draw(t) });
+    if ((self || manage) && (t === 'overview' || t === 'access') && S.api.memberAuthInfo) mmAuthInfo(m, x, { self, manage, redraw: () => draw(t) });
   };
   draw(tab);
   return m;
+}
+async function mmAuthInfo(m, x, { self, manage, redraw }) {
+  let i; try { i = await S.api.memberAuthInfo(x.id); } catch (e) { const c = m.querySelector('[data-auth-card]'); if (c) c.lastElementChild.textContent = 'Could not read the sign-in status.'; return; }
+  if (!i || !m.isConnected) return;
+  const line = m.querySelector('[data-auth-line]');
+  if (line) line.innerHTML = i.pending_email ? ` <span class="chip warn">changing to ${esc(i.pending_email)}</span>` : i.email_confirmed_at ? ' <span class="chip ok">✓ confirmed</span>' : ' <span class="chip warn">not confirmed</span>';
+  const c = m.querySelector('[data-auth-card]'); if (!c) return;
+  c.innerHTML = `<div class="mm-card-h">Sign-in &amp; e-mail</div>
+    <dl class="kv">
+      <dt>E-mail</dt><dd>${esc(i.email || '—')} ${i.email_confirmed_at ? `<span class="chip ok">✓ confirmed ${fmtDateTime(i.email_confirmed_at)}</span>` : '<span class="chip warn">Not confirmed</span>'}</dd>
+      ${i.pending_email ? `<dt>Change requested</dt><dd>${esc(i.pending_email)} <span class="chip warn">waiting for them to confirm</span></dd>` : ''}
+      <dt>Last signed in</dt><dd>${i.last_sign_in_at ? fmtDateTime(i.last_sign_in_at) + ' · ' + timeAgo(i.last_sign_in_at) : '<span class="t-muted">Never</span>'}</dd>
+    </dl>
+    ${!i.email_confirmed_at || i.pending_email ? `<div class="banner info" style="margin-top:10px">${i.pending_email ? 'They asked to change their sign-in e-mail but have not clicked the link sent to the new address.' : 'They have not clicked the link in their confirmation e-mail, so they cannot sign in yet.'} If they are struggling, you can confirm it for them.</div>
+    <div class="modal-actions"><button class="btn btn-gold" data-confirm-email>${i.pending_email ? 'Complete the e-mail change' : 'Confirm e-mail for them'}</button></div>` : ''}`;
+  S.authFlags = { ...(S.authFlags || {}), [x.id]: { id: x.id, email_confirmed: !!i.email_confirmed_at, pending_email: i.pending_email, last_sign_in_at: i.last_sign_in_at } };
+  c.querySelector('[data-confirm-email]')?.addEventListener('click', () => confirmEmailFor(x.id, () => redraw()));
 }
 const mmSave = async (x, patch, msg) => {
   const ok = await act(() => S.api.adminEditMember(x.id, patch), msg);
@@ -76,7 +125,7 @@ const MM_RENDER = {
     const pays = D().contributions.filter(c => c.submitted_by === x.id);
     const tp = person(x.person_id);
     return `<dl class="kv">
-      ${x.email ? `<dt>E-mail</dt><dd>${esc(x.email)}</dd>` : ''}${x.phone ? `<dt>Phone</dt><dd>${esc(x.phone)}</dd>` : ''}
+      ${x.email ? `<dt>E-mail</dt><dd>${esc(x.email)}<span data-auth-line></span></dd>` : ''}${x.phone ? `<dt>Phone</dt><dd>${esc(x.phone)}</dd>` : ''}
       <dt>Lives in</dt><dd>${flag(x.region_code)} ${esc([x.city, x.country || region(x.region_code).name].filter(Boolean).join(', '))}</dd>
       <dt>House</dt><dd>${esc(houseLabel(x.child_house_id))}</dd>
       ${x.relationship_note ? `<dt>Connection</dt><dd>${esc(x.relationship_note)}</dd>` : ''}
@@ -96,7 +145,7 @@ const MM_RENDER = {
   },
   details(x, { self, manage }) {
     const moveCountry = self || can.rank() >= 4;
-    return `<form class="form-grid" data-f>
+    return `<form class="form-grid" data-f ${self ? 'data-self' : ''}>
       <label class="field full"><span>Full name</span><input name="full_name" required value="${esc(x.full_name)}"></label>
       <label class="field"><span>Phone / WhatsApp</span><input name="phone" value="${esc(x.phone || '')}" placeholder="+27…"></label>
       <label class="field"><span>E-mail</span><input value="${esc(x.email || '')}" disabled><small>${self ? 'Change it under Settings → Account.' : 'Only the member can change their sign-in e-mail.'}</small></label>
@@ -161,7 +210,8 @@ const MM_RENDER = {
   },
   access(x, { self, manage }) {
     const roles = can.assignable();
-    const tools = `<div class="mm-card"><div class="mm-card-h">Sign-in help</div>
+    const signin = !self && manage ? `<div class="mm-card" data-auth-card><div class="mm-card-h">Sign-in &amp; e-mail</div><div class="t-muted">Checking…</div></div>` : '';
+    const tools = signin + `<div class="mm-card"><div class="mm-card-h">Sign-in help</div>
       <div class="link-row" style="margin-top:0;border:0;padding-top:0">
         ${x.email ? `<button class="btn btn-ghost sm" data-reset>Send password-reset e-mail</button>` : ''}
         ${x.avatar_url ? `<button class="btn btn-ghost sm" data-noavatar>Remove profile picture</button>` : ''}
@@ -449,7 +499,7 @@ const SETTINGS_RENDER = {
         </div>
       </div></div>
     <div class="card pad"><div class="section-title"><span>My details</span></div>
-      <div class="form-grid" style="margin-top:14px" id="prof-form">
+      <div class="form-grid" style="margin-top:14px" id="prof-form" data-self>
         <label class="field full"><span>Full name</span><input name="full_name" value="${esc(me.full_name)}"></label>
         <label class="field"><span>Phone / WhatsApp</span><input name="phone" value="${esc(me.phone || '')}" placeholder="+27 …"></label>
         <label class="field"><span>Where you live</span><select name="region_code">${regionOptions(me.region_code)}</select></label>
@@ -473,7 +523,7 @@ const SETTINGS_RENDER = {
     return `<div class="card pad"><div class="section-title"><span>Sign-in e-mail</span></div>
       <div class="form-grid" style="margin-top:14px">
         <label class="field full"><span>Current e-mail</span><input value="${esc(me.email || '')}" disabled></label>
-        <label class="field full"><span>New e-mail address</span><input id="new-email" type="email" placeholder="name@example.com"><small>We send a confirmation link to the new address. The change happens once you click it.</small></label>
+        <label class="field full"><span>New e-mail address</span><input id="new-email" type="email" autocomplete="email" placeholder="name@example.com"><small>We send a confirmation link to the new address. The change happens once you click it.</small></label>
       </div>
       <div class="head-actions" style="margin-top:12px"><button class="btn btn-ghost" onclick="changeEmail()">Change e-mail</button></div></div>
     <div class="card pad"><div class="section-title"><span>Password</span></div>

@@ -85,6 +85,9 @@ function createSupabaseApi(url, key, siteUrl) {
       return unwrap(await sb.rpc('admin_update_member', { p_id: id, p_status: o.status || null, p_role: o.role || null, p_admin_region: o.admin_region || null, p_child_house_id: o.child_house_id || null, p_note: o.note || null }));
     },
 
+    async memberAuthInfo(id) { return unwrap(await sb.rpc('member_auth_info', { p_id: id })); },
+    async adminConfirmEmail(id) { return unwrap(await sb.rpc('admin_confirm_email', { p_id: id })); },
+    async authFlags() { return unwrap(await sb.rpc('managed_auth_flags')) || []; },
     async adminEditMember(id, patch) { return unwrap(await sb.rpc('admin_edit_member', { p_id: id, p: patch })); },
 
     async savePerson(p) {

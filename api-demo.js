@@ -98,6 +98,14 @@ function createDemoApi() {
   }
 
   // ---------------- API ----------------
+  const demoCanManage = (a, t) => {
+    if (!a || a.status !== 'approved') return false;
+    if (a.role === 'super_user') return true;
+    if (a.role === 'clan_admin') return !['clan_admin', 'super_user'].includes(t.role);
+    if (a.role === 'country_admin') return t.region_code === a.admin_region && RANK[t.role] < 3;
+    if (a.role === 'house_rep') return t.child_house_id === a.child_house_id && t.role === 'member';
+    return false;
+  };
   const api = {
     mode: 'demo',
     async init() { load(); if (!db) await seed(); window.addEventListener('storage', (e) => { if (e.key === KEY) { load(); listeners.forEach(cb => cb()); } }); },
@@ -175,6 +183,28 @@ function createDemoApi() {
       save(); return t;
     },
 
+    // Demo: pending registrations start with an unconfirmed e-mail so the flow can be tried
+    async memberAuthInfo(id) {
+      const a = me(), t = db.profiles.find(x => x.id === id); if (!t) fail('Member not found.');
+      if (a.id !== id && !demoCanManage(a, t)) fail('Not authorised.');
+      const conf = 'email_confirmed_at' in t ? t.email_confirmed_at : (t.status === 'pending' ? null : t.created_at);
+      return { email: t.email, email_confirmed_at: conf, last_sign_in_at: t.last_sign_in_at || (t.status === 'approved' ? t.approved_at || t.created_at : null), pending_email: t.pending_email || null, created_at: t.created_at };
+    },
+    async adminConfirmEmail(id) {
+      const a = me(), t = db.profiles.find(x => x.id === id); if (!t) fail('Member not found.');
+      if (a.id === id) fail('Ask another administrator to confirm your own e-mail.');
+      if (!demoCanManage(a, t)) fail('You cannot manage this member.');
+      const info = await this.memberAuthInfo(id); let did = 'none';
+      if (info.pending_email) { t.email = info.pending_email; t.pending_email = null; t.email_confirmed_at = t.email_confirmed_at || now(); did = 'email_change'; }
+      else if (!info.email_confirmed_at) { t.email_confirmed_at = now(); did = 'confirmed'; }
+      if (did !== 'none') { audit('profiles.email_confirmed', 'profiles', id, { member: t.full_name, email: t.email, what: did }); save(); }
+      return { ...(await this.memberAuthInfo(id)), did };
+    },
+    async authFlags() {
+      const a = me(); const out = [];
+      for (const t of db.profiles) if (demoCanManage(a, t)) { const i = await this.memberAuthInfo(t.id); out.push({ id: t.id, email_confirmed: !!i.email_confirmed_at, pending_email: i.pending_email, last_sign_in_at: i.last_sign_in_at }); }
+      return out;
+    },
     async adminEditMember(id, p) {
       const a = me(); if (!a) fail('Not signed in.');
       const t = db.profiles.find(x => x.id === id); if (!t) fail('Member not found.');

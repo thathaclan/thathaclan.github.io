@@ -1,17 +1,18 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.4.0",
-  "released": "2026-12-03T20:37:05.350Z",
+  "version": "2.4.1",
+  "released": "2026-12-04T14:40:15.516Z",
   "notes": [
-    "Automatic updates: the app now checks for new versions and installs them by itself",
-    "New Settings → App updates page with version, Check for updates and automatic options",
-    "Manage window for members: profile details, family-tree link, alive/deceased and access",
-    "Smaller, faster app"
+    "Administrators can confirm a member's e-mail when the confirmation e-mail does not arrive",
+    "Members & Approvals shows who has not confirmed their e-mail yet",
+    "Manage → Access shows the sign-in status: e-mail confirmed, pending e-mail change and last sign-in",
+    "Autofill: your own forms fill from the browser; forms about others suggest names, cities, countries and places from the family records",
+    "Your sign-in e-mail is remembered on this computer"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.4.0.exe",
-    "sha256": "2b3599c1fd95d7e04b9e8a40e5eaee1c274eed5745f7f898759e0c79ebfa85c4",
-    "size": 1069460,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.4.1.exe",
+    "sha256": "96c1b0266b9efd97f2d5e02724f0ec00563a6f656c746b8318f0c62dc30ef4f7",
+    "size": 1072633,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },
