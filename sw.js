@@ -1,5 +1,5 @@
 /* Offline shell cache. Data always comes live from the database. */
-const CACHE = 'thatha-shell-d652154e';
+const CACHE = 'thatha-shell-ee016414';
 const SHELL = ['./', './index.html', './styles.css', './fonts.css', './supabase.js', './html2canvas.min.js', './jspdf.umd.min.js',
   './config.js', './seed.js', './api-demo.js', './api-supabase.js', './core.js', './effects.js', './view-dashboard.js', './view-lineage.js',
   './view-ledger.js', './view-events.js', './view-reports.js', './view-admin.js', './photo-editor.js', './command.js', './updates.js', './autofill.js', './app.js', './logo.png', './t-icon.png', './icon-192.png'];
