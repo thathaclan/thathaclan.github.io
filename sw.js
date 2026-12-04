@@ -1,8 +1,8 @@
 /* Offline shell cache. Data always comes live from the database. */
-const CACHE = 'thatha-shell-b3fe5b20';
+const CACHE = 'thatha-shell-ae0585ff';
 const SHELL = ['./', './index.html', './styles.css', './fonts.css', './supabase.js', './html2canvas.min.js', './jspdf.umd.min.js',
   './config.js', './seed.js', './api-demo.js', './api-supabase.js', './core.js', './effects.js', './view-dashboard.js', './view-lineage.js',
-  './view-ledger.js', './view-events.js', './view-reports.js', './view-admin.js', './photo-editor.js', './command.js', './updates.js', './autofill.js', './app.js', './logo.png', './t-icon.png', './icon-192.png'];
+  './view-ledger.js', './view-events.js', './view-reports.js', './view-adoption.js', './view-admin.js', './photo-editor.js', './command.js', './updates.js', './autofill.js', './app.js', './logo.png', './t-icon.png', './icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

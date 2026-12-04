@@ -1,17 +1,16 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.4.2",
-  "released": "2026-12-04T15:39:14.945Z",
+  "version": "2.4.3",
+  "released": "2026-12-04T17:15:58.597Z",
   "notes": [
-    "Updates now install by themselves when the app opens — no buttons to press",
-    "A short countdown appears, then the app updates and reopens on the new version within seconds",
-    "If you are busy in a form, the update waits and installs when you close the app",
-    "A failed update is never retried in a loop; Settings → App updates offers \"Install now\" instead"
+    "New Adoption report under Reports: who has joined, houses still to reach and family members not yet registered, with infographics",
+    "Warm, ready-to-send invitations — for the family group, our elders, a house, one person, someone waiting for approval, and a thank-you",
+    "One-tap WhatsApp sharing for every invitation and for the report summary; save the report as a PNG or A4 PDF"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.4.2.exe",
-    "sha256": "173dad13613e312df63284f3679fcc6954fe233712c56898f9c2389c0e59d3eb",
-    "size": 1074239,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.4.3.exe",
+    "sha256": "ae3068679bef5ff46b097e553829c7094813b0c3fb3b160e87e08d5f114226db",
+    "size": 1082130,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },

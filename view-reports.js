@@ -2,14 +2,15 @@
 'use strict';
 
 VIEW_RENDER.reports = (el) => {
+  if (S.reportTab === 'adoption') return renderAdoptionView(el);
   const ev = currentEvent();
-  if (!ev) { el.innerHTML = '<div class="empty">No events yet.</div>'; return; }
+  if (!ev) { el.innerHTML = `<div class="view-head"><div><h1 class="h-display">Reports by Country</h1></div><div class="head-actions">${reportTabs()}</div></div><div class="empty">No events yet.</div>`; return; }
   const rf = S.reportRegion || 'ALL';
   el.innerHTML = `
   <div class="view-head">
     <div><div class="eyebrow">Financial accounting statement</div><h1 class="h-display">Reports by Country</h1>
       <p class="sub">Report on South Africa, United Kingdom, Zimbabwe and Other contributions — or the whole clan. Only confirmed payments are counted.</p></div>
-    <div class="head-actions">${eventPicker('Event')}</div>
+    <div class="head-actions">${reportTabs()}${eventPicker('Event')}</div>
   </div>
   <div class="toolbar">
     <div class="seg"><button class="${rf === 'ALL' ? 'on' : ''}" onclick="S.reportRegion='ALL';renderView()">🌐 Whole clan</button>${D().regions.map(r => `<button class="${rf === r.code ? 'on' : ''}" onclick="S.reportRegion='${r.code}';renderView()">${flag(r.code)} ${esc(r.name)}</button>`).join('')}</div>
@@ -109,7 +110,7 @@ async function renderStatement() {
     </div><div style="height:6px;background:#072826;"></div>`;
 }
 
-const fileStamp = () => `Thatha-${(S.reportRegion && S.reportRegion !== 'ALL') ? S.reportRegion + '-' : ''}Statement-${today()}`;
+const fileStamp = () => S.reportTab === 'adoption' ? `Thatha-Portal-Adoption-${today()}` : `Thatha-${(S.reportRegion && S.reportRegion !== 'ALL') ? S.reportRegion + '-' : ''}Statement-${today()}`;
 async function sheetCanvas() {
   const sheet = $('#report-sheet'); const z = sheet.style.zoom; sheet.style.zoom = 1;
   try { return await html2canvas(sheet, { scale: 2, backgroundColor: '#FFFFFF' }); } finally { sheet.style.zoom = z; }
