@@ -1,5 +1,5 @@
 /* APP UPDATES — desktop only. Talks to the self-updater in the main process. */
-const UPD = { s: null, toldReady: false };
+const UPD = { s: null };
 const hasUpdater = () => !!(window.desktop && window.desktop.updates);
 if (hasUpdater()) SETTINGS_TABS.push(['updates', 'App updates', 'refresh', 'Version and automatic updates for this computer']);
 
@@ -13,7 +13,8 @@ function updStateText(s) {
     none: 'You have the latest version.',
     available: `Version ${v} is available.`,
     downloading: `Downloading version ${v}… ${Math.round((s.progress || 0) * 100)}%`,
-    ready: `Version ${v} is downloaded and ready to install.`,
+    ready: `Version ${v} is downloaded — it installs when you close or reopen the app.`,
+    applying: `Installing version ${v} in a few seconds…`,
     installing: 'Installing — the app will reopen in a moment…',
     error: s.error || 'Something went wrong.'
   }[s.state] || '';
@@ -22,29 +23,30 @@ function updStateText(s) {
 SETTINGS_RENDER.updates = () => {
   const s = UPD.s;
   if (!s) return '<div class="card pad"><div class="empty">Loading…</div></div>';
-  const busy = ['checking', 'downloading', 'installing'].includes(s.state);
+  const busy = ['checking', 'downloading', 'installing', 'applying'].includes(s.state);
   const pkg = s.latest && (s.kind === 'patch' ? s.latest.patch : s.latest.full);
+  const stuck = s.state === 'error' && s.pending && s.pending.attempts >= 2;
   return `<div class="card pad">
-    <div class="section-title"><span>This computer</span><em>${s.platformSupported ? 'updates install by themselves' : 'automatic install works in the installed Windows app'}</em></div>
+    <div class="section-title"><span>This computer</span><em>${s.platformSupported ? 'updates install automatically' : 'automatic install works in the installed Windows app'}</em></div>
     <div class="upd-hero">
       <div class="upd-ver"><small>Installed version</small><b>${esc(s.current)}</b></div>
       <div class="upd-state ${s.state}"><span class="upd-dot"></span><div><b>${esc(updStateText(s))}</b>
-        <small>${s.lastChecked ? 'Last checked ' + timeAgo(s.lastChecked) : 'Checks when the app opens and every 4 hours'}${pkg && ['available', 'downloading', 'ready'].includes(s.state) ? ' · ' + (s.kind === 'patch' ? 'small update' : 'full installer') + (pkg.size ? ' · ' + fmtMB(pkg.size) : '') : ''}</small></div></div>
+        <small>${s.lastChecked ? 'Last checked ' + timeAgo(s.lastChecked) : 'Checks every time the app opens'}${pkg && ['available', 'downloading', 'ready'].includes(s.state) ? ' · ' + (s.kind === 'patch' ? 'small update' : 'full installer') + (pkg.size ? ' · ' + fmtMB(pkg.size) : '') : ''}</small></div></div>
     </div>
     ${s.state === 'downloading' ? `<div class="upd-bar"><i style="width:${Math.round((s.progress || 0) * 100)}%"></i></div>` : ''}
     <div class="upd-actions">
-      <button class="btn btn-ghost" ${busy ? 'disabled' : ''} onclick="updCheck()">Check for updates</button>
-      ${s.state === 'available' && s.platformSupported ? '<button class="btn btn-gold" onclick="updDownload()">Download update</button>' : ''}
-      ${s.state === 'ready' ? `<button class="btn btn-gold" onclick="updInstall()">Restart &amp; install ${esc(s.latest.version)}</button>` : ''}
+      <button class="btn btn-ghost" ${busy ? 'disabled' : ''} onclick="updCheck()">Check now</button>
+      ${s.state === 'ready' || stuck ? `<button class="btn btn-gold" onclick="updInstall()">Install ${esc(s.latest?.version || s.pending?.version || '')} now</button>` : ''}
     </div>
     ${s.latest?.notes?.length && cmpVersions(s.latest.version, s.current) > 0 ? `<div class="upd-notes"><b>What's new in ${esc(s.latest.version)}</b><ul>${s.latest.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
   </div>
-  <div class="card pad" style="margin-top:16px"><div class="section-title"><span>Automatic updates</span></div>
-    <div class="setting-row"><div><b>Download updates automatically</b><small>New versions download quietly in the background</small></div>
-      <label class="toggle" style="color:var(--text)"><input type="checkbox" ${s.prefs.auto ? 'checked' : ''} onchange="updPrefs({auto:this.checked})"><span></span></label></div>
-    <div class="setting-row"><div><b>Install when I close the app</b><small>A downloaded update is installed as you close the app, ready for next time</small></div>
-      <label class="toggle" style="color:var(--text)"><input type="checkbox" ${s.prefs.installOnQuit ? 'checked' : ''} onchange="updPrefs({installOnQuit:this.checked})"><span></span></label></div>
-    <p class="t-muted" style="font-size:12px;margin-top:10px">Updates come only from thathaclan.github.io and are checked against a SHA-256 fingerprint before they run. Your sign-in and settings are kept.</p>
+  <div class="card pad" style="margin-top:16px"><div class="section-title"><span>How updates work</span></div>
+    <ul class="upd-how">
+      <li><b>Every time the app opens</b> it checks the family website for a newer version.</li>
+      <li>A new version downloads by itself (usually about 1 MB) and installs after a short countdown — the app reopens on the new version within seconds.</li>
+      <li>If you are busy filling in a form, nothing interrupts you: the update installs when you close the app.</li>
+      <li>Updates come only from thathaclan.github.io and are checked against a SHA-256 fingerprint before they run. Your sign-in and settings are kept.</li>
+    </ul>
   </div>`;
 };
 function cmpVersions(a, b) { const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0) ? 1 : -1; } return 0; }
@@ -52,20 +54,52 @@ function cmpVersions(a, b) { const pa = String(a).split('.').map(Number), pb = S
 function updRerender() {
   if (S.view === 'settings' && S.settingsTab === 'updates') { const b = $('#settings-body'); if (b) b.innerHTML = SETTINGS_RENDER.updates(); }
   if (typeof renderUserMenu === 'function' && $('#user-menu')?.classList.contains('open')) renderUserMenu();
-  document.querySelectorAll('[data-upd-dot]').forEach(e => e.hidden = UPD.s?.state !== 'ready');
 }
 async function updCheck() { const s = await window.desktop.updates.check(); UPD.s = s; updRerender(); if (s.state === 'none') toast('You have the latest version (' + s.current + ').'); if (s.state === 'error') toast(s.error, true); }
-async function updDownload() { UPD.s = await window.desktop.updates.download(); updRerender(); }
-async function updInstall() {
-  if (!(await confirmBox('Install the update now?', `The app will close, install version <b>${esc(UPD.s?.latest?.version || '')}</b> and open again in a few seconds.`, 'Restart & install'))) return;
-  await window.desktop.updates.install();
+async function updInstall() { $('#upd-overlay')?.remove(); await window.desktop.updates.install(); }
+
+// Is the person in the middle of something they would lose?
+function updUserBusy() {
+  if (document.querySelector('.modal input:not([type=search]), .modal textarea, .modal select, .pe-modal')) return true;
+  const a = document.activeElement;
+  return !!(a && (a.matches?.('input:not([type=search]), textarea, select, [contenteditable]')) && a.closest('form, .form-grid, #prof-form'));
 }
-async function updPrefs(p) { UPD.s = await window.desktop.updates.setPrefs({ ...UPD.s.prefs, ...p }); updRerender(); toast('Saved.'); }
+
+// The countdown shown just before the app updates itself
+function updShowCountdown({ version, seconds }) {
+  if (updUserBusy()) {
+    window.desktop.updates.postpone();
+    toast(`Version ${version} is ready — it will install when you close the app.`);
+    return;
+  }
+  $('#upd-overlay')?.remove();
+  const o = document.createElement('div');
+  o.id = 'upd-overlay'; o.className = 'upd-overlay';
+  o.innerHTML = `<div class="upd-card"><div class="upd-ring"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19"/><circle class="p" cx="22" cy="22" r="19"/></svg><b>${seconds}</b></div>
+    <div><h3>Updating to version ${esc(version)}</h3><p>The app will close and open again in a few seconds. Everything you have is kept.</p></div>
+    <button class="btn btn-gold sm" data-now>Update now</button></div>`;
+  document.body.appendChild(o);
+  requestAnimationFrame(() => o.classList.add('open'));
+  o.querySelector('.p').style.animationDuration = seconds + 's';
+  let left = seconds;
+  const t = setInterval(() => { left--; const b = o.querySelector('.upd-ring b'); if (b) b.textContent = Math.max(0, left); if (left <= 0) clearInterval(t); }, 1000);
+  // Started typing or opened a form during the countdown? Then wait until the app is closed.
+  const watch = setInterval(() => {
+    if (!document.body.contains(o)) return clearInterval(watch);
+    if (updUserBusy()) {
+      clearInterval(watch); clearInterval(t);
+      window.desktop.updates.postpone();
+      o.classList.remove('open'); setTimeout(() => o.remove(), 400);
+      toast(`No problem — version ${version} will install when you close the app.`);
+    }
+  }, 250);
+  o.querySelector('[data-now]').onclick = () => { clearInterval(t); clearInterval(watch); updInstall(); };
+}
 
 function updShowWhatsNew(s) {
   const notes = s.latest && s.latest.version === s.current ? s.latest.notes : null;
   openModal(`<div class="modal-head"><h3>Updated to version ${esc(s.current)}</h3><button class="x" data-x>✕</button></div>
-    <p style="margin:6px 0 10px">The app was updated from version ${esc(s.updatedFrom)}. Everything you had is still here.</p>
+    <p style="margin:6px 0 10px">The app updated itself from version ${esc(s.updatedFrom)}. Everything you had is still here.</p>
     ${notes?.length ? `<div class="upd-notes"><b>What's new</b><ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
     <div class="modal-actions"><button class="btn btn-gold" data-x>Great</button></div>`);
   document.querySelectorAll('#modal-root [data-x]').forEach(b => b.onclick = () => closeModal());
@@ -73,13 +107,8 @@ function updShowWhatsNew(s) {
 }
 
 if (hasUpdater()) {
-  window.desktop.updates.onStatus((s) => {
-    const was = UPD.s?.state; UPD.s = s; updRerender();
-    if (s.state === 'ready' && was !== 'ready' && !UPD.toldReady) {
-      UPD.toldReady = true;
-      toast(`Update ${s.latest.version} is ready. ${s.prefs.installOnQuit ? 'It installs when you close the app — or restart now from Settings → App updates.' : 'Install it from Settings → App updates.'}`);
-    }
-  });
+  window.desktop.updates.onStatus((s) => { UPD.s = s; updRerender(); });
+  window.desktop.updates.onApplying(updShowCountdown);
   window.desktop.updates.get().then(s => {
     UPD.s = s; updRerender();
     if (s.updatedFrom) setTimeout(() => updShowWhatsNew(s), 2500);

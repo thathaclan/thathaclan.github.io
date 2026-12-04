@@ -292,7 +292,7 @@ function renderUserMenu() {
       ${item('sliders', 'Preferences', "openSettings('preferences')")}
       ${item('download', 'My data &amp; activity', "openSettings('data')")}
       ${!window.desktop && !/Android|iPhone|iPad/i.test(navigator.userAgent) ? item('download', 'Get the Windows app', 'getWindowsApp()') : ''}
-      ${window.desktop?.updates ? item('refresh', UPD.s?.state === 'ready' ? `Restart to update to ${esc(UPD.s.latest.version)}` : 'App updates', UPD.s?.state === 'ready' ? 'updInstall()' : "openSettings('updates')", UPD.s?.state === 'ready' ? 'um-update' : '') : ''}
+      ${window.desktop?.updates ? item('refresh', UPD.s?.state === 'ready' ? `Update to ${esc(UPD.s.latest.version)} now` : 'App updates', UPD.s?.state === 'ready' ? 'updInstall()' : "openSettings('updates')", UPD.s?.state === 'ready' ? 'um-update' : '') : ''}
     </div>
     <div class="um-themes">${[['green', 'Thatha Green', 'sw-green'], ['dark', 'Midnight', 'sw-dark'], ['light', 'Ivory', 'sw-light'], ['yellow', 'Gold', 'sw-yellow']].map(([k, l, c]) => `<button title="${l}" class="${theme === k ? 'on' : ''}" onclick="setTheme('${k}')"><i class="${c}"></i></button>`).join('')}</div>
     <div class="um-sec">

@@ -1,18 +1,17 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.4.1",
-  "released": "2026-12-04T14:40:15.516Z",
+  "version": "2.4.2",
+  "released": "2026-12-04T15:39:14.945Z",
   "notes": [
-    "Administrators can confirm a member's e-mail when the confirmation e-mail does not arrive",
-    "Members & Approvals shows who has not confirmed their e-mail yet",
-    "Manage → Access shows the sign-in status: e-mail confirmed, pending e-mail change and last sign-in",
-    "Autofill: your own forms fill from the browser; forms about others suggest names, cities, countries and places from the family records",
-    "Your sign-in e-mail is remembered on this computer"
+    "Updates now install by themselves when the app opens — no buttons to press",
+    "A short countdown appears, then the app updates and reopens on the new version within seconds",
+    "If you are busy in a form, the update waits and installs when you close the app",
+    "A failed update is never retried in a loop; Settings → App updates offers \"Install now\" instead"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.4.1.exe",
-    "sha256": "96c1b0266b9efd97f2d5e02724f0ec00563a6f656c746b8318f0c62dc30ef4f7",
-    "size": 1072633,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.4.2.exe",
+    "sha256": "173dad13613e312df63284f3679fcc6954fe233712c56898f9c2389c0e59d3eb",
+    "size": 1074239,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },
