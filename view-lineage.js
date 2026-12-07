@@ -151,7 +151,7 @@ function personCard(p, edit) {
   const isMe = S.me?.person_id === p.id;
   return `<div class="pcard ${p.is_house_founder ? 'founder' : ''} ${p.is_deceased ? 'deceased' : ''}" onclick="personForm(person('${p.id}'))">
     ${isMe ? '<span class="me-tag">YOU</span>' : ''}${p.is_deceased ? '<span class="rip">🕯️</span>' : ''}
-    <div class="pava" ${(p.photo_url || linkedMember(p)?.avatar_url) ? `data-img="${esc(p.photo_url || linkedMember(p).avatar_url)}"` : ''}>${initials(p.full_name)}</div>
+    <div class="pava" ${(p.photo_url || linkedMember(p)?.avatar_url) ? `data-img="${esc(p.photo_url || linkedMember(p).avatar_url)}"` : ''} ${p.photo_url && linkedMember(p)?.avatar_url ? `data-img-alt="${esc(linkedMember(p).avatar_url)}"` : ''}>${initials(p.full_name)}</div>
     ${linkedMember(p) && !isMe ? '<span class="reg-dot" title="Registered on the portal"></span>' : ''}
     <div class="pname">${esc(p.full_name)}</div>
     ${yrs ? `<div class="pyears">${yrs}</div>` : ''}

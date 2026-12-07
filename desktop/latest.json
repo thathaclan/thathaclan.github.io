@@ -1,16 +1,16 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.4.4",
-  "released": "2026-12-04T17:50:41.674Z",
+  "version": "2.4.5",
+  "released": "2026-12-07T13:59:14.095Z",
   "notes": [
-    "\"Remember me on this computer\": your e-mail and password are saved encrypted by Windows, with one-click \"Continue as …\" sign-in",
-    "If your password changes, the old saved one is cleared and you are asked for the new one; \"Forget me\" on the sign-in screen and in Settings → Account",
-    "Busy indicators everywhere: the button you press shows a spinner (\"Signing in…\"), and a gold bar runs across the top while the app is working"
+    "Profile pictures no longer disappear after the app has been open for an hour — picture links now renew themselves",
+    "Initials stay until a picture has really loaded, so there are no more empty circles; if a profile picture cannot load, the family-tree photo is shown instead (and the other way round)",
+    "New \"Check photos\" for administrators (Members & Approvals): finds pictures that are missing, damaged or in a format browsers cannot show, with a button to remove them"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.4.4.exe",
-    "sha256": "a6a9db1d9cb0423f4f8bd3159988531cea745eb35835126710b786cb84cbcf13",
-    "size": 1085184,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.4.5.exe",
+    "sha256": "bac34b32a2e30521fa02f092749bbc791e4695696df7be25abfe38abd0b48e74",
+    "size": 1086581,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },

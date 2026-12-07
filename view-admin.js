@@ -17,6 +17,7 @@ VIEW_RENDER.members = (el) => {
     <div><div class="eyebrow">${S.me.role === 'country_admin' ? `Scope · ${flag(S.me.admin_region)} ${esc(region(S.me.admin_region).name)}` : S.me.role === 'house_rep' ? `Scope · ${esc(house(S.me.child_house_id)?.name || '')}` : 'Whole clan'}</div>
       <h1 class="h-display">Members &amp; Approvals</h1>
       <p class="sub">New registrations wait here until approved. Approve people you can vouch for, place them in the right Children House, and appoint representatives and country administrators.</p></div>
+    ${can.rank() >= 3 ? '<div class="head-actions"><button class="btn btn-ghost sm" onclick="checkPhotos()">Check photos</button></div>' : ''}
   </div>
   <div class="reg-stats" style="margin-bottom:18px">${byRegion.map(({ r, n }) => `<div class="ft-stat" style="cursor:pointer" onclick="S.memberRegion='${S.memberRegion === r.code ? 'ALL' : r.code}';renderView()"><b>${flag(r.code)} ${n}</b><span>${esc(r.name)}</span></div>`).join('')}</div>
   <div class="toolbar">
@@ -35,6 +36,43 @@ VIEW_RENDER.members = (el) => {
     </tr>`).join('')}</tbody></table></div>` : `<div class="card pad"><div class="empty">${tab === 'pending' ? '✓ No one is waiting for approval.' : 'No members match.'}</div></div>`}`;
 };
 async function approveMember(id) { const ok = await act(() => S.api.adminUpdateMember(id, { status: 'approved' }), `${member(id)?.full_name} approved — welcome to the portal.`); if (ok) Burst.at(innerWidth / 2, innerHeight / 2, 30); }
+// ---- Photo check: find profile and tree pictures that cannot be shown ----
+async function checkPhotos() {
+  const items = [];
+  D().members.forEach(m => { if (m.avatar_url) items.push({ kind: 'profile', id: m.id, name: m.full_name, ref: m.avatar_url, sub: houseLabel(m.child_house_id) }); });
+  D().people.forEach(p => { if (p.photo_url) items.push({ kind: 'tree', id: p.id, name: p.full_name, ref: p.photo_url, sub: house(p.child_house_id)?.name || '' }); });
+  const m = openModal(`<div class="modal-head"><h3>Check photos</h3><button class="x" data-x>✕</button></div>
+    <p class="t-muted" style="margin:4px 0 12px">Checking ${items.length} profile and family-tree pictures…</p><div data-out><div class="upd-bar"><i style="width:0%"></i></div></div>`, { wide: true });
+  m.querySelector('[data-x]').onclick = () => closeModal(m);
+  const bad = [], odd = [];
+  let done = 0;
+  const bar = () => { const i = m.querySelector('.upd-bar i'); if (i) i.style.width = Math.round(done / Math.max(1, items.length) * 100) + '%'; };
+  await Promise.all(items.map(async it => {
+    let u = await resolveUrl(it.ref, true);
+    const why = !u ? 'The file is missing from storage' : null;
+    let ok = false, w = 0, h = 0;
+    if (u) await new Promise(res => { const i = new Image(); i.onload = () => { ok = i.naturalWidth > 0; w = i.naturalWidth; h = i.naturalHeight; res(); }; i.onerror = () => res(); i.src = u; });
+    const ext = (it.ref.split('.').pop() || '').toLowerCase();
+    if (!ok) bad.push({ ...it, why: why || (['heic', 'heif', 'tif', 'tiff', 'raw', 'dng'].includes(ext) ? `A .${ext} picture — browsers cannot show this format` : 'The picture could not be opened (damaged or not an image)') });
+    else if (Math.abs(w - h) / Math.max(w, h) > 0.15) odd.push({ ...it, why: `Not square (${w}×${h}) — the face may be cut off in the circle` });
+    done++; bar();
+  }));
+  const row = (x, fix) => `<div class="adopt-row"><div><b>${esc(x.name)}</b><small>${x.kind === 'profile' ? 'Profile picture' : 'Family-tree photo'} · ${esc(x.sub)} — ${esc(x.why)}</small></div>
+    <span style="display:flex;gap:4px">${x.kind === 'profile' ? `<button class="btn btn-ghost xs" onclick="memberModal('${x.id}','access')">Open</button>` : `<button class="btn btn-ghost xs" onclick="personForm(person('${x.id}'))">Open</button>`}${fix ? `<button class="btn btn-ghost xs" onclick="clearBadPhoto('${x.kind}','${x.id}')">Remove picture</button>` : ''}</span></div>`;
+  m.querySelector('[data-out]').innerHTML = `
+    ${bad.length ? `<div class="mm-card"><div class="mm-card-h">Cannot be shown (${bad.length})</div><div class="adopt-list">${bad.map(x => row(x, true)).join('')}</div>
+      <p class="t-muted" style="font-size:12px;margin-top:8px">Removing a broken picture shows the person's initials again. They (or you, for a tree photo) can then add a new JPG or PNG with the photo editor.</p></div>` : ''}
+    ${odd.length ? `<div class="mm-card"><div class="mm-card-h">Shown, but may look wrong (${odd.length})</div><div class="adopt-list">${odd.map(x => row(x, false)).join('')}</div>
+      <p class="t-muted" style="font-size:12px;margin-top:8px">These were added before the photo editor existed. Re-adding them with the editor lets the face be positioned inside the circle.</p></div>` : ''}
+    ${!bad.length && !odd.length ? `<div class="banner info">All ${items.length} pictures open correctly. If one still looks wrong on a particular computer, ask that person to refresh the page (Ctrl+F5) or reopen the app.</div>` : ''}`;
+}
+async function clearBadPhoto(kind, id) {
+  if (!(await confirmBox('Remove this picture?', 'The broken picture is removed and the initials are shown instead. A new picture can be added at any time.', 'Remove', true))) return;
+  const ok = kind === 'profile' ? await act(() => S.api.adminEditMember(id, { clear_avatar: true }), 'Picture removed.')
+    : await act(() => S.api.savePerson({ ...person(id), photo_url: null }), 'Picture removed.');
+  if (ok) { document.querySelectorAll('.modal').forEach(x => x.remove()); checkPhotos(); }
+}
+
 // ---- E-mail confirmation status (who is stuck before they can sign in) ----
 const authFlag = (id) => S.authFlags?.[id];
 function authChip(id) {

@@ -233,13 +233,33 @@ function statusChip(s) {
   const m = { confirmed: ['ok', '✓ Confirmed'], submitted: ['wait', '● Awaiting confirmation'], rejected: ['bad', '✕ Rejected'], approved: ['ok', 'Approved'], pending: ['wait', 'Pending approval'], suspended: ['bad', 'Suspended'], open: ['ok', 'Open'], sealed: ['seal', '🔒 Sealed'] }[s] || ['', s];
   return `<span class="chip ${m[0]}">${m[1]}</span>`;
 }
-async function resolveUrl(ref) {
+// Stored pictures are private: the server hands out links that expire after an hour.
+// Links are cached for 45 minutes, then fetched afresh.
+const URL_TTL = 45 * 60 * 1000;
+async function resolveUrl(ref, fresh = false) {
   if (!ref) return '';
-  if (S.urlCache[ref]) return S.urlCache[ref];
-  try { const u = await S.api.fileUrl(ref); S.urlCache[ref] = u; return u; } catch (_) { return ''; }
+  if (/^(data:|https?:|blob:)/.test(ref)) return ref;            // already a usable address
+  const c = S.urlCache[ref];
+  if (!fresh && c && (typeof c === 'string' || Date.now() - c.at < URL_TTL)) return typeof c === 'string' ? c : c.url;
+  try { const u = await S.api.fileUrl(ref); S.urlCache[ref] = { url: u, at: Date.now() }; return u; } catch (_) { delete S.urlCache[ref]; return ''; }
+}
+// Load a picture before showing it; keep the initials if it cannot be shown
+function loadImg(u) { return new Promise(res => { if (!u) return res(false); const i = new Image(); i.onload = () => res(i.naturalWidth > 0); i.onerror = () => res(false); i.src = u; }); }
+async function showPicture(el, ref) {
+  let u = await resolveUrl(ref);
+  let ok = await loadImg(u);
+  if (!ok && u) { u = await resolveUrl(ref, true); ok = await loadImg(u); }   // expired link? try a fresh one
+  if (ok) { el.style.backgroundImage = `url("${u}")`; el.textContent = ''; el.classList.add('has-pic'); return true; }
+  S.badPics = S.badPics || new Set(); S.badPics.add(ref);
+  return false;
 }
 function hydrateImages(root = document) {
-  $$('[data-img]', root).forEach(async el => { const u = await resolveUrl(el.dataset.img); if (u) { el.style.backgroundImage = `url("${u}")`; el.textContent = ''; } });
+  $$('[data-img]', root).forEach(async el => {
+    if (el.dataset.imgDone === el.dataset.img) return;
+    el.dataset.imgDone = el.dataset.img;
+    if (await showPicture(el, el.dataset.img)) return;
+    if (el.dataset.imgAlt && el.dataset.imgAlt !== el.dataset.img) await showPicture(el, el.dataset.imgAlt);
+  });
 }
 function eventOptions(selected) {
   return D().events.slice().sort((a, b) => (b.start_date || '').localeCompare(a.start_date || '')).map(e =>
@@ -264,8 +284,9 @@ function setEvent(id) { S.ev = id; try { localStorage.setItem('thatha_event', id
 
 // ---------------- Profile picture & personal preferences ----------------
 function avatarHTML(p, cls = '', attrs = '') {
-  const img = p?.avatar_url || '';
-  return `<div class="avatar ${cls}" ${img ? `data-img="${esc(img)}"` : ''} ${attrs}>${esc(initials(p?.full_name))}</div>`;
+  const img = p?.avatar_url || p?.alt_url || '';
+  const alt = p?.avatar_url && p?.alt_url && p.alt_url !== p.avatar_url ? p.alt_url : '';
+  return `<div class="avatar ${cls}" ${img ? `data-img="${esc(img)}"` : ''} ${alt ? `data-img-alt="${esc(alt)}"` : ''} ${attrs}>${esc(initials(p?.full_name))}</div>`;
 }
 const PREF_DEFAULTS = { start: 'dashboard', currency: 'ZAR', text: 'normal', density: 'comfortable', motion: true, notify: {} };
 function prefs() { const p = Object.assign({}, PREF_DEFAULTS, S.me?.prefs || {}); p.notify = Object.assign({}, S.me?.prefs?.notify || {}); return p; }
@@ -291,5 +312,5 @@ function linkedMember(p) {
 function memberPic(x) { return x?.avatar_url || person(x?.person_id)?.photo_url || ''; }
 function memberAvatar(idOrMember, cls = '') {
   const x = typeof idOrMember === 'string' ? (member(idOrMember) || (idOrMember === S.me?.id ? S.me : null)) : idOrMember;
-  return avatarHTML({ full_name: x?.full_name || '?', avatar_url: memberPic(x) }, cls);
+  return avatarHTML({ full_name: x?.full_name || '?', avatar_url: memberPic(x), alt_url: person(x?.person_id)?.photo_url || '' }, cls);
 }
