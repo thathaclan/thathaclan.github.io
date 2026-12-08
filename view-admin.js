@@ -6,7 +6,7 @@ VIEW_RENDER.members = (el) => {
   loadAuthFlags();
   const all = D().members;
   const pending = all.filter(x => x.status === 'pending' && can.manageMember(x));
-  const tab = S.membersTab === 'pending' && !pending.length ? 'directory' : S.membersTab;
+  const tab = S.membersTab || 'pending';
   const q = (S.memberSearch || '').toLowerCase(), rf = S.memberRegion || 'ALL';
   let list = tab === 'pending' ? pending : tab === 'admins' ? all.filter(x => RANKN(x.role) >= 2) : all;
   if (rf !== 'ALL') list = list.filter(x => x.region_code === rf);
@@ -21,10 +21,10 @@ VIEW_RENDER.members = (el) => {
   </div>
   <div class="reg-stats" style="margin-bottom:18px">${byRegion.map(({ r, n }) => `<div class="ft-stat" style="cursor:pointer" onclick="S.memberRegion='${S.memberRegion === r.code ? 'ALL' : r.code}';renderView()"><b>${flag(r.code)} ${n}</b><span>${esc(r.name)}</span></div>`).join('')}</div>
   <div class="toolbar">
-    <div class="seg"><button class="${tab === 'pending' ? 'on' : ''}" onclick="S.membersTab='pending';renderView()">Awaiting approval<em>${pending.length}</em></button><button class="${tab === 'directory' ? 'on' : ''}" onclick="S.membersTab='directory';renderView()">Directory<em>${all.length}</em></button><button class="${tab === 'admins' ? 'on' : ''}" onclick="S.membersTab='admins';renderView()">Leadership</button></div>
+    <div class="seg"><button class="${tab === 'pending' ? 'on' : ''}" onclick="S.membersTab='pending';renderView()">✋ Approvals<em class="${pending.length ? 'hot' : ''}">${pending.length}</em></button><button class="${tab === 'directory' ? 'on' : ''}" onclick="S.membersTab='directory';renderView()">Directory<em>${all.length}</em></button><button class="${tab === 'admins' ? 'on' : ''}" onclick="S.membersTab='admins';renderView()">Leadership</button></div>
     <div class="search" style="width:min(300px,100%)"><svg viewBox="0 0 24 24"><path d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/></svg><input type="search" placeholder="Search name, e-mail, city, house…" value="${esc(S.memberSearch || '')}" onchange="S.memberSearch=this.value;renderView()"></div>
   </div>
-  ${list.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Member</th><th>House</th><th>Lives in</th><th>Role</th><th>Status</th><th>${tab === 'pending' ? 'Registered' : 'Joined'}</th><th></th></tr></thead><tbody>
+  ${tab === 'pending' ? approvalsPanel(all, rf, q) : list.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Member</th><th>House</th><th>Lives in</th><th>Role</th><th>Status</th><th>${tab === 'pending' ? 'Registered' : 'Joined'}</th><th></th></tr></thead><tbody>
     ${list.map(x => `<tr class="click" onclick="if(!event.target.closest('button'))memberModal('${x.id}')">
       <td><div class="person-cell">${memberAvatar(x)}<div><b>${esc(x.full_name)}</b>${x.id === S.me.id ? ' <span class="chip">You</span>' : ''}${authChip(x.id)}<div class="t-muted" style="font-size:11px">${esc(x.email || '')}${x.phone ? ' · ' + esc(x.phone) : ''}</div>${x.relationship_note ? `<div class="t-muted" style="font-size:11px;font-style:italic">“${esc(x.relationship_note)}”</div>` : ''}</div></div></td>
       <td>${esc(house(x.child_house_id)?.name || '—')}<div class="t-muted" style="font-size:11px">${esc(grandOf(x.child_house_id)?.name || '')}</div></td>
@@ -35,6 +35,56 @@ VIEW_RENDER.members = (el) => {
       <td style="white-space:nowrap">${x.status === 'pending' && can.manageMember(x) ? `${authFlag(x.id) && !authFlag(x.id).email_confirmed ? `<button class="btn btn-ghost xs" onclick="confirmEmailFor('${x.id}')">Confirm e-mail</button> ` : ''}<button class="btn btn-ok xs" onclick="approveMember('${x.id}')">Approve</button> <button class="btn btn-ghost xs" onclick="rejectMember('${x.id}')">Reject</button>` : can.manageMember(x) ? `<button class="btn btn-ghost xs" onclick="memberModal('${x.id}','details')">Manage</button>` : ''}</td>
     </tr>`).join('')}</tbody></table></div>` : `<div class="card pad"><div class="empty">${tab === 'pending' ? '✓ No one is waiting for approval.' : 'No members match.'}</div></div>`}`;
 };
+// ---- Approvals: everyone who is waiting, with what an approver needs to decide ----
+function approvalsPanel(all, rf, q) {
+  const match = (x) => (rf === 'ALL' || x.region_code === rf) && (!q || [x.full_name, x.email, x.city, x.country, x.phone, house(x.child_house_id)?.name].join(' ').toLowerCase().includes(q));
+  const waiting = all.filter(x => x.status === 'pending' && match(x)).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  const mine = waiting.filter(x => can.manageMember(x)), others = waiting.filter(x => !can.manageMember(x));
+  const rejected = all.filter(x => x.status === 'rejected' && can.manageMember(x) && match(x)).slice(0, 12);
+  const ready = mine.filter(x => !authFlag(x.id) || authFlag(x.id).email_confirmed);
+  const card = (x, act) => {
+    const f = authFlag(x.id), h = house(x.child_house_id), days = Math.floor((Date.now() - new Date(x.created_at)) / 864e5);
+    return `<div class="appr-card ${days >= 3 ? 'old' : ''}">
+      <div class="appr-who" onclick="memberModal('${x.id}')">${memberAvatar(x)}<div><b>${esc(x.full_name)}</b><small>${esc(x.email || '')}${x.phone ? ' · ' + esc(x.phone) : ''}</small></div></div>
+      <div class="appr-facts">
+        <span><i>House</i>${h ? `${esc(h.name)} <em>${esc(grandOf(h.id)?.name || '')}</em>` : '<em class="warn">Not chosen — set it when approving</em>'}</span>
+        <span><i>Lives in</i>${flag(x.region_code)} ${esc([x.city, x.country || region(x.region_code).name].filter(Boolean).join(', '))}</span>
+        <span><i>Registered</i>${timeAgo(x.created_at)}${days >= 3 ? ` <em class="warn">waiting ${days} days</em>` : ''}</span>
+        <span><i>E-mail</i>${!f ? '<em>checking…</em>' : f.email_confirmed ? '<b class="ok">✓ confirmed</b>' : '<em class="warn">not confirmed yet</em>'}</span>
+      </div>
+      ${act ? `<div class="appr-actions">
+        ${f && !f.email_confirmed ? `<button class="btn btn-ghost xs" onclick="confirmEmailFor('${x.id}')">Confirm e-mail</button>` : ''}
+        <button class="btn btn-ghost xs" onclick="memberModal('${x.id}','details')">Review details</button>
+        <button class="btn btn-ghost xs" onclick="rejectMember('${x.id}')">Reject</button>
+        <button class="btn btn-ok sm" onclick="approveMember('${x.id}')">✓ Approve</button>
+      </div>` : `<div class="appr-actions"><span class="t-muted" style="font-size:11.5px">Outside your area — ${x.region_code ? 'the ' + esc(region(x.region_code).name) + ' administrator' : 'an administrator'} will approve</span></div>`}
+    </div>`;
+  };
+  return `<div class="appr-head card pad">
+      <div class="appr-count"><b>${mine.length}</b><span>${mine.length === 1 ? 'person is' : 'people are'} waiting for your approval${others.length ? ` · ${others.length} more in other areas` : ''}</span></div>
+      <div class="head-actions">
+        ${ready.length > 1 ? `<button class="btn btn-ok sm" onclick="approveAll()">✓ Approve all ${ready.length} with confirmed e-mail</button>` : ''}
+        ${mine.length ? `<button class="btn btn-ghost sm" onclick="openWhatsApp(approvalsText())">Share list on WhatsApp</button>` : ''}
+      </div>
+    </div>
+    ${mine.length ? `<div class="appr-list">${mine.map(x => card(x, true)).join('')}</div>` : `<div class="card pad"><div class="empty">✓ No one is waiting for your approval right now.</div></div>`}
+    ${others.length ? `<div class="section-title" style="margin:24px 0 10px"><span>Waiting in other areas</span><em>${others.length}</em></div><div class="appr-list">${others.map(x => card(x, false)).join('')}</div>` : ''}
+    ${rejected.length ? `<div class="section-title" style="margin:24px 0 10px"><span>Recently rejected</span><em>can be reconsidered</em></div>
+      <div class="appr-list">${rejected.map(x => `<div class="appr-card muted"><div class="appr-who" onclick="memberModal('${x.id}')">${memberAvatar(x)}<div><b>${esc(x.full_name)}</b><small>${esc(x.email || '')} · ${timeAgo(x.created_at)}</small></div></div><div class="appr-actions"><button class="btn btn-ghost xs" onclick="approveMember('${x.id}')">Reconsider &amp; approve</button></div></div>`).join('')}</div>` : ''}`;
+}
+async function approveAll() {
+  const ready = D().members.filter(x => x.status === 'pending' && can.manageMember(x) && (!authFlag(x.id) || authFlag(x.id).email_confirmed));
+  if (!ready.length) return;
+  if (!(await confirmBox(`Approve ${ready.length} people?`, ready.map(x => esc(x.full_name)).join(', ') + '. Each one will be able to sign in straight away.', `Approve ${ready.length}`))) return;
+  let n = 0; for (const x of ready) { try { await S.api.adminUpdateMember(x.id, { status: 'approved' }); n++; } catch (e) { toast(`${x.full_name}: ${e.message}`, true); } }
+  toast(`${n} ${n === 1 ? 'person' : 'people'} approved — welcome to the portal.`); Burst.at(innerWidth / 2, innerHeight / 2, 40); await refresh();
+}
+function approvalsText() {
+  const w = D().members.filter(x => x.status === 'pending' && can.manageMember(x));
+  return [`*✋ Waiting for approval (${w.length})*`, `_Thatha Descendants · ${fmtDate(today())}_`, '',
+    ...w.map(x => `▫️ *${x.full_name}* — ${house(x.child_house_id)?.name || 'house not chosen'} · ${region(x.region_code).flag} ${x.city || region(x.region_code).name} · ${timeAgo(x.created_at)}`),
+    '', 'If you know them, please help us confirm they are family 🤝🏾'].join('\n');
+}
 async function approveMember(id) { const ok = await act(() => S.api.adminUpdateMember(id, { status: 'approved' }), `${member(id)?.full_name} approved — welcome to the portal.`); if (ok) Burst.at(innerWidth / 2, innerHeight / 2, 30); }
 // ---- Photo check: find profile and tree pictures that cannot be shown ----
 async function checkPhotos() {
@@ -602,6 +652,7 @@ const SETTINGS_RENDER = {
       ${topic('payments', 'My payments', 'When an administrator confirms or rejects a payment you recorded')}
       ${topic('announcements', 'Announcements', 'Family news and meetings')}
       ${topic('events', 'Events', 'When a new event opens or an event is closed and sealed')}
+      ${topic('celebrations', 'Birthdays & remembrance', 'A morning e-mail on days the family celebrates a birthday or remembers a loved one')}
       ${topic('admin', 'Administrator tasks', 'New registrations and payments waiting for your confirmation', true)}
       <p class="t-muted" style="font-size:11.5px;margin-top:10px">Account notices (approval, role changes) always arrive while e-mail notices are on. If e-mails land in Spam, mark them "Not spam" and add thatha.descendants@gmail.com to your contacts.</p></div>`;
   },

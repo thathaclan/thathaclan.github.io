@@ -105,6 +105,11 @@ function attentionItems() {
   D().contributions.filter(c => c.submitted_by === me.id && c.status === 'rejected').slice(0, 5).forEach(c => items.push({ kind: 'mine', title: `Your payment of ${fmtIn(c.amount, c.currency)} was not confirmed`, sub: c.review_note || 'Open it to see why', run: () => paymentDetail(c.id) }));
   const waiting = D().contributions.filter(c => c.submitted_by === me.id && c.status === 'submitted');
   if (waiting.length) items.push({ kind: 'info', title: `${waiting.length} of your payment${waiting.length > 1 ? 's are' : ' is'} awaiting confirmation`, sub: 'Your country administrator will confirm', run: () => { S.ledgerFilter = 'await'; go('ledger'); } });
+  // Today's birthdays and days of remembrance, so everyone can take part
+  if (typeof familyDates === 'function') familyDates(0).forEach(d => {
+    const mine = (D().tributes || []).some(t => t.person_id === d.p.id && t.occasion === d.kind && t.occ_year === d.date.getFullYear() && t.author_id === me.id);
+    if (!mine) items.push({ kind: 'celebrate', title: d.kind === 'birthday' ? `🎂 ${d.p.full_name} turns ${d.years} today` : `${OCC[d.kind].icon} Today we remember ${d.p.full_name}`, sub: d.kind === 'birthday' ? 'Leave your birthday wish' : 'Light a candle or share a memory', run: () => tributeWall(d.p.id, d.kind, d.date.getFullYear()) });
+  });
   if (!me.person_id && me.child_house_id) items.push({ kind: 'info', title: 'Find yourself in the family tree', sub: 'Open your house tree and press "This is me"', run: () => openHouseTree(me.child_house_id) });
   if (!me.avatar_url) items.push({ kind: 'info', title: 'Add a profile picture', sub: 'So the family can recognise you', run: () => openSettings('profile') });
   return items;
@@ -117,7 +122,7 @@ function toggleBell(ev) {
   const items = attentionItems(), urgent = items.filter(i => i.kind !== 'info').length;
   p = document.createElement('div'); p.id = 'bell-menu'; p.className = 'user-menu bell-menu';
   p.innerHTML = `<div class="um-head" style="padding:14px 18px"><div><b>Needs your attention</b><small>${urgent ? urgent + ' item' + (urgent > 1 ? 's' : '') + ' to act on' : 'You are all caught up'}</small></div></div>
-    <div class="um-sec">${items.map((it, i) => `<button class="um-item bell-item ${it.kind}" data-i="${i}">${it.who ? memberAvatar(it.who, 'xs') : `<svg viewBox="0 0 24 24">${ICONS[it.kind === 'info' ? 'help' : 'bell']}</svg>`}<span><b>${esc(it.title)}</b><small>${esc(it.sub)}</small></span></button>`).join('') || '<div class="empty" style="margin:8px">Nothing needs you right now.</div>'}</div>
+    <div class="um-sec">${items.map((it, i) => `<button class="um-item bell-item ${it.kind}" data-i="${i}">${it.who ? memberAvatar(it.who, 'xs') : `<svg viewBox="0 0 24 24">${ICONS[it.kind === 'info' ? 'help' : it.kind === 'celebrate' ? 'celebrate' : 'bell']}</svg>`}<span><b>${esc(it.title)}</b><small>${esc(it.sub)}</small></span></button>`).join('') || '<div class="empty" style="margin:8px">Nothing needs you right now.</div>'}</div>
     ${can.countryAdmin() || can.rank() >= 2 ? `<div class="um-sec">${can.countryAdmin() ? `<button class="um-item" onclick="closeBell();go('confirm')"><svg viewBox="0 0 24 24">${ICONS.confirm}</svg><span>All payments to confirm</span></button>` : ''}${can.rank() >= 2 ? `<button class="um-item" onclick="closeBell();go('members')"><svg viewBox="0 0 24 24">${ICONS.members}</svg><span>All members &amp; approvals</span></button>` : ''}</div>` : ''}`;
   document.body.appendChild(p);
   p.addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) { closeBell(); try { items[+b.dataset.i].run(); } catch (er) { console.error(er); } } });

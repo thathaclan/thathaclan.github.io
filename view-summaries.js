@@ -22,19 +22,6 @@ const localISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
 const monthLabel = (k) => new Date(k + '-01T00:00:00').toLocaleDateString('en-ZA', { month: 'short', year: '2-digit' });
 const daysLeft = (d) => d ? Math.ceil((new Date(d + 'T23:59:59') - new Date()) / 864e5) : null;
 
-// Upcoming birthdays and remembrance days (anniversaries of passing) within `days`
-function familyDates(days = 30, from = new Date()) {
-  const out = [], start = new Date(from); start.setHours(0, 0, 0, 0);
-  const next = (iso) => { const d = new Date(iso + 'T00:00:00'); let n = new Date(start.getFullYear(), d.getMonth(), d.getDate()); if (n < start) n = new Date(start.getFullYear() + 1, d.getMonth(), d.getDate()); return n; };
-  D().people.forEach(p => {
-    if (p.birth_date && !p.is_deceased) { const n = next(p.birth_date); const inDays = Math.round((n - start) / 864e5); if (inDays <= days) out.push({ kind: 'birthday', p, date: n, inDays, years: n.getFullYear() - Number(p.birth_date.slice(0, 4)) }); }
-    if (p.is_deceased && p.death_date) { const n = next(p.death_date); const inDays = Math.round((n - start) / 864e5); if (inDays <= days) out.push({ kind: 'memorial', p, date: n, inDays, years: n.getFullYear() - Number(p.death_date.slice(0, 4)) }); }
-    if (p.is_deceased && p.birth_date) { const n = next(p.birth_date); const inDays = Math.round((n - start) / 864e5); if (inDays <= days) out.push({ kind: 'remember-birth', p, date: n, inDays, years: n.getFullYear() - Number(p.birth_date.slice(0, 4)) }); }
-  });
-  return out.sort((a, b) => a.inDays - b.inDays);
-}
-const whenText = (n) => n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`;
-
 // ---------------- WhatsApp summaries ----------------
 const SUMMARIES = [
   { id: 'quick', icon: '⚡', title: 'Quick status', desc: 'Three lines for the family group — where the current event stands.', need: 'event' },
@@ -43,7 +30,6 @@ const SUMMARIES = [
   { id: 'league', icon: '🏆', title: 'Grand House progress', desc: 'Every Grand House with a progress bar, best first.', need: 'event' },
   { id: 'country', icon: '🌍', title: 'By country', desc: 'Totals and number of payments per country.', need: 'event' },
   { id: 'events', icon: '📚', title: 'All events overview', desc: 'Every event: collected, target and status — the treasury at a glance.' },
-  { id: 'month', icon: '🗓️', title: 'This month in review', desc: 'Money confirmed, new members and new names in the tree this month.' },
   { id: 'tree', icon: '🌳', title: 'Family tree summary', desc: 'People recorded, living, in loving memory and the largest houses.' },
   { id: 'dates', icon: '🎂', title: 'Birthdays & remembrance', desc: 'Birthdays and days of remembrance in the next 30 days.' },
   { id: 'house', icon: '🏠', title: 'House statement', desc: 'One house: what it has given for every event.', pick: 'house' },
@@ -116,28 +102,13 @@ function summaryText(id, opt = {}) {
       L.push('', `*Given across all events:* ${fmt(all)}`);
       return [...L, ...foot].join('\n');
     }
-    case 'month': {
-      const k = monthKey(today()), mName = new Date().toLocaleDateString('en-ZA', { month: 'long', year: 'numeric' });
-      const conf = confirmedAll().filter(c => monthKey(c.reviewed_at || c.paid_on) === k);
-      const newMem = D().members.filter(x => monthKey(x.created_at) === k && x.status === 'approved');
-      const newPeople = D().people.filter(p => monthKey(p.created_at) === k);
-      const L = head(`🗓️ ${mName} in review`);
-      L.push(`💰 Confirmed this month: *${fmt(conf.reduce((a, c) => a + Number(c.amount_zar), 0))}* (${plural(conf.length, 'payment')})`);
-      const byEv = {}; conf.forEach(c => { byEv[c.event_id] = (byEv[c.event_id] || 0) + Number(c.amount_zar); });
-      Object.entries(byEv).forEach(([id, amt]) => L.push(`   • ${eventById(id)?.title || 'Event'}: ${fmt(amt)}`));
-      L.push(`👥 New members welcomed: *${newMem.length}*${newMem.length ? ' — ' + newMem.slice(0, 8).map(x => x.full_name.split(' ')[0]).join(', ') + (newMem.length > 8 ? '…' : '') : ''}`);
-      L.push(`🌳 Names added to the family tree: *${newPeople.length}*`);
-      const dates = familyDates(30).filter(d => d.kind === 'birthday').length;
-      if (dates) L.push(`🎂 Birthdays coming up in the next 30 days: *${dates}*`);
-      return [...L, ...foot].join('\n');
-    }
     case 'tree': {
       const ppl = D().people, dec = ppl.filter(p => p.is_deceased).length;
       const byH = {}; ppl.forEach(p => byH[p.child_house_id] = (byH[p.child_house_id] || 0) + 1);
       const L = head('🌳 Family tree summary');
       L.push(`👨‍👩‍👧‍👦 People recorded: *${ppl.length}*`, `💚 Living: *${ppl.length - dec}*`, `🕯️ In loving memory: *${dec}*`,
         `🏠 Houses with a tree started: *${Object.keys(byH).length}* of ${activeHouses().length}`, '', '*Largest family trees*');
-      Object.entries(byH).sort((a, b) => b[1] - a[1]).slice(0, 5).forEach(([hid, n], i) => L.push(`${i + 1}. ${house(hid)?.name || hid} House — ${plural(n, 'person', 'people')}`));
+      Object.entries(byH).sort((a, b) => b[1] - a[1]).slice(0, 5).forEach(([hid, n], i) => L.push(`${i + 1}. ${house(hid)?.name || hid} — ${plural(n, 'person', 'people')}`));
       const empty = activeHouses().filter(h => !byH[h.id]);
       if (empty.length) L.push('', `_${plural(empty.length, 'house')} still to add their family — open Family Tree in the portal to start yours._`);
       return [...L, ...foot].join('\n');
@@ -146,18 +117,14 @@ function summaryText(id, opt = {}) {
       const list = familyDates(30);
       const L = head('🎂 Birthdays & remembrance · next 30 days');
       if (!list.length) L.push('No birthdays or remembrance days recorded for the next 30 days.');
-      list.forEach(d => {
-        const hn = house(d.p.child_house_id)?.name;
-        if (d.kind === 'birthday') L.push(`🎂 *${d.p.full_name}* turns ${d.years} — ${fmtDate(localISO(d.date), { day: 'numeric', month: 'short' })} (${whenText(d.inDays)})${hn ? ` · ${hn} House` : ''}`);
-        else if (d.kind === 'memorial') L.push(`🕯️ Remembering *${d.p.full_name}* — passed away ${plural(d.years, 'year')} ago on ${fmtDate(localISO(d.date), { day: 'numeric', month: 'short' })} (${whenText(d.inDays)})`);
-        else L.push(`🤍 *${d.p.full_name}* would have turned ${d.years} — ${fmtDate(localISO(d.date), { day: 'numeric', month: 'short' })} (${whenText(d.inDays)})`);
-      });
+      list.forEach(d => { const hn = house(d.p.child_house_id)?.name; L.push(`${OCC[d.kind].icon} *${d.p.full_name}* — ${occLine(d)} · ${fmtDate(localISO(d.date), { day: 'numeric', month: 'short' })} (${whenText(d.inDays)})${hn ? ` · ${hn}` : ''}`); });
+      L.push('', 'Leave a wish or light a candle on the family portal 💛', portalURL());
       return [...L, ...foot].join('\n');
     }
     case 'house': {
       const hid = opt.house || S.me?.child_house_id || activeHouses()[0]?.id, h = house(hid);
       if (!h) return 'Choose a house first.';
-      const L = head(`🏠 ${h.name} House statement`);
+      const L = head(`🏠 ${h.name} statement`);
       L.push(`_${grandOf(hid)?.name || ''}_`, '');
       let tot = 0;
       [...D().events].sort((a, b) => String(b.start_date).localeCompare(String(a.start_date))).forEach(e => {
@@ -214,11 +181,6 @@ function renderOverviewView(el) {
   const metr = evs.map(e => ({ e, m: eventMetrics(e.id) }));
   const all = confirmedAll(), allTotal = all.reduce((a, c) => a + Number(c.amount_zar), 0);
   const target = metr.reduce((a, x) => a + x.m.target, 0);
-  // monthly inflow, last 12 months
-  const months = []; const d0 = new Date(); d0.setDate(1);
-  for (let i = 11; i >= 0; i--) { const d = new Date(d0.getFullYear(), d0.getMonth() - i, 1); months.push(localISO(d).slice(0, 7)); }
-  const byMonth = Object.fromEntries(months.map(k => [k, 0])); all.forEach(c => { const k = c.reviewed_at ? localISO(new Date(c.reviewed_at)).slice(0, 7) : monthKey(c.paid_on); if (k in byMonth) byMonth[k] += Number(c.amount_zar); });
-  const maxM = Math.max(1, ...Object.values(byMonth));
   // grand houses across all events
   const gAll = D().grand.map(g => { let col = 0, tgt = 0; metr.forEach(({ m }) => { const gg = m.grands.find(x => x.id === g.id); if (gg) { col += gg.collected; tgt += gg.target; } }); return { g, col, tgt, pct: pctOf(col, tgt) }; }).sort((a, b) => b.pct - a.pct);
   // houses: most reliable (events contributed)
@@ -244,10 +206,12 @@ function renderOverviewView(el) {
     <div class="ov-kpi"><small>Family tree</small><b>${ppl.length}</b><span>${ppl.length - dec} living · ${dec} in memory</span></div>
   </div>
   <div class="ov-grid">
-    <div class="card pad ov-wide"><div class="eyebrow">Money confirmed per month · last 12 months</div>
-      <div class="ov-cols">${months.map(k => `<div class="ov-col" title="${monthLabel(k)}: ${fmt(byMonth[k])}"><em>${byMonth[k] ? fmt(byMonth[k]).replace(/\.\d\d$/, '') : ''}</em><i style="height:${Math.max(2, Math.round(byMonth[k] / maxM * 100))}%"></i><span>${monthLabel(k)}</span></div>`).join('')}</div></div>
-    <div class="card pad"><div class="eyebrow">Events</div>
-      <div class="ov-rows">${[...metr].reverse().map(({ e, m }) => `<div class="ov-row" onclick="pickEventGo('${e.id}')"><div class="ov-row-h"><b>${e.status === 'sealed' ? '🔒 ' : ''}${esc(e.title)}</b><span class="mono">${fmt(m.collected)} / ${fmt(m.target)}</span></div><div class="ov-bar"><i style="width:${m.pct}%"></i></div><small>${fmtDate(e.start_date)} · ${m.paidHouses}/${m.counting} houses · ${m.pct}%</small></div>`).join('') || '<div class="empty">No events yet.</div>'}</div></div>
+    <div class="card pad ov-wide"><div class="eyebrow">Events compared · confirmed against target</div>
+      <div class="ev-compare">${[...metr].reverse().map(({ e, m }) => `<div class="evc" onclick="pickEventGo('${e.id}')" title="Open the statement for this event">
+        <div class="evc-ring" style="--p:${m.pct}"><b>${m.pct}%</b></div>
+        <div class="evc-body"><b>${e.status === 'sealed' ? '🔒 ' : e.status === 'open' ? '<span class="live-dot"></span> ' : ''}${esc(e.title)}</b><small>${esc(EVENT_KINDS[e.kind] || e.kind)} · ${fmtDate(e.start_date)}${e.due_date ? ' → ' + fmtDate(e.due_date) : ''}</small>
+          <div class="evc-bars"><div><i style="width:100%"></i><span>Target ${fmt(m.target)}</span></div><div class="got"><i style="width:${m.pct}%"></i><span>Confirmed ${fmt(m.collected)}</span></div></div>
+          <small>${m.paidHouses} of ${m.counting} houses · ${m.full} paid in full · ${m.pend.length} awaiting confirmation</small></div></div>`).join('') || '<div class="empty">No events yet.</div>'}</div></div>
     <div class="card pad"><div class="eyebrow">Grand Houses · all events</div>
       <div class="ov-rows">${gAll.map(x => `<div class="ov-row"><div class="ov-row-h"><b><i class="dot" style="background:${x.g.accent || 'var(--gold)'}"></i>${esc(x.g.name)}</b><span class="mono">${x.pct}%</span></div><div class="ov-bar"><i style="width:${x.pct}%;background:${x.g.accent || ''}"></i></div><small>${fmt(x.col)} of ${fmt(x.tgt)}</small></div>`).join('')}</div></div>
     <div class="card pad"><div class="eyebrow">By country · all events</div>
@@ -257,7 +221,7 @@ function renderOverviewView(el) {
     <div class="card pad"><div class="eyebrow">Most faithful houses</div>
       <div class="ov-rows">${reliable.map((x, i) => `<div class="ov-row" onclick="openHouseTree('${x.h.id}')"><div class="ov-row-h"><b>${['🥇', '🥈', '🥉'][i] || '▪️'} ${esc(x.h.name)}</b><span class="mono">${x.n}/${x.c} events</span></div><div class="ov-bar"><i style="width:${x.rate}%"></i></div><small>${esc(grandOf(x.h.id)?.name || '')} · ${fmt(x.tot)} given</small></div>`).join('')}</div></div>
     <div class="card pad"><div class="eyebrow">🎂 Birthdays &amp; remembrance · next 30 days</div>
-      <div class="ov-dates">${dates.map(d => `<div class="ov-date ${d.kind}"><i>${d.kind === 'birthday' ? '🎂' : d.kind === 'memorial' ? '🕯️' : '🤍'}</i><span><b>${esc(d.p.full_name)}</b><small>${d.kind === 'birthday' ? `turns ${d.years}` : d.kind === 'memorial' ? `${plural(d.years, 'year')} since passing` : `would have turned ${d.years}`} · ${fmtDate(localISO(d.date), { day: 'numeric', month: 'short' })} · ${whenText(d.inDays)}</small></span></div>`).join('') || '<div class="muted" style="font-size:13px">No dates recorded for the next 30 days. Add birth dates in the family tree to see them here.</div>'}</div>
+      <div class="ov-dates">${dates.map(d => `<div class="ov-date ${OCC[d.kind].cls}" onclick="tributeWall('${d.p.id}','${d.kind}',${d.date.getFullYear()})"><i>${OCC[d.kind].icon}</i><span><b>${esc(d.p.full_name)}</b><small>${occLine(d)} · ${fmtDate(localISO(d.date), { day: 'numeric', month: 'short' })} · ${whenText(d.inDays)}</small></span></div>`).join('') || '<div class="muted" style="font-size:13px">No dates recorded for the next 30 days. Add birth dates in the family tree to see them here.</div>'}</div>
       ${dates.length ? `<button class="btn btn-ghost sm" style="margin-top:12px" onclick="S.reportTab='summaries';S.sumSel='dates';renderView()">Share on WhatsApp</button>` : ''}</div>
   </div>`;
 }

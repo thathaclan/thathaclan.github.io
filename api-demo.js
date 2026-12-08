@@ -34,7 +34,7 @@ function createDemoApi() {
   // ---------------- seed ----------------
   async function seed() {
     db = { settings: { super_user_email: SUPER_USER_EMAIL, clan_name: 'Charles Thatha Ncube', base_currency: 'ZAR' },
-      regions: DEFAULT_REGIONS.map(r => ({ ...r })), grand: [], houses: [], people: [], profiles: [], events: [], exemptions: [], contributions: [], announcements: [], audit: [] };
+      regions: DEFAULT_REGIONS.map(r => ({ ...r })), grand: [], houses: [], people: [], profiles: [], events: [], exemptions: [], contributions: [], announcements: [], audit: [], tributes: [] };
     DEFAULT_GRAND.forEach(([id, name, accent, kids], gi) => {
       db.grand.push({ id, name, accent, sort: gi + 1 });
       kids.forEach((k, ki) => {
@@ -61,6 +61,12 @@ function createDemoApi() {
     const kid2 = { id: uid(), child_house_id: 'julia-michael', parent_id: founder.id, full_name: 'Nokuthula Ncube', gender: 'female', birth_date: '1968-09-17', death_date: '2026-11-20', is_deceased: true, resting_place: 'Johannesburg', created_at: now(), updated_at: now() };
     const gk = { id: uid(), child_house_id: 'julia-michael', parent_id: kid1.id, full_name: 'Thandi Ncube', gender: 'female', birth_date: '1992-05-05', is_deceased: false, created_at: now(), updated_at: now() };
     db.people.push(kid1, kid2, gk);
+    // Dates around today so the Birthdays & Remembrance page has something to show
+    const md = (days, y) => { const d = new Date(); d.setDate(d.getDate() + days); return `${y}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    gk.birth_date = md(0, 1992);
+    kid1.birth_date = md(9, 1964);
+    Object.assign(founder, { birth_date: md(5, 1938), death_date: md(-2, 2011), burial_date: md(4, 2011) });
+    db.people.filter(p => p.is_house_founder && !p.is_deceased).slice(3, 9).forEach((p, i) => { p.birth_date = md(2 + i * 6, 1950 + i * 3); });
 
     const su = db.profiles[0];
     const past = { id: uid(), title: 'Easter Family Gathering 2026', purpose: 'Contribution towards the family Easter gathering and the patriarch\'s memorial service.', kind: 'celebration', pledge_per_house: 300, start_date: '2026-03-01', due_date: '2026-04-01', status: 'open', created_by: su.id, created_at: '2026-03-01T08:00:00Z', updated_at: now() };
@@ -143,7 +149,7 @@ function createDemoApi() {
       return {
         settings: db.settings, regions: db.regions, grand: db.grand, houses: db.houses,
         people: appr ? db.people : [], events: appr ? db.events : [], exemptions: appr ? db.exemptions : [],
-        contributions: appr ? db.contributions : [], announcements: appr ? db.announcements : [],
+        contributions: appr ? db.contributions : [], announcements: appr ? db.announcements : [], tributes: appr ? (db.tributes || (db.tributes = [])) : [],
         members: appr ? (hasRank('house_rep') ? db.profiles : db.profiles.map(({ email, phone, _pw, ...rest }) => rest)) : (m ? [m] : []),
         audit: hasRank('house_rep') ? db.audit.slice(0, 500) : appr ? db.audit.filter(a => /^event\.(un)?sealed$/.test(a.action)) : []
       };
@@ -259,10 +265,24 @@ function createDemoApi() {
       if (!(hasRank('clan_admin') || house === a.child_house_id)) fail('You can only edit the family tree of your own house.');
       if (p.parent_id) { const par = db.people.find(x => x.id === p.parent_id); if (!par || par.child_house_id !== house) fail('A parent must belong to the same Children House.'); if (par.id === p.id) fail('A person cannot be their own parent.'); }
       if (p.death_date && p.birth_date && p.death_date < p.birth_date) fail('Date of death cannot be before date of birth.');
+      if (p.burial_date && ((p.death_date && p.burial_date < p.death_date) || (p.birth_date && p.burial_date < p.birth_date))) fail('The burial date cannot be before the date of passing.');
       const row = { ...p, is_deceased: !!(p.is_deceased || p.death_date), updated_at: now(), updated_by: a.id };
       if (p.id) { const i = db.people.findIndex(x => x.id === p.id); if (i < 0) fail('Person not found.'); db.people[i] = { ...db.people[i], ...row }; audit('people.update', 'people', p.id, { name: row.full_name }); save(); return db.people[i]; }
       row.id = uid(); row.created_at = now(); row.created_by = a.id; db.people.push(row);
       audit('people.insert', 'people', row.id, { name: row.full_name, house }); save(); return row;
+    },
+    async addTribute(t) {
+      const a = approved(); if (!a) fail('Not authorised.');
+      db.tributes = db.tributes || [];
+      if (t.kind !== 'candle' && !String(t.message || '').trim()) fail('Write a few words first.');
+      if (t.kind === 'candle' && db.tributes.some(x => x.kind === 'candle' && x.person_id === t.person_id && x.occasion === t.occasion && x.occ_year === t.occ_year && x.author_id === a.id)) fail('You have already lit a candle this year.');
+      const row = { id: uid(), person_id: t.person_id, occasion: t.occasion, occ_year: t.occ_year, kind: t.kind, message: t.message || null, author_id: a.id, created_at: now() };
+      db.tributes.unshift(row); save(); return row;
+    },
+    async deleteTribute(id) {
+      const a = approved(); const t = (db.tributes || []).find(x => x.id === id); if (!t) return;
+      if (t.author_id !== a?.id && !hasRank('clan_admin')) fail('Not authorised.');
+      db.tributes = db.tributes.filter(x => x.id !== id); save();
     },
     async deletePerson(id) {
       const a = approved(); const p = db.people.find(x => x.id === id); if (!a || !p) fail('Not authorised.');

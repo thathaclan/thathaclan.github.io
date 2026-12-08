@@ -176,8 +176,9 @@ function personForm(p) {
       <label class="field"><span>Place of birth</span><input name="birth_place" value="${esc(p.birth_place || '')}" ${dis}></label>
       <label class="toggle full" style="font-size:13px;color:var(--text)"><input type="checkbox" name="is_deceased" ${p.is_deceased ? 'checked' : ''} ${dis} onchange="this.closest('.modal-card').querySelector('#death-fields').style.display=this.checked?'contents':'none'"><span></span> This person has passed away</label>
       <div id="death-fields" style="display:${p.is_deceased ? 'contents' : 'none'}">
-        <label class="field"><span>Date of death</span><input name="death_date" type="date" value="${esc(p.death_date || '')}" ${dis}></label>
-        <label class="field"><span>Resting place</span><input name="resting_place" value="${esc(p.resting_place || '')}" ${dis}></label>
+        <label class="field"><span>Date of passing</span><input name="death_date" type="date" value="${esc(p.death_date || '')}" ${dis}></label>
+        <label class="field"><span>Date of burial</span><input name="burial_date" type="date" value="${esc(p.burial_date || '')}" ${dis}></label>
+        <label class="field full"><span>Resting place</span><input name="resting_place" value="${esc(p.resting_place || '')}" ${dis}></label>
       </div>
       <label class="field full"><span>Notes / life story</span><textarea name="notes" rows="3" ${dis}>${esc(p.notes || '')}</textarea></label>
       ${edit ? `<div class="field full"><span>Photo</span>
@@ -218,7 +219,7 @@ function personForm(p) {
     const f = formData(m);
     if (!f.full_name) return toast('Enter a name.', true);
     const row = { ...p, full_name: f.full_name, gender: f.gender || null, parent_id: p.is_house_founder ? null : (f.parent_id || null), birth_date: f.birth_date || null, birth_place: f.birth_place,
-      is_deceased: !!f.is_deceased, death_date: f.is_deceased ? (f.death_date || null) : null, resting_place: f.is_deceased ? f.resting_place : null, notes: f.notes };
+      is_deceased: !!f.is_deceased, death_date: f.is_deceased ? (f.death_date || null) : null, burial_date: f.is_deceased ? (f.burial_date || null) : null, resting_place: f.is_deceased ? f.resting_place : null, notes: f.notes };
     const btn = m.querySelector('[data-ok]'); btn.disabled = true;
     if (photoRef !== undefined) row.photo_url = photoRef;
     const ok = await act(async () => { if (pickedPhoto) row.photo_url = await S.api.uploadFile('photos', pickedPhoto); return S.api.savePerson(row); }, isNew ? `${f.full_name} added to the tree.` : 'Saved.');

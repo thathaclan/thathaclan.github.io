@@ -1,20 +1,21 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.4.7",
-  "released": "2026-12-08T19:51:33.644Z",
+  "version": "2.4.8",
+  "released": "2026-12-08T20:21:19.001Z",
   "notes": [
-    "Welcome screen: the logo now stands on its own without the white box, glows softly and catches a gentle light; the opening T drops in with a shine",
-    "Premium navigation: a gold Home button and a Next button (goes to the next section) at the top of every page, and bolder Previous / Home / Next buttons at the bottom",
-    "Calmer family tree: the moving lights along the branches are gone; branches and houses simply fade in",
-    "New Reports → Overview: all events, Grand Houses, countries, payment methods, money per month, most faithful houses, birthdays and remembrance, with CSV downloads",
-    "New Reports → WhatsApp summaries: 11 ready-to-send messages (quick status, friendly reminder, thank-you roll, Grand House progress, by country, all events, month in review, family tree, birthdays & remembrance, house statement, my contributions) with a WhatsApp-style preview",
-    "Dashboard: \"Birthdays & Remembrance\" with one-tap wishes, and \"Share an update\" buttons for WhatsApp",
-    "Family tree: share a house statement on WhatsApp and download the whole tree as a spreadsheet"
+    "New Birthdays & Remembrance page: today's birthdays and days of remembrance, what's coming up, a 12-month family calendar, \"In loving memory\" and a list of missing dates to fill in",
+    "Remember loved ones on their birthday, the day they passed away and the day they were laid to rest (new burial date in the family tree)",
+    "Birthday walls for wishes; remembrance walls where everyone can light a candle and share a memory or prayer",
+    "Invite the family on WhatsApp with one tap, send a personal wish, or save a beautiful birthday or remembrance card picture to share",
+    "A morning e-mail to the family on days we celebrate or remember (can be switched off in Settings → Notifications); today's occasions also appear in the bell",
+    "Dashboard: a new at-a-glance picture of the event — progress ring, days left, houses, countries and every Grand House",
+    "Members & Approvals: a dedicated Approvals tab with everyone waiting, what you need to decide, \"Approve all\" and a WhatsApp list",
+    "Reports Overview: the per-month chart is replaced by an event-by-event comparison"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.4.7.exe",
-    "sha256": "535debc198f639d6981f489cd7360877d63cd3df04f8393888c41081f1cbdf6a",
-    "size": 1098898,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.4.8.exe",
+    "sha256": "7d385296575c20c46bd93d0b0591a218686499cd56a62a2c89370d57d16846ba",
+    "size": 1108121,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },

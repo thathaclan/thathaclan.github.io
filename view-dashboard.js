@@ -30,7 +30,8 @@ VIEW_RENDER.dashboard = (el) => {
   </div>
   ${sealedBanner(ev)}
   <div class="grid-auto">
-    <div class="card spot pad c7 reveal" style="overflow:hidden">
+    ${eventInfographic(ev, m)}
+    <div class="card spot pad c12 reveal" style="overflow:hidden">
       <div class="corner-glow"></div>
       <div class="flex items-center gap-5 flex-stack">
         <div class="logo-medallion"><img data-brand-logo src="logo.png" alt=""/></div>
@@ -47,20 +48,6 @@ VIEW_RENDER.dashboard = (el) => {
         <div><span>Grand Houses complete</span><b class="mono">${m.grandDone}/${D().grand.length}</b></div>
       </div>
       ${exempt.length ? `<div class="t-muted" style="font-size:11.5px;margin-top:12px">Exempt: ${exempt.map(x => `<span class="chip ghost">${esc(house(x.child_house_id)?.name || '')}${x.reason ? ' — ' + esc(x.reason) : ''}</span>`).join(' ')}</div>` : ''}
-    </div>
-
-    <div class="vault c5 reveal">
-      <div class="vault-sheen"></div>
-      <div class="flex items-center justify-between"><span class="eyebrow" style="color:#FBC558">Confirmed Clan Treasury</span><span class="pill-gold">${m.pct}% of target</span></div>
-      <div class="vault-total" data-count="${m.collected}" data-kind="money">${fmt(0)}</div>
-      <div class="vault-target">Target · ${m.counting} houses × ${fmt(m.pledge)} = <b>${fmt(m.target)}</b></div>
-      <div class="gold-track"><div class="gold-fill" data-w="${m.pct}"><i></i></div></div>
-      <div class="vault-target" style="margin-top:8px">+ ${fmt(m.pendingAmt)} awaiting confirmation</div>
-      <div class="vault-metrics">
-        <div><b data-count="${m.paidHouses}">0</b><span>Houses paid</span></div>
-        <div><b data-count="${m.counting - m.paidHouses}">0</b><span>Outstanding</span></div>
-        <div><b data-count="${m.pend.length}">0</b><span>To confirm</span></div>
-      </div>
     </div>
 
     <div class="c12 grid-auto kpi-row">
@@ -80,12 +67,7 @@ VIEW_RENDER.dashboard = (el) => {
       <div class="legend" style="margin-top:8px">${m.regions.map((r, i) => `<i style="background:${['#F4A91E', '#60A5FA', '#34D399', '#A78BFA'][i % 4]}"></i>${esc(r.name)} <b>${m.collected ? Math.round(r.total / m.collected * 100) : 0}%</b>`).join('')}</div>
     </div>
 
-    <div class="card spot pad c4 reveal">
-      <div class="section-title"><span>Collection Gauge</span><em>of target</em></div>
-      ${gauge(m.pct, 'Collected')}
-      <div class="mini-stats"><div><span>Average per paid house</span><b>${fmt(m.avgPaid)}</b></div><div><span>Remaining shortfall</span><b class="t-warn">${fmt(m.shortfall)}</b></div></div>
-    </div>
-    <div class="card spot pad c8 reveal">
+    <div class="card spot pad c12 reveal">
       <div class="section-title"><span>Contributions by Founding Grand House</span><em>click to open the ledger</em></div>
       <div style="margin-top:14px" class="space-y-3">${m.grands.map(g => `
         <div class="lbar" onclick="jumpToLineage('${g.id}')">
@@ -251,20 +233,15 @@ function announcementForm() {
 }
 async function deleteAnnouncement(id) { if (await confirmBox('Remove this notice?', 'It will no longer be shown to the family.', 'Remove', true)) act(() => S.api.deleteAnnouncement(id), 'Notice removed.'); }
 
-// Birthdays and days of remembrance coming up, with a one-tap WhatsApp message
+// Birthdays and days of remembrance coming up — a doorway to the celebrations page
 function familyDatesCard() {
-  const list = familyDates(30).slice(0, 6);
+  const list = familyDates(30).slice(0, 5);
   return `<div class="card spot pad c6 reveal"><div class="section-title"><span>Birthdays &amp; Remembrance</span><em>next 30 days</em></div>
-    ${list.length ? `<div class="ov-dates">${list.map(d => `<div class="ov-date ${d.kind}"><i>${d.kind === 'birthday' ? '🎂' : d.kind === 'memorial' ? '🕯️' : '🤍'}</i><span><b>${esc(d.p.full_name)}</b><small>${d.kind === 'birthday' ? `turns ${d.years}` : d.kind === 'memorial' ? `${plural(d.years, 'year')} since passing` : `would have turned ${d.years}`} · ${whenText(d.inDays)}</small></span>
-      <button class="btn btn-ghost xs" onclick="openWhatsApp(${esc(JSON.stringify(dateWish(d)))})" title="Send a message on WhatsApp">${d.kind === 'birthday' ? 'Send wishes' : 'Share'}</button></div>`).join('')}</div>`
+    ${list.length ? `<div class="ov-dates">${list.map(d => { const c = tributeCounts(d), key = `'${d.p.id}','${d.kind}',${d.date.getFullYear()}`; return `<div class="ov-date ${OCC[d.kind].cls} ${d.inDays === 0 ? 'today' : ''}" onclick="if(!event.target.closest('button'))tributeWall(${key})"><i>${OCC[d.kind].icon}</i><span><b>${esc(d.p.full_name)}</b><small>${occLine(d)} · ${d.inDays === 0 ? '<b class="t-gold">today</b>' : whenText(d.inDays)}${d.kind === 'birthday' ? (c.wishes ? ` · 💛 ${c.wishes}` : '') : (c.candles ? ` · 🕯️ ${c.candles}` : '')}</small></span>
+      <button class="btn ${d.inDays === 0 ? 'btn-gold' : 'btn-ghost'} xs" onclick="tributeWall(${key})">${d.kind === 'birthday' ? 'Wish' : 'Candle'}</button></div>`; }).join('')}</div>`
       : `<div class="empty" style="padding:18px 6px">No birthdays or remembrance days in the next 30 days.<br><small class="muted">Add dates of birth in the Family Tree to see them here.</small></div>`}
+    <button class="btn btn-ghost sm" style="margin-top:12px" onclick="go('celebrate')">Open Birthdays &amp; Remembrance →</button>
   </div>`;
-}
-function dateWish(d) {
-  const n = d.p.full_name.split(' ')[0];
-  if (d.kind === 'birthday') return `🎂 Happy birthday, ${n}! Wishing you a blessed ${d.years}${[, 'st', 'nd', 'rd'][d.years % 10 > 3 || [11, 12, 13].includes(d.years % 100) ? 0 : d.years % 10] || 'th'} year, full of joy and good health. With love from the Thatha Descendants family 🤍`;
-  if (d.kind === 'memorial') return `🕯️ Today we remember ${d.p.full_name}, who passed away ${plural(d.years, 'year')} ago. Forever in our hearts. — Thatha Descendants`;
-  return `🤍 Today ${d.p.full_name} would have turned ${d.years}. We remember them with love. — Thatha Descendants`;
 }
 // One-tap WhatsApp updates from the dashboard
 function quickShareCard() {
@@ -272,5 +249,48 @@ function quickShareCard() {
   return `<div class="card spot pad c6 reveal"><div class="section-title"><span>Share an Update</span><em>WhatsApp</em></div>
     <div class="qs-grid">${items.map(([id, ic, t]) => `<button class="qs" onclick="openWhatsApp(summaryText('${id}'))"><i>${ic}</i><b>${t}</b><small>Send on WhatsApp</small></button>`).join('')}</div>
     <button class="btn btn-ghost sm" style="margin-top:12px" onclick="S.reportTab='summaries';go('reports')">All summaries &amp; previews →</button>
+  </div>`;
+}
+
+// Landing infographic: the current event at a glance
+function eventInfographic(ev, m) {
+  const dl = ev.due_date ? Math.ceil((new Date(ev.due_date + 'T23:59:59') - new Date()) / 864e5) : null;
+  const span = ev.due_date && ev.start_date ? Math.max(1, Math.ceil((new Date(ev.due_date) - new Date(ev.start_date)) / 864e5)) : null;
+  const timePct = span && dl != null ? Math.max(0, Math.min(100, Math.round((1 - Math.max(0, dl) / span) * 100))) : 0;
+  const segs = [['full', 'Paid in full', m.full, '#34D399'], ['part', 'Partly paid', m.part, '#F4A91E'], ['await', 'Being confirmed', m.await, '#60A5FA'], ['pending', 'Not yet', m.pendingHouses - m.await, 'rgba(255,255,255,.18)'], ['exempt', 'Exempt', m.exempt, '#A78BFA']].filter(x => x[2] > 0);
+  const tot = Math.max(1, segs.reduce((a, x) => a + x[2], 0));
+  const rcol = ['#F4A91E', '#60A5FA', '#34D399', '#A78BFA', '#F472B6'];
+  let acc = 0; const regStops = m.regions.filter(r => r.total > 0).map((r, i) => { const a = acc; acc += m.collected ? r.total / m.collected * 100 : 0; return `${rcol[i % 5]} ${a}% ${acc}%`; });
+  return `<div class="card spot c12 reveal ig">
+    <div class="ig-main">
+      <div class="ig-ring" style="--p:${m.pct}"><div><b data-count="${m.pct}">0</b><i>%</i><small>of target</small></div></div>
+      <div class="ig-money">
+        <small>Confirmed so far</small>
+        <b class="mono" data-count="${m.collected}" data-kind="money">${fmt(0)}</b>
+        <span>of <b class="mono">${fmt(m.target)}</b> · ${m.counting} houses × ${fmt(m.pledge)}</span>
+        ${m.pendingAmt ? `<span class="ig-pend">⏳ ${fmt(m.pendingAmt)} waiting to be confirmed</span>` : ''}
+        <span class="ig-short">${m.shortfall > 0 ? `Still needed: <b class="mono">${fmt(m.shortfall)}</b>` : '🎉 Target reached — thank you, family!'}</span>
+      </div>
+    </div>
+    <div class="ig-side">
+      <div class="ig-tile ig-clock ${dl != null && dl < 0 ? 'late' : ''}">
+        <small>${ev.status === 'sealed' ? 'Event closed' : 'Time left'}</small>
+        <b>${ev.status === 'sealed' ? '🔒' : dl == null ? '—' : dl < 0 ? `${-dl}` : dl}</b>
+        <span>${ev.status === 'sealed' ? 'Sealed ' + fmtDate(ev.sealed_at) : dl == null ? 'No due date set' : dl < 0 ? 'days overdue' : dl === 1 ? 'day to go' : 'days to go'}</span>
+        ${span && ev.status !== 'sealed' ? `<div class="ig-time"><i style="width:${timePct}%"></i></div><em>Due ${fmtDate(ev.due_date)}</em>` : ''}
+      </div>
+      <div class="ig-tile ig-houses">
+        <small>Houses · ${m.paidHouses} of ${m.counting} have given</small>
+        <div class="ig-stack">${segs.map(x => `<i style="flex:${x[2]};background:${x[3]}" title="${x[1]}: ${x[2]}"></i>`).join('')}</div>
+        <div class="ig-keys">${segs.map(x => `<span><i style="background:${x[3]}"></i>${x[1]} <b>${x[2]}</b></span>`).join('')}</div>
+      </div>
+      <div class="ig-tile ig-countries">
+        <small>Where it came from</small>
+        <div class="ig-cdonut" style="background:${regStops.length ? `conic-gradient(${regStops.join(',')})` : 'rgba(255,255,255,.08)'}"><span></span></div>
+        <div class="ig-keys">${m.regions.filter(r => r.total > 0).map((r, i) => `<span><i style="background:${rcol[i % 5]}"></i>${esc(r.name)} <b>${pctOf(r.total, m.collected)}%</b></span>`).join('') || '<span class="t-muted">No confirmed payments yet</span>'}</div>
+      </div>
+    </div>
+    <div class="ig-grands">${m.grands.map(g => `<div class="ig-g" onclick="jumpToLineage('${g.id}')" title="${esc(g.name)}: ${g.paid} of ${g.counting} houses">
+      <div class="ig-gring" style="--p:${g.pct};--c:${g.accent || '#F4A91E'}"><b>${g.pct}%</b></div><span>${esc(g.name)}</span><small>${g.paid}/${g.counting}${g.complete ? ' ✓' : ''}</small></div>`).join('')}</div>
   </div>`;
 }

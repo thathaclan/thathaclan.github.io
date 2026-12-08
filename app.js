@@ -4,6 +4,7 @@
 'use strict';
 
 const ICONS = {
+  celebrate: '<path d="M4 21h16M5 21v-7a2 2 0 012-2h10a2 2 0 012 2v7M5 16c2 1.5 3 1.5 4.7 0s3-1.5 4.6 0 3 1.5 4.7 0M12 12V8M12 4.5c.8.8.8 2 0 2.5-.8-.5-.8-1.7 0-2.5z"/>',
   dashboard: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>',
   events: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M8 15h3"/>',
   lineage: '<path d="M12 3v5M12 8H5v5M12 8h7v5M5 13v3M19 13v3M12 8v8"/><circle cx="12" cy="3" r="1.6"/><circle cx="5" cy="18" r="2"/><circle cx="12" cy="18" r="2"/><circle cx="19" cy="18" r="2"/>',
@@ -30,6 +31,7 @@ const NAV = [
   { id: 'dashboard', label: 'Dashboard', min: 1 },
   { id: 'events', label: 'Events & History', min: 1 },
   { id: 'lineage', label: 'Family Tree', min: 1 },
+  { id: 'celebrate', label: 'Birthdays & Remembrance', min: 1 },
   { id: 'ledger', label: 'Contributions', min: 1 },
   { id: 'reports', label: 'Reports & Summaries', min: 1 },
   { sec: 'Administration', min: 2 },
@@ -39,7 +41,7 @@ const NAV = [
   { sec: 'You' },
   { id: 'settings', label: 'Settings', min: 1 }
 ];
-const TITLES = { dashboard: 'Dashboard', events: 'Events & History', lineage: 'Family Tree', ledger: 'Contributions', reports: 'Reports', confirm: 'Confirm Payments', members: 'Members', console: 'Super Console', settings: 'Settings' };
+const TITLES = { celebrate: 'Birthdays & Remembrance', dashboard: 'Dashboard', events: 'Events & History', lineage: 'Family Tree', ledger: 'Contributions', reports: 'Reports', confirm: 'Confirm Payments', members: 'Members', console: 'Super Console', settings: 'Settings' };
 
 // ---------------- Connection ----------------
 // Built-in settings come encoded from config.js and are never shown on screen.

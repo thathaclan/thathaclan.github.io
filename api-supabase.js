@@ -32,7 +32,7 @@ function createSupabaseApi(url, key, siteUrl) {
       listeners.add(cb);
       if (!channel) {
         channel = sb.channel('thatha-live');
-        ['contributions', 'events', 'event_exemptions', 'people', 'profiles', 'announcements', 'grand_houses', 'child_houses']
+        ['contributions', 'events', 'event_exemptions', 'people', 'profiles', 'announcements', 'grand_houses', 'child_houses', 'tributes']
           .forEach(t => channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, notify));
         channel.subscribe((status) => { api.realtimeStatus = status; listeners.forEach(cb2 => cb2({ realtime: status })); });
       }
@@ -75,7 +75,8 @@ function createSupabaseApi(url, key, siteUrl) {
         soft(q('event_exemptions')),
         soft(q('contributions', '*', x => x.order('created_at', { ascending: false }))),
         soft(q('announcements', '*', x => x.order('created_at', { ascending: false }).limit(50))),
-        soft(q('audit_log', '*', x => x.order('at', { ascending: false }).limit(500)))
+        soft(q('audit_log', '*', x => x.order('at', { ascending: false }).limit(500))),
+        soft(q('tributes', '*', x => x.order('created_at', { ascending: false }).limit(3000)))
       ]);
       const members = meP.then(me => {
         if (me?.status !== 'approved') return me ? [me] : [];
@@ -83,9 +84,9 @@ function createSupabaseApi(url, key, siteUrl) {
         return rank >= 2 ? q('profiles', '*', x => x.order('full_name')) : q('member_directory', '*', x => x.order('full_name'));
       });
       const [me, [regions, grand, houses]] = await Promise.all([meP, base]);
-      if (me?.status !== 'approved') { rest.catch(() => {}); members.catch(() => {}); return { settings: null, regions, grand, houses, people: [], events: [], exemptions: [], contributions: [], announcements: [], members: me ? [me] : [], audit: [] }; }
-      const [[settings, people, events, exemptions, contributions, announcements, audit], mem] = await Promise.all([rest, members]);
-      return { settings, regions, grand, houses, people, events, exemptions, contributions, announcements, members: mem, audit };
+      if (me?.status !== 'approved') { rest.catch(() => {}); members.catch(() => {}); return { settings: null, regions, grand, houses, people: [], events: [], exemptions: [], contributions: [], announcements: [], members: me ? [me] : [], audit: [], tributes: [] }; }
+      const [[settings, people, events, exemptions, contributions, announcements, audit, tributes], mem] = await Promise.all([rest, members]);
+      return { settings, regions, grand, houses, people, events, exemptions, contributions, announcements, members: mem, audit, tributes };
     },
 
     async updateMyProfile(patch) { const id = await uid(); return unwrap(await sb.from('profiles').update(patch).eq('id', id).select().single()); },
@@ -104,6 +105,9 @@ function createSupabaseApi(url, key, siteUrl) {
       delete row.id; return unwrap(await sb.from('people').insert(row).select().single());
     },
     async deletePerson(id) { unwrap(await sb.from('people').delete().eq('id', id)); },
+    // Birthdays & remembrance: wishes, candles and memories
+    async addTribute(t) { return unwrap(await sb.from('tributes').insert({ person_id: t.person_id, occasion: t.occasion, occ_year: t.occ_year, kind: t.kind, message: t.message || null }).select().single()); },
+    async deleteTribute(id) { unwrap(await sb.from('tributes').delete().eq('id', id)); },
 
     async saveEvent(e) {
       const row = { title: e.title, purpose: e.purpose, kind: e.kind, pledge_per_house: e.pledge_per_house, start_date: e.start_date, due_date: e.due_date || null, in_memory_of: e.in_memory_of || null };
