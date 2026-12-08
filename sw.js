@@ -1,6 +1,6 @@
 /* App shell cache. Files open instantly from the phone's cache and are refreshed in the background;
    a new release installs a fresh cache and the page offers a reload. Data always comes live from the database. */
-const CACHE = 'thatha-shell-6534fb47';
+const CACHE = 'thatha-shell-77407c24';
 const SHELL = ['./', './index.html', './styles.css', './fonts.css', './supabase.js', './html2canvas.min.js', './jspdf.umd.min.js',
   './config.js', './seed.js', './api-demo.js', './api-supabase.js', './core.js', './busy.js', './effects.js', './view-dashboard.js', './view-lineage.js',
   './view-ledger.js', './view-events.js', './view-reports.js', './view-adoption.js', './view-summaries.js', './view-celebrate.js', './view-admin.js', './photo-editor.js', './command.js', './updates.js', './autofill.js', './app.js', './logo.png', './t-icon.png', './icon-192.png'];
