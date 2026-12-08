@@ -25,7 +25,7 @@ VIEW_RENDER.members = (el) => {
     <div class="search" style="width:min(300px,100%)"><svg viewBox="0 0 24 24"><path d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/></svg><input type="search" placeholder="Search name, e-mail, city, house…" value="${esc(S.memberSearch || '')}" onchange="S.memberSearch=this.value;renderView()"></div>
   </div>
   ${tab === 'pending' ? approvalsPanel(all, rf, q) : list.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Member</th><th>House</th><th>Lives in</th><th>Role</th><th>Status</th><th>${tab === 'pending' ? 'Registered' : 'Joined'}</th><th></th></tr></thead><tbody>
-    ${list.map(x => `<tr class="click" onclick="if(!event.target.closest('button'))memberModal('${x.id}')">
+    ${list.map(x => `<tr class="click" onclick="if(!event.target.closest('button'))${can.manageMember(x) ? `memberModal('${x.id}')` : `openProfile('${x.id}')`}">
       <td><div class="person-cell">${memberAvatar(x)}<div><b>${esc(x.full_name)}</b>${x.id === S.me.id ? ' <span class="chip">You</span>' : ''}${authChip(x.id)}<div class="t-muted" style="font-size:11px">${esc(x.email || '')}${x.phone ? ' · ' + esc(x.phone) : ''}</div>${x.relationship_note ? `<div class="t-muted" style="font-size:11px;font-style:italic">“${esc(x.relationship_note)}”</div>` : ''}</div></div></td>
       <td>${esc(house(x.child_house_id)?.name || '—')}<div class="t-muted" style="font-size:11px">${esc(grandOf(x.child_house_id)?.name || '')}</div></td>
       <td>${flag(x.region_code)} ${esc(x.city || '')}<div class="t-muted" style="font-size:11px">${esc(x.country || region(x.region_code).name)}</div></td>
@@ -171,7 +171,8 @@ function memberModal(id, tab = 'overview') {
     if (!tabs.some(([k]) => k === t)) t = 'overview';
     m.querySelector('[data-mm]').innerHTML = `
       <div class="mm-head">${memberAvatar(x, 'lg')}<div><h3>${esc(x.full_name)}${self ? ' <span class="chip">You</span>' : ''}</h3>
-        <div class="mm-badges">${roleBadge(x.role)} ${statusChip(x.status)}${x.person_id && person(x.person_id)?.is_deceased ? ' <span class="chip ghost">✝ Deceased</span>' : ''}</div></div>
+        <div class="mm-badges">${roleBadge(x.role)} ${statusChip(x.status)}${x.person_id && person(x.person_id)?.is_deceased ? ' <span class="chip ghost">✝ Deceased</span>' : ''}</div>
+        ${x.status === 'approved' ? `<div class="mm-links"><a onclick="closeModal();openProfile('${x.id}')">View profile</a> · <a onclick="viewProfilePicture('${x.id}')">View picture</a>${!self ? ` · <a onclick="closeModal();openInbox('${x.id}')">Message</a>` : ''}</div>` : ''}</div>
         <button class="x" data-x aria-label="Close">✕</button></div>
       ${tabs.length > 1 ? `<div class="seg mm-tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${k === t ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
       <div class="mm-body">${MM_RENDER[t](x, { self, manage })}</div>`;
@@ -652,18 +653,22 @@ const SETTINGS_RENDER = {
       ${topic('payments', 'My payments', 'When an administrator confirms or rejects a payment you recorded')}
       ${topic('announcements', 'Announcements', 'Family news and meetings')}
       ${topic('events', 'Events', 'When a new event opens or an event is closed and sealed')}
+      ${topic('messages', 'Private messages', 'When a family member sends you a message (one e-mail per conversation until you read it)')}
       ${topic('celebrations', 'Birthdays & remembrance', 'A morning e-mail on days the family celebrates a birthday or remembers a loved one')}
       ${topic('admin', 'Administrator tasks', 'New registrations and payments waiting for your confirmation', true)}
       <p class="t-muted" style="font-size:11.5px;margin-top:10px">Account notices (approval, role changes) always arrive while e-mail notices are on. If e-mails land in Spam, mark them "Not spam" and add thatha.descendants@gmail.com to your contacts.</p></div>`;
   },
   preferences() {
     const p = prefs();
-    const starts = [['dashboard', 'Dashboard'], ['events', 'Events & History'], ['lineage', 'Family Tree'], ['ledger', 'Contributions'], ['reports', 'Reports by Country']];
+    const starts = [['dashboard', 'Dashboard'], ['events', 'Events & History'], ['lineage', 'Family Tree'], ['ledger', 'Contributions'], ['reports', 'Reports'], ['board', 'Family Wall'], ['inbox', 'Messages'], ['celebrate', 'Birthdays & Remembrance']];
     return `<div class="card pad"><div class="section-title"><span>Start-up</span></div>
       <div class="setting-row"><div><b>Open the portal on</b><small>The page you see after signing in</small></div>
         <select class="pref-select" onchange="savePrefs({start:this.value},'Start page saved.')">${starts.map(([v, l]) => `<option value="${v}" ${p.start === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="setting-row"><div><b>Show amounts in</b><small>Your default currency (you can still switch in the side panel)</small></div>
         <div class="seg">${['ZAR', 'USD', 'GBP'].map(c => `<button class="${p.currency === c ? 'on' : ''}" onclick="savePrefs({currency:'${c}'},'Default currency: ${c}');$('#currency-switcher button[data-curr=${c}]')?.click();renderView()">${c}</button>`).join('')}</div></div></div>
+    <div class="card pad"><div class="section-title"><span>Privacy</span></div>
+      <div class="setting-row"><div><b>Keep my close-family connections private</b><small>Your messages are always private. This also hides how many messages you exchange with others, so you do not appear in anyone's "close family".</small></div>
+        <label class="toggle" style="color:var(--text)"><input type="checkbox" ${p.private_connections ? 'checked' : ''} onchange="savePrefs({private_connections:this.checked}, this.checked ? 'Your connections are now private.' : 'Your connections are visible to the family.')"><span></span></label></div></div>
     <div class="card pad"><div class="section-title"><span>This device</span></div>
       <div class="setting-row"><div><b>Clear saved data on this device</b><small>Removes cached pictures and settings stored in this browser. Your account is not affected.</small></div>
         <button class="btn btn-ghost sm" onclick="clearDeviceCache()">Clear</button></div></div>`;

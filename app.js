@@ -4,6 +4,9 @@
 'use strict';
 
 const ICONS = {
+  board: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/>',
+  inbox: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   celebrate: '<path d="M4 21h16M5 21v-7a2 2 0 012-2h10a2 2 0 012 2v7M5 16c2 1.5 3 1.5 4.7 0s3-1.5 4.6 0 3 1.5 4.7 0M12 12V8M12 4.5c.8.8.8 2 0 2.5-.8-.5-.8-1.7 0-2.5z"/>',
   dashboard: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>',
   events: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M8 15h3"/>',
@@ -29,6 +32,8 @@ const ICONS = {
 const NAV = [
   { sec: 'Clan' },
   { id: 'dashboard', label: 'Dashboard', min: 1 },
+  { id: 'board', label: 'Family Wall', min: 1 },
+  { id: 'inbox', label: 'Messages', min: 1 },
   { id: 'events', label: 'Events & History', min: 1 },
   { id: 'lineage', label: 'Family Tree', min: 1 },
   { id: 'celebrate', label: 'Birthdays & Remembrance', min: 1 },
@@ -41,7 +46,7 @@ const NAV = [
   { sec: 'You' },
   { id: 'settings', label: 'Settings', min: 1 }
 ];
-const TITLES = { celebrate: 'Birthdays & Remembrance', dashboard: 'Dashboard', events: 'Events & History', lineage: 'Family Tree', ledger: 'Contributions', reports: 'Reports', confirm: 'Confirm Payments', members: 'Members', console: 'Super Console', settings: 'Settings' };
+const TITLES = { board: 'Family Wall', inbox: 'Messages', profile: 'Profile', celebrate: 'Birthdays & Remembrance', dashboard: 'Dashboard', events: 'Events & History', lineage: 'Family Tree', ledger: 'Contributions', reports: 'Reports', confirm: 'Confirm Payments', members: 'Members', console: 'Super Console', settings: 'Settings' };
 
 // ---------------- Connection ----------------
 // Built-in settings come encoded from config.js and are never shown on screen.
@@ -265,14 +270,14 @@ function renderChrome() {
   $('#demo-flag').classList.toggle('hidden', S.api.mode !== 'demo');
   const queue = myReviewQueue().length;
   const approvals = D().members.filter(m => m.status === 'pending' && can.manageMember(m)).length;
-  const badges = { confirm: queue, members: approvals };
+  const badges = { confirm: queue, members: approvals, inbox: typeof unreadMessages === 'function' ? unreadMessages() : 0 };
   const nav = $('#nav');
   nav.innerHTML = '<div id="nav-glider"></div>' + navVisible().map(n => n.sec ? `<div class="nav-sec">${n.sec}</div>` :
     `<button class="nav-item ${S.view === n.id ? 'active' : ''}" data-view="${n.id}" title="${esc(n.label)}"><svg viewBox="0 0 24 24">${ICONS[n.id]}</svg><span>${esc(n.id === 'console' && !can.super() ? n.label4 : n.label)}</span>${badges[n.id] ? `<em class="alert">${badges[n.id]}</em>` : ''}</button>`).join('');
   $$('.nav-item', nav).forEach(b => b.onclick = () => go(b.dataset.view));
   placeGlider();
   // Bottom nav (phones)
-  const bn = [['dashboard', 'Home'], ['ledger', 'Pay'], ['lineage', 'Tree'], can.countryAdmin() ? ['confirm', 'Confirm'] : ['reports', 'Reports'], ['more', 'More']];
+  const bn = [['dashboard', 'Home'], ['ledger', 'Pay'], ['board', 'Wall'], ['inbox', 'Messages'], ['more', 'More']];
   $('#bottomnav').innerHTML = bn.map(([id, l]) => `<button class="${S.view === id ? 'active' : ''}" onclick="${id === 'more' ? 'toggleDrawer(true)' : `go('${id}')`}"><svg viewBox="0 0 24 24">${ICONS[id]}</svg>${l}${badges[id] ? `<em>${badges[id]}</em>` : ''}</button>`).join('');
   // Sidebar vault for the current event
   const m = S.ev ? eventMetrics(S.ev) : null;
@@ -322,7 +327,9 @@ function renderUserMenu() {
     </div>
     ${me.child_house_id ? `<div class="um-house">${esc(houseLabel(me.child_house_id))}</div>` : ''}
     <div class="um-sec">
-      ${item('profile', 'My profile &amp; photo', "openSettings('profile')")}
+      ${item('person', 'My profile page', "closeUserMenu();openProfile()")}
+      ${item('inbox', 'Messages', "closeUserMenu();openInbox()")}
+      ${item('profile', 'Profile picture &amp; details', "openSettings('profile')")}
       ${item('lock', 'Account &amp; security', "openSettings('account')")}
       ${item('palette', 'Appearance', "openSettings('appearance')")}
       ${item('bell', 'Notifications', "openSettings('notifications')")}
@@ -380,9 +387,8 @@ function placeGlider() {
   g.style.opacity = 1; g.style.transform = `translateY(${a.offsetTop}px)`;
 }
 function go(view, after) {
-  if (view === 'profile') { S.settingsTab = 'profile'; view = 'settings'; }
   closeUserMenu();
-  if (!navVisible().some(n => n.id === view)) view = 'dashboard';
+  if (!navVisible().some(n => n.id === view) && !(view === 'profile' && S.me?.status === 'approved')) view = 'dashboard';
   S.view = view; toggleDrawer(false);
   $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
   $('#main').scrollTop = 0;

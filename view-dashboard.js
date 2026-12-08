@@ -89,6 +89,7 @@ VIEW_RENDER.dashboard = (el) => {
     <div class="card spot pad c6 reveal"><div class="section-title"><span>Leading Grand Houses</span><em>by completion</em></div>${podium(m)}</div>
     <div class="card spot pad c6 reveal"><div class="section-title"><span>Recent Treasury Activity</span><em>live</em></div><div class="feed">${activityFeed(ev.id)}</div></div>
     ${familyDatesCard()}
+    ${wallCard()}
     ${quickShareCard()}
   </div>`;
   countUpAll(el);
@@ -344,6 +345,7 @@ function clanDashboard(el) {
 
     ${today.length ? `<div class="c12 cel-today reveal">${today.map(d => todayCard(d)).join('')}</div>` : ''}
     ${familyDatesCard()}
+    ${wallCard()}
     ${announcementsCard()}
 
     <div class="card spot pad c6 reveal"><div class="section-title"><span>Past events</span><em>${evs.length}</em></div>

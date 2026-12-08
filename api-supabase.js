@@ -32,7 +32,7 @@ function createSupabaseApi(url, key, siteUrl) {
       listeners.add(cb);
       if (!channel) {
         channel = sb.channel('thatha-live');
-        ['contributions', 'events', 'event_exemptions', 'people', 'profiles', 'announcements', 'grand_houses', 'child_houses', 'tributes']
+        ['contributions', 'events', 'event_exemptions', 'people', 'profiles', 'announcements', 'grand_houses', 'child_houses', 'tributes', 'messages', 'board_posts', 'board_comments', 'board_reactions', 'media', 'profile_photos']
           .forEach(t => channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, notify));
         channel.subscribe((status) => { api.realtimeStatus = status; listeners.forEach(cb2 => cb2({ realtime: status })); });
       }
@@ -76,7 +76,14 @@ function createSupabaseApi(url, key, siteUrl) {
         soft(q('contributions', '*', x => x.order('created_at', { ascending: false }))),
         soft(q('announcements', '*', x => x.order('created_at', { ascending: false }).limit(50))),
         soft(q('audit_log', '*', x => x.order('at', { ascending: false }).limit(500))),
-        soft(q('tributes', '*', x => x.order('created_at', { ascending: false }).limit(3000)))
+        soft(q('tributes', '*', x => x.order('created_at', { ascending: false }).limit(3000))),
+        soft(q('messages', '*', x => x.order('created_at', { ascending: false }).limit(3000))),
+        soft(q('board_posts', '*', x => x.order('created_at', { ascending: false }).limit(300))),
+        soft(q('board_comments', '*', x => x.order('created_at', { ascending: true }).limit(4000))),
+        soft(q('board_reactions')),
+        soft(q('media', '*', x => x.order('created_at', { ascending: false }).limit(1500))),
+        soft(q('profile_photos', '*', x => x.order('created_at', { ascending: false }).limit(2000))),
+        soft(sb.rpc('family_connections').then(unwrap))
       ]);
       const members = meP.then(me => {
         if (me?.status !== 'approved') return me ? [me] : [];
@@ -84,9 +91,9 @@ function createSupabaseApi(url, key, siteUrl) {
         return rank >= 2 ? q('profiles', '*', x => x.order('full_name')) : q('member_directory', '*', x => x.order('full_name'));
       });
       const [me, [regions, grand, houses]] = await Promise.all([meP, base]);
-      if (me?.status !== 'approved') { rest.catch(() => {}); members.catch(() => {}); return { settings: null, regions, grand, houses, people: [], events: [], exemptions: [], contributions: [], announcements: [], members: me ? [me] : [], audit: [], tributes: [] }; }
-      const [[settings, people, events, exemptions, contributions, announcements, audit, tributes], mem] = await Promise.all([rest, members]);
-      return { settings, regions, grand, houses, people, events, exemptions, contributions, announcements, members: mem, audit, tributes };
+      if (me?.status !== 'approved') { rest.catch(() => {}); members.catch(() => {}); return { settings: null, regions, grand, houses, people: [], events: [], exemptions: [], contributions: [], announcements: [], members: me ? [me] : [], audit: [], tributes: [], messages: [], posts: [], comments: [], reactions: [], media: [], pphotos: [], connections: [] }; }
+      const [[settings, people, events, exemptions, contributions, announcements, audit, tributes, messages, posts, comments, reactions, media, pphotos, connections], mem] = await Promise.all([rest, members]);
+      return { settings, regions, grand, houses, people, events, exemptions, contributions, announcements, members: mem, audit, tributes, messages, posts, comments, reactions, media, pphotos, connections };
     },
 
     async updateMyProfile(patch) { const id = await uid(); return unwrap(await sb.from('profiles').update(patch).eq('id', id).select().single()); },
@@ -108,6 +115,28 @@ function createSupabaseApi(url, key, siteUrl) {
     // Birthdays & remembrance: wishes, candles and memories
     async addTribute(t) { return unwrap(await sb.from('tributes').insert({ person_id: t.person_id, occasion: t.occasion, occ_year: t.occ_year, kind: t.kind, message: t.message || null }).select().single()); },
     async deleteTribute(id) { unwrap(await sb.from('tributes').delete().eq('id', id)); },
+    // Profile picture history & gallery
+    async deleteProfilePhoto(id) { unwrap(await sb.from('profile_photos').delete().eq('id', id)); },
+    async addMedia(m) { return unwrap(await sb.from('media').insert({ ref: m.ref, kind: m.kind, caption: m.caption || null }).select().single()); },
+    async updateMedia(id, caption) { unwrap(await sb.from('media').update({ caption: caption || null }).eq('id', id)); },
+    async deleteMedia(id) {
+      const row = unwrap(await sb.from('media').select('ref').eq('id', id).maybeSingle());
+      unwrap(await sb.from('media').delete().eq('id', id));
+      if (row?.ref) { const [b, ...r] = row.ref.split(':'); await sb.storage.from(b).remove([r.join(':')]).catch(() => {}); }
+    },
+    // Private messages
+    async sendMessage(to, body) { return unwrap(await sb.from('messages').insert({ recipient_id: to, body }).select().single()); },
+    async markRead(from) { return unwrap(await sb.rpc('mark_messages_read', { p_from: from })); },
+    // Family wall
+    async addPost(p) { return unwrap(await sb.from('board_posts').insert({ body: p.body, media_ref: p.media_ref || null, kind: p.kind || 'post', pinned: !!p.pinned, send_email: !!p.send_email, audience: p.audience || 'ALL' }).select().single()); },
+    async updatePost(id, patch) { unwrap(await sb.from('board_posts').update(patch).eq('id', id)); },
+    async deletePost(id) { unwrap(await sb.from('board_posts').delete().eq('id', id)); },
+    async addComment(post_id, body) { return unwrap(await sb.from('board_comments').insert({ post_id, body }).select().single()); },
+    async deleteComment(id) { unwrap(await sb.from('board_comments').delete().eq('id', id)); },
+    async react(post_id, emoji, on) {
+      if (on) unwrap(await sb.from('board_reactions').insert({ post_id, emoji }));
+      else unwrap(await sb.from('board_reactions').delete().eq('post_id', post_id).eq('emoji', emoji).eq('member_id', await uid()));
+    },
 
     async saveEvent(e) {
       const row = { title: e.title, purpose: e.purpose, kind: e.kind, pledge_per_house: e.pledge_per_house, start_date: e.start_date, due_date: e.due_date || null, in_memory_of: e.in_memory_of || null };

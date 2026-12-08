@@ -1,17 +1,20 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.4.9",
-  "released": "2026-12-08T20:39:36.686Z",
+  "version": "2.5.0",
+  "released": "2026-12-08T21:10:46.277Z",
   "notes": [
-    "Cleaner pages: the large Previous / Home / Next buttons at the bottom are gone — the Home and Next buttons stay at the top",
-    "After every update you now see \"App updated with the latest\" with a short list of what is new (on the desktop app and on the website)",
-    "When no collection is open, the dashboard shows the family: members and houses joined, the family tree, where the family lives, today's birthdays and remembrance, past events, your house, newest members and quick WhatsApp shares",
-    "On phones, the launch screen shows the T on its own — no box behind it (remove and re-add the home-screen shortcut to see it)"
+    "New Family Wall: post news, photos and videos; react ❤️ 👍 🙏 😂 🎉 😢 and comment. Administrators can post family notices, pin them and e-mail them to everyone or one country",
+    "New Messages: private conversations with any family member, with read ticks, unread counts, and an e-mail when someone writes to you",
+    "New profile pages: banner photo, about me and work, a gallery of photos and videos, your wall posts, and every past profile picture",
+    "\"View\" button to see anyone's profile picture full size, plus earlier pictures (you can reuse or remove your own)",
+    "Close family: see who is closest to whom by the number of private messages, with a family-bond level on every profile (you can keep yours private in Settings → Preferences)",
+    "The bell now shows new messages, family notices and comments on your posts; the dashboard shows the latest from the wall",
+    "Phones: the bottom bar now has Home, Pay, Wall, Messages and More"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.4.9.exe",
-    "sha256": "047e90c97c7444a45fdb48204c09cb54782ed0063be896fa26e3eae58d1e103c",
-    "size": 1114252,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.5.0.exe",
+    "sha256": "6ab2a9ffdfd5e3e5cbd6c6c19b8e24ec1080fa7f5f2c8548d6db6a3b3b53769e",
+    "size": 1127734,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },

@@ -29,7 +29,7 @@ function searchIndex() {
   d.people.forEach(p => add('Family tree', p.full_name, `${house(p.child_house_id)?.name || ''}${p.is_deceased ? ' · 🕯️ in memory' : ''}${p.birth_date ? ' · born ' + year(p.birth_date) : ''}`, () => personForm(person(p.id)), 'lineage', (p.birth_place || '') + ' ' + (p.notes || '').slice(0, 80)));
   // Members
   d.members.filter(m => m.status === 'approved' || can.rank() >= 2).forEach(m => {
-    const run = can.rank() >= 2 ? () => memberModal(m.id) : m.person_id && person(m.person_id) ? () => personForm(person(m.person_id)) : m.child_house_id ? () => openHouseTree(m.child_house_id) : () => go('lineage');
+    const run = m.status === 'approved' ? () => openProfile(m.id) : can.manageMember(m) ? () => memberModal(m.id) : m.child_house_id ? () => openHouseTree(m.child_house_id) : () => go('lineage');
     add('Members', m.full_name, `${ROLES[m.role]?.label || ''} · ${region(m.region_code).name}${m.status !== 'approved' ? ' · ' + m.status : ''}`, run, 'members', [m.city, m.country, m.email].filter(Boolean).join(' '), m);
   });
   // Payments
@@ -105,6 +105,13 @@ function attentionItems() {
   D().contributions.filter(c => c.submitted_by === me.id && c.status === 'rejected').slice(0, 5).forEach(c => items.push({ kind: 'mine', title: `Your payment of ${fmtIn(c.amount, c.currency)} was not confirmed`, sub: c.review_note || 'Open it to see why', run: () => paymentDetail(c.id) }));
   const waiting = D().contributions.filter(c => c.submitted_by === me.id && c.status === 'submitted');
   if (waiting.length) items.push({ kind: 'info', title: `${waiting.length} of your payment${waiting.length > 1 ? 's are' : ' is'} awaiting confirmation`, sub: 'Your country administrator will confirm', run: () => { S.ledgerFilter = 'await'; go('ledger'); } });
+  // Messages, notices and replies on the family wall
+  if (typeof conversations === 'function') conversations().filter(c => c.unread).forEach(c => items.push({ kind: 'message', title: `💬 ${c.unread} new message${c.unread > 1 ? 's' : ''} from ${memberName(c.id)}`, sub: c.last.body.slice(0, 70), run: () => openInbox(c.id), who: c.id }));
+  let wallSeen = ''; try { wallSeen = localStorage.getItem('thatha_wall_seen') || ''; } catch (_) {}
+  (D().posts || []).filter(p => p.kind === 'notice' && p.author_id !== me.id && p.created_at > wallSeen).slice(0, 3).forEach(p => items.push({ kind: 'notice', title: `📣 Family notice from ${memberName(p.author_id)}`, sub: p.body.slice(0, 80), run: () => go('board'), who: p.author_id }));
+  const myPosts = new Set((D().posts || []).filter(p => p.author_id === me.id).map(p => p.id));
+  const replies = (D().comments || []).filter(c => myPosts.has(c.post_id) && c.author_id !== me.id && c.created_at > wallSeen);
+  if (replies.length) items.push({ kind: 'notice', title: `💬 ${replies.length} new comment${replies.length > 1 ? 's' : ''} on your posts`, sub: `${memberName(replies[replies.length - 1].author_id)}: ${replies[replies.length - 1].body.slice(0, 60)}`, run: () => go('board'), who: replies[replies.length - 1].author_id });
   // Today's birthdays and days of remembrance, so everyone can take part
   if (typeof familyDates === 'function') familyDates(0).forEach(d => {
     const mine = (D().tributes || []).some(t => t.person_id === d.p.id && t.occasion === d.kind && t.occ_year === d.date.getFullYear() && t.author_id === me.id);
