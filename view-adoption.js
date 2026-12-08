@@ -63,7 +63,7 @@ function renderAdoptionView(el) {
   S.adoptStats = st;
   el.innerHTML = `
   <div class="view-head">
-    <div><div class="eyebrow">Family portal adoption</div><h1 class="h-display">Reports by Country</h1>
+    <div><div class="eyebrow">Family portal adoption</div><h1 class="h-display">Reports</h1>
       <p class="sub">Who has joined the portal so far, which houses and family members we still hope to welcome, and ready-made invitations to send with love.</p></div>
     <div class="head-actions">${reportTabs()}</div>
   </div>
@@ -84,10 +84,9 @@ function renderAdoptionView(el) {
 
 function reportTabs() {
   const t = S.reportTab || 'money';
-  return `<div class="seg"><button class="${t === 'money' ? 'on' : ''}" onclick="S.reportTab='money';renderView()">Contributions</button><button class="${t === 'adoption' ? 'on' : ''}" onclick="S.reportTab='adoption';renderView()">Adoption &amp; invitations</button></div>`;
+  const tab = (id, label) => `<button class="${t === id ? 'on' : ''}" onclick="S.reportTab='${id}';renderView()">${label}</button>`;
+  return `<div class="seg">${tab('money', 'Statement')}${tab('overview', 'Overview')}${tab('summaries', 'WhatsApp summaries')}${tab('adoption', 'Adoption &amp; invitations')}</div>`;
 }
-
-// Printable white sheet with infographics (exported as PNG / PDF)
 async function renderAdoptionSheet(st) {
   const sheet = $('#report-sheet'); if (!sheet) return;
   const logo = await logoDataUrl();

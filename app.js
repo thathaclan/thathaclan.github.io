@@ -31,7 +31,7 @@ const NAV = [
   { id: 'events', label: 'Events & History', min: 1 },
   { id: 'lineage', label: 'Family Tree', min: 1 },
   { id: 'ledger', label: 'Contributions', min: 1 },
-  { id: 'reports', label: 'Reports by Country', min: 1 },
+  { id: 'reports', label: 'Reports & Summaries', min: 1 },
   { sec: 'Administration', min: 2 },
   { id: 'confirm', label: 'Confirm Payments', min: 3 },
   { id: 'members', label: 'Members & Approvals', min: 2 },
@@ -85,7 +85,9 @@ function connectionForm() {
 }
 
 // The splash shows for at least a moment (so it does not flicker) but never holds the app back once data is ready.
-function hideSplash() { const sp = $('#splash'); if (!sp || sp.classList.contains('gone')) return; const wait = Math.max(0, (reduceMotion() ? 150 : 900) - performance.now()); setTimeout(() => sp.classList.add('gone'), wait); }
+function hideSplash() { const sp = $('#splash'); if (!sp || sp.classList.contains('gone')) return; let first = false; try { first = !sessionStorage.getItem('thatha_seen'); sessionStorage.setItem('thatha_seen', '1'); } catch (_) {}
+  // The full welcome animation plays once per session; after that the app opens almost at once.
+  const wait = Math.max(0, (reduceMotion() ? 150 : first ? 1900 : 700) - performance.now()); setTimeout(() => sp.classList.add('gone'), wait); }
 // ---------------- Refresh cycle ----------------
 let refreshing = null, dirty = false;
 async function refresh() {
@@ -161,6 +163,8 @@ function showAuth() {
   if (S.me && S.me.status !== 'approved') return renderPending(a);
   renderSignIn(a, a.dataset.tab || 'signin');
 }
+// Whenever the welcome card is redrawn (sign in, register, waiting), point the logo sweep at the logo.
+new MutationObserver(() => logoMasks($('#auth'))).observe(document.getElementById('auth') || document.body, { childList: true });
 function showShell() {
   $('#auth').classList.add('hidden'); $('#shell').classList.remove('hidden');
   $('#bottomnav').style.display = ''; $('#appbar').style.visibility = '';
@@ -250,6 +254,7 @@ function renderPending(a) {
 function navVisible() { return NAV.filter(n => (n.min || 0) <= can.rank()); }
 function renderChrome() {
   const me = S.me;
+  logoMasks($('#sidebar'));
   $('#me-name').textContent = me.full_name;
   $('#me-role').outerHTML = `<span id="me-role">${roleBadge(me.role)}</span>`;
   const av = $('#me-avatar'); av.textContent = initials(me.full_name); av.style.backgroundImage = '';
@@ -430,14 +435,18 @@ window.addEventListener('popstate', (e) => {
   NAVH.i = e.state.i ?? 0; navRestore(st);
 });
 function navBack() { if (NAVH.i > 0) history.back(); else go('dashboard'); }
-function navForward() { if (NAVH.i < NAVH.max) history.forward(); }
+function nextSection() { const o = navVisible().filter(n => n.id), i = o.findIndex(n => n.id === S.view); return o[i + 1] || null; }
+// Next goes forward again after Back; otherwise it moves on to the next section of the portal.
+function navForward() { if (NAVH.i < NAVH.max) history.forward(); else { const n = nextSection(); if (n) go(n.id); } }
+const canNext = () => NAVH.i < NAVH.max || !!nextSection();
 function navHome() { if (S.view === 'dashboard' && !S.houseTree) { $('#main').scrollTo({ top: 0, behavior: 'smooth' }); return; } S.houseTree = null; go('dashboard'); }
 const NB_ICON = { back: '<path d="M15 18l-6-6 6-6"/>', fwd: '<path d="M9 18l6-6-6-6"/>', home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>' };
 function navButtonsHTML() {
+  const canB = NAVH.i > 0, canF = canNext(), nx = NAVH.i < NAVH.max ? 'Go forward' : nextSection() ? 'Next: ' + nextSection().label : 'Next';
   return `<div class="nav-btns">
-    <button class="nb" data-nb="back" onclick="navBack()" title="Back" aria-label="Back" ${NAVH.i > 0 ? '' : 'disabled'}><svg viewBox="0 0 24 24">${NB_ICON.back}</svg></button>
-    <button class="nb" data-nb="fwd" onclick="navForward()" title="Next (forward)" aria-label="Next" ${NAVH.i < NAVH.max ? '' : 'disabled'}><svg viewBox="0 0 24 24">${NB_ICON.fwd}</svg></button>
-    <button class="nb" data-nb="home" onclick="navHome()" title="Home" aria-label="Home"><svg viewBox="0 0 24 24">${NB_ICON.home}</svg></button>
+    <button class="nb nb-round" data-nb="back" onclick="navBack()" title="Back" aria-label="Back" ${canB ? '' : 'disabled'}><svg viewBox="0 0 24 24">${NB_ICON.back}</svg></button>
+    <button class="nb nb-home" data-nb="home" onclick="navHome()" title="Home" aria-label="Home"><svg viewBox="0 0 24 24">${NB_ICON.home}</svg><span>Home</span></button>
+    <button class="nb nb-next" data-nb="fwd" onclick="navForward()" title="${esc(nx)}" aria-label="${esc(nx)}" ${canF ? '' : 'disabled'}><span>Next</span><svg viewBox="0 0 24 24">${NB_ICON.fwd}</svg></button>
   </div>`;
 }
 function subLabel() {
@@ -453,18 +462,18 @@ function crumbHTML() {
 }
 function renderNavBits() {
   $$('.nb[data-nb="back"]').forEach(b => b.disabled = !(NAVH.i > 0));
-  $$('.nb[data-nb="fwd"]').forEach(b => b.disabled = !(NAVH.i < NAVH.max));
+  $$('.nb[data-nb="fwd"]').forEach(b => { b.disabled = !canNext(); const t = NAVH.i < NAVH.max ? 'Go forward' : nextSection() ? 'Next: ' + nextSection().label : 'Next'; b.title = t; b.setAttribute('aria-label', t); });
   const c = $('#tb-crumb'); if (c) c.innerHTML = crumbHTML();
   const mc = $('#mcrumb'); if (mc) mc.innerHTML = navButtonsHTML() + `<div class="mc-path">${crumbHTML()}</div>`;
 }
 function pagerHTML() {
   const order = navVisible().filter(n => n.id), i = order.findIndex(n => n.id === S.view);
   if (i < 0) return '';
-  const prev = order[i - 1], next = order[i + 1];
+  const prev = order[i - 1], next = order[i + 1] || (S.view !== 'dashboard' ? { id: 'dashboard', label: 'Dashboard' } : null);
   return `<nav class="view-pager" aria-label="Sections">
-    ${prev ? `<button class="vp prev" onclick="go('${prev.id}')"><svg viewBox="0 0 24 24">${NB_ICON.back}</svg><span><small>Previous</small>${esc(prev.label)}</span></button>` : '<i></i>'}
-    ${S.view !== 'dashboard' ? `<button class="vp home" onclick="navHome()"><svg viewBox="0 0 24 24">${NB_ICON.home}</svg><span><small>Back to</small>Home</span></button>` : '<i></i>'}
-    ${next ? `<button class="vp next" onclick="go('${next.id}')"><span><small>Next</small>${esc(next.label)}</span><svg viewBox="0 0 24 24">${NB_ICON.fwd}</svg></button>` : '<i></i>'}
+    ${prev ? `<button class="vp prev" onclick="go('${prev.id}')"><i class="vp-ic"><svg viewBox="0 0 24 24">${NB_ICON.back}</svg></i><span><small>Previous</small>${esc(prev.label)}</span></button>` : '<i></i>'}
+    ${S.view !== 'dashboard' ? `<button class="vp home" onclick="navHome()"><i class="vp-ic"><svg viewBox="0 0 24 24">${NB_ICON.home}</svg></i><span><small>Back to</small>Home</span></button>` : '<i></i>'}
+    ${next ? `<button class="vp next" onclick="go('${next.id}')"><span><small>Next</small>${esc(next.label)}</span><i class="vp-ic"><svg viewBox="0 0 24 24">${NB_ICON.fwd}</svg></i></button>` : '<i></i>'}
   </nav>`;
 }
 function toggleDrawer(force) { document.body.classList.toggle('drawer-open', force === undefined ? !document.body.classList.contains('drawer-open') : force); }

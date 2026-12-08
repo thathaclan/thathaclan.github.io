@@ -110,6 +110,8 @@ VIEW_RENDER.dashboard = (el) => {
 
     <div class="card spot pad c6 reveal"><div class="section-title"><span>Leading Grand Houses</span><em>by completion</em></div>${podium(m)}</div>
     <div class="card spot pad c6 reveal"><div class="section-title"><span>Recent Treasury Activity</span><em>live</em></div><div class="feed">${activityFeed(ev.id)}</div></div>
+    ${familyDatesCard()}
+    ${quickShareCard()}
   </div>`;
   countUpAll(el);
   $$('.tile', el).forEach(t => {
@@ -248,3 +250,27 @@ function announcementForm() {
   m.querySelector('[data-ok]').onclick = async () => { const f = formData(m); if (!f.title) return toast('Add a title.', true); if (await act(() => S.api.saveAnnouncement(f), 'Notice posted.')) closeModal(m); };
 }
 async function deleteAnnouncement(id) { if (await confirmBox('Remove this notice?', 'It will no longer be shown to the family.', 'Remove', true)) act(() => S.api.deleteAnnouncement(id), 'Notice removed.'); }
+
+// Birthdays and days of remembrance coming up, with a one-tap WhatsApp message
+function familyDatesCard() {
+  const list = familyDates(30).slice(0, 6);
+  return `<div class="card spot pad c6 reveal"><div class="section-title"><span>Birthdays &amp; Remembrance</span><em>next 30 days</em></div>
+    ${list.length ? `<div class="ov-dates">${list.map(d => `<div class="ov-date ${d.kind}"><i>${d.kind === 'birthday' ? '🎂' : d.kind === 'memorial' ? '🕯️' : '🤍'}</i><span><b>${esc(d.p.full_name)}</b><small>${d.kind === 'birthday' ? `turns ${d.years}` : d.kind === 'memorial' ? `${plural(d.years, 'year')} since passing` : `would have turned ${d.years}`} · ${whenText(d.inDays)}</small></span>
+      <button class="btn btn-ghost xs" onclick="openWhatsApp(${esc(JSON.stringify(dateWish(d)))})" title="Send a message on WhatsApp">${d.kind === 'birthday' ? 'Send wishes' : 'Share'}</button></div>`).join('')}</div>`
+      : `<div class="empty" style="padding:18px 6px">No birthdays or remembrance days in the next 30 days.<br><small class="muted">Add dates of birth in the Family Tree to see them here.</small></div>`}
+  </div>`;
+}
+function dateWish(d) {
+  const n = d.p.full_name.split(' ')[0];
+  if (d.kind === 'birthday') return `🎂 Happy birthday, ${n}! Wishing you a blessed ${d.years}${[, 'st', 'nd', 'rd'][d.years % 10 > 3 || [11, 12, 13].includes(d.years % 100) ? 0 : d.years % 10] || 'th'} year, full of joy and good health. With love from the Thatha Descendants family 🤍`;
+  if (d.kind === 'memorial') return `🕯️ Today we remember ${d.p.full_name}, who passed away ${plural(d.years, 'year')} ago. Forever in our hearts. — Thatha Descendants`;
+  return `🤍 Today ${d.p.full_name} would have turned ${d.years}. We remember them with love. — Thatha Descendants`;
+}
+// One-tap WhatsApp updates from the dashboard
+function quickShareCard() {
+  const items = [['quick', '⚡', 'Quick status'], ['owing', '🔔', 'Reminder'], ['thanks', '🙏', 'Thank-you'], ['league', '🏆', 'Grand Houses']];
+  return `<div class="card spot pad c6 reveal"><div class="section-title"><span>Share an Update</span><em>WhatsApp</em></div>
+    <div class="qs-grid">${items.map(([id, ic, t]) => `<button class="qs" onclick="openWhatsApp(summaryText('${id}'))"><i>${ic}</i><b>${t}</b><small>Send on WhatsApp</small></button>`).join('')}</div>
+    <button class="btn btn-ghost sm" style="margin-top:12px" onclick="S.reportTab='summaries';go('reports')">All summaries &amp; previews →</button>
+  </div>`;
+}

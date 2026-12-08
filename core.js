@@ -284,7 +284,13 @@ async function showPicture(el, ref) {
   S.badPics = S.badPics || new Set(); S.badPics.add(ref);
   return false;
 }
+// The logo's light sweep is cut to the logo's own shape, so each logo tells its sweep which picture to follow.
+function logoMasks(root = document) {
+  $$('.brand-plaque, .logo-medallion', root).forEach(w => { const i = w.querySelector('img'); if (i && i.src) w.style.setProperty('--logo-mask', `url("${i.src}")`); });
+  if (root !== document && root.closest) { const w = root.closest('.brand-plaque, .logo-medallion'); if (w) logoMasks(w.parentElement); }
+}
 function hydrateImages(root = document) {
+  logoMasks(root);
   $$('[data-img]', root).forEach(async el => {
     if (el.dataset.imgDone === el.dataset.img) return;
     el.dataset.imgDone = el.dataset.img;

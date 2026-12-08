@@ -3,6 +3,8 @@
 
 VIEW_RENDER.reports = (el) => {
   if (S.reportTab === 'adoption') return renderAdoptionView(el);
+  if (S.reportTab === 'overview') return renderOverviewView(el);
+  if (S.reportTab === 'summaries') return renderSummariesView(el);
   const ev = currentEvent();
   if (!ev) { el.innerHTML = `<div class="view-head"><div><h1 class="h-display">Reports by Country</h1></div><div class="head-actions">${reportTabs()}</div></div><div class="empty">No events yet.</div>`; return; }
   const rf = S.reportRegion || 'ALL';
@@ -20,6 +22,7 @@ VIEW_RENDER.reports = (el) => {
       <button class="btn btn-ghost sm" onclick="exportPDF()">Save A4 PDF</button>
       <button class="btn btn-ok sm" onclick="copyWhatsApp()">Copy WhatsApp text</button>
       <button class="btn btn-ghost sm" onclick="exportCSV()">CSV</button>
+      <button class="btn btn-ghost sm" onclick="S.reportTab='summaries';renderView()">More WhatsApp summaries →</button>
     </div>
   </div>
   <div class="sheet-stage"><div id="report-sheet"></div></div>`;

@@ -12,7 +12,7 @@ VIEW_RENDER.lineage = (el) => {
   <div class="view-head">
     <div><div class="eyebrow">Lineage Architecture</div><h1 class="h-display">The Charles Thatha Ncube Family Tree</h1>
       <p class="sub">Seven Founding Grand Houses from Julia to Nyasha and every Children House beneath them. Hover a Grand House to trace its line; click a Children House to open its full family tree.</p></div>
-    <div class="head-actions">${eventPicker('Status for')}</div>
+    <div class="head-actions">${eventPicker('Status for')}<button class="btn btn-ghost sm" onclick="treeCSV()">Family tree CSV</button></div>
   </div>
   <div class="ft-stats" style="margin-bottom:18px">
     <div class="ft-stat"><b>${D().grand.length}</b><span>Grand Houses</span></div>
@@ -85,14 +85,11 @@ function drawConnectors(animateIn) {
         kp += `<path class="kid-wire ${cls}" d="M${spineX} ${cy - 6} Q${spineX} ${cy} ${spineX + 6} ${cy} H${kr.l}"/><circle cx="${kr.l}" cy="${cy}" r="2.4" fill="${cls === 'full' ? '#34D399' : cls === 'part' ? '#F4A91E' : 'rgba(244,169,30,.5)'}"/>`;
       });
     }
-    const dur = (2.6 + (i % 3) * .5).toFixed(1);
-    out += `<g class="branch" data-branch="${id}"><path id="br-${id}" class="wire ${animateIn && motion ? 'wire-draw' : ''}" d="${d}"/>${kp}
-      <circle class="joint" cx="${nx}" cy="${ny}" r="5" style="stroke:${acc}"/>
-      ${motion ? `<circle class="orb" r="3.6"><animateMotion dur="${dur}s" repeatCount="indefinite" begin="${(i * .35).toFixed(2)}s"><mpath href="#br-${id}"/></animateMotion></circle><circle class="orb" r="2.4" opacity=".7"><animateMotion dur="${dur}s" repeatCount="indefinite" begin="${(i * .35 + dur / 2).toFixed(2)}s"><mpath href="#br-${id}"/></animateMotion></circle>` : ''}</g>`;
+    out += `<g class="branch" data-branch="${id}"><path id="br-${id}" class="wire" d="${d}"/>${kp}
+      <circle class="joint" cx="${nx}" cy="${ny}" r="5" style="stroke:${acc}"/></g>`;
   });
-  out += `<circle class="joint" cx="${ax}" cy="${ay}" r="7"/><circle cx="${ax}" cy="${busY}" r="4" fill="#F4A91E" style="filter:drop-shadow(0 0 6px #F4A91E)"/>`;
+  out += `<circle class="joint" cx="${ax}" cy="${ay}" r="7"/><circle cx="${ax}" cy="${busY}" r="4" fill="#F4A91E"/>`;
   svg.innerHTML = out;
-  if (animateIn && motion) $$('.wire-draw', svg).forEach(p => p.style.setProperty('--len', Math.ceil(p.getTotalLength())));
 }
 function focusBranch(id) {
   const svg = $('#tree-svg'); if (!svg) return;
@@ -125,6 +122,7 @@ function renderHouseTree(el, hid) {
     <div class="head-actions">
       ${edit ? `<button class="btn btn-gold shine" onclick="personForm({child_house_id:'${hid}'})">+ Add person</button>` : ''}
       <button class="btn btn-ghost" onclick="jumpToHouse('${hid}')">House contributions</button>
+      <button class="btn btn-ghost" onclick="openWhatsApp(summaryText('house',{house:'${hid}'}))">Share statement</button>
     </div>
   </div>
   <div class="ft-stats" style="margin-bottom:18px">
