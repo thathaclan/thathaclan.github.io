@@ -3,7 +3,7 @@
 
 const PAYMENT_METHODS = [
   ['South Africa', ['Cash', 'EFT / Bank Transfer', 'PayShap', 'Instant EFT (Ozow / Pay by Bank)', 'Capitec Pay', 'SnapScan', 'Zapper', 'FNB eWallet', 'Absa CashSend', 'Standard Bank Instant Money', 'Nedbank Send-iMali', 'Shoprite / Checkers Money Transfer', 'Debit / Credit Card (SA)']],
-  ['Africa — Mobile Money & Remittance', ['M-Pesa', 'MTN MoMo', 'EcoCash', 'Airtel Money', 'Orange Money', 'InnBucks', 'OneMoney', 'Mukuru', 'Mama Money', 'Hello Paisa']],
+  ['Africa, Mobile Money & Remittance', ['M-Pesa', 'MTN MoMo', 'EcoCash', 'Airtel Money', 'Orange Money', 'InnBucks', 'OneMoney', 'Mukuru', 'Mama Money', 'Hello Paisa']],
   ['International Transfers', ['Wise', 'WorldRemit', 'Remitly', 'Western Union', 'MoneyGram', 'Sendwave', 'Ria Money Transfer', 'Xoom', 'SWIFT / International Wire', 'SEPA Transfer (Europe)', 'UK Faster Payments', 'Zelle (USA)']],
   ['Cards & Digital Wallets', ['Visa / Mastercard', 'PayPal', 'Apple Pay', 'Google Pay', 'Samsung Pay', 'Revolut', 'Cash App', 'Venmo', 'Payoneer', 'Skrill']],
   ['Other', ['Cheque', 'Debit Order / Stop Order', 'Cryptocurrency (USDT / BTC)', 'In-Kind Contribution', 'Other']]

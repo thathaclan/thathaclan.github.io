@@ -1,4 +1,4 @@
-/* ADOPTION REPORT — who has joined the portal, who is still to come, and warm invitations */
+/* ADOPTION REPORT, who has joined the portal, who is still to come, and warm invitations */
 'use strict';
 
 const SITE_LINK = 'https://thathaclan.github.io';
@@ -150,7 +150,7 @@ async function renderAdoptionSheet(st) {
         ${kpi('Members joined', st.approved.length, `+${st.since7} this week · +${st.since30} in 30 days`)}
         ${kpi('Waiting to be welcomed', st.pending.length, 'registered, awaiting approval', '#B45309')}
         ${kpi('Houses represented', `${st.housesReached}<span style="font-size:14px;color:#64748B;">/${st.housesTotal}</span>`, `${st.housesTotal - st.housesReached} still to reach`, '#047857')}
-        ${kpi('Countries', st.countries.length, esc(st.countries.slice(0, 4).join(' · ') || '—'))}
+        ${kpi('Countries', st.countries.length, esc(st.countries.slice(0, 4).join(' · ') || '-'))}
       </div>
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:16px;align-items:center;padding:14px 16px;border:1px solid #EAE3D2;border-radius:12px;">
@@ -159,13 +159,13 @@ async function renderAdoptionSheet(st) {
       </div>
 
       <div style="display:grid;grid-template-columns:1.1fr 1fr;gap:18px;margin-top:16px;">
-        <div><div style="font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:#072826;margin-bottom:6px;">Growth — members joined over time</div>${growth}</div>
+        <div><div style="font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:#072826;margin-bottom:6px;">Growth, members joined over time</div>${growth}</div>
         <div><div style="font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:#072826;margin-bottom:6px;">Members by country</div>${regionBars}
           <div style="font-size:9.5px;color:#64748B;margin-top:6px;"><span style="display:inline-block;width:9px;height:9px;background:#072826;border-radius:2px;"></span> joined &nbsp; <span style="display:inline-block;width:9px;height:9px;background:#F4C66A;border-radius:2px;"></span> waiting for approval</div></div>
       </div>
 
       <div style="margin-top:18px;">
-        <div style="font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:#072826;margin-bottom:6px;">Every house — who has joined</div>
+        <div style="font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:#072826;margin-bottom:6px;">Every house, who has joined</div>
         <table style="width:100%;border-collapse:collapse;color:#102220;"><thead><tr style="background:#F3EFE6;"><th style="padding:6px 10px;text-align:left;${th}">Grand house</th><th style="padding:6px 10px;text-align:left;${th}">Reach</th><th style="padding:6px 10px;text-align:left;${th}">Children houses (✓ joined · ○ still to reach)</th></tr></thead>
         <tbody>${grandRows}</tbody></table>
       </div>
@@ -173,20 +173,20 @@ async function renderAdoptionSheet(st) {
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px;">
         <div style="padding:12px 14px;background:#FFF9EC;border:1px solid #F2DDAE;border-radius:10px;">
           <div style="font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:#9A3412;">Houses we still hope to welcome (${notReached.length})</div>
-          <div style="font-size:11px;color:#334155;margin-top:6px;line-height:1.6;">${notReached.length ? notReached.map(r => `${esc(r.h.name)} <span style="color:#94A3B8">(${esc(r.g?.name || '')})</span>`).join(' · ') : 'Every house is represented — thank you, family! 🤎'}</div>
+          <div style="font-size:11px;color:#334155;margin-top:6px;line-height:1.6;">${notReached.length ? notReached.map(r => `${esc(r.h.name)} <span style="color:#94A3B8">(${esc(r.g?.name || '')})</span>`).join(' · ') : 'Every house is represented, thank you, family! 🤎'}</div>
         </div>
         <div style="padding:12px 14px;background:#F2F7F5;border:1px solid #CFE3DA;border-radius:10px;">
           <div style="font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:#047857;">The family tree at a glance</div>
           <div style="font-size:11px;color:#334155;margin-top:6px;line-height:1.7;">
             <b>${st.adultsJoined}</b> adults have joined · <b>${st.notYet.length}</b> adults not yet registered${st.maybe.length ? ` · <b>${st.maybe.length}</b> may already be registered (to link)` : ''}<br>
-            <b>${st.children}</b> children and <b>${st.passed}</b> loved ones who have passed away are kept in the tree — they need no account.${st.unplaced ? `<br><b>${st.unplaced}</b> member${st.unplaced === 1 ? '' : 's'} still to be placed in the tree.` : ''}</div>
+            <b>${st.children}</b> children and <b>${st.passed}</b> loved ones who have passed away are kept in the tree, they need no account.${st.unplaced ? `<br><b>${st.unplaced}</b> member${st.unplaced === 1 ? '' : 's'} still to be placed in the tree.` : ''}</div>
         </div>
       </div>
 
       <div style="margin-top:16px;padding:14px 16px;background:#072826;border-radius:12px;color:#F6E7C1;display:flex;gap:16px;align-items:center;">
         <div style="font-size:26px;">🤎</div>
         <div style="font-size:11.5px;line-height:1.6;"><b style="color:#F4A91E;font-size:12.5px;">An open invitation to every descendant of Charles Thatha Ncube</b><br>
-          Join us at <b style="color:#fff;">thathaclan.github.io</b> — tap <b>Register</b>, choose your house, and an administrator will welcome you in. If you would like help, any family member listed above will gladly assist. <i>Umuntu ngumuntu ngabantu.</i></div>
+          Join us at <b style="color:#fff;">thathaclan.github.io</b>, tap <b>Register</b>, choose your house, and an administrator will welcome you in. If you would like help, any family member listed above will gladly assist. <i>Umuntu ngumuntu ngabantu.</i></div>
       </div>
 
       <div style="margin-top:16px;padding-top:10px;border-top:1px solid #CBD5E1;font-size:10px;color:#64748B;display:flex;justify-content:space-between;">
@@ -204,9 +204,9 @@ const INVITES = {
     label: 'Family group', who: 'For the family WhatsApp group',
     text: (st) => `Dear family 🤎
 
-We are gently bringing the whole Charles Thatha Ncube family together in one place — our family tree, our family news, and the way we support one another in good times and in hard times. It is private, for the family only.
+We are gently bringing the whole Charles Thatha Ncube family together in one place, our family tree, our family news, and the way we support one another in good times and in hard times. It is private, for the family only.
 
-So far ${st.approved.length} of us have joined${st.countries.length ? `, from ${listCountries(st.countries)}` : ''}, and ${st.housesReached} of our ${st.housesTotal} houses are represented. Every name that joins makes our tree stronger — and we would truly love yours to be there too.
+So far ${st.approved.length} of us have joined${st.countries.length ? `, from ${listCountries(st.countries)}` : ''}, and ${st.housesReached} of our ${st.housesTotal} houses are represented. Every name that joins makes our tree stronger, and we would truly love yours to be there too.
 
 It takes about two minutes:
 1️⃣ Open ${SITE_LINK}
@@ -215,7 +215,7 @@ It takes about two minutes:
 
 If anything is unclear, or you would like someone to sit with you and help, please just reply here. It would be an honour to help.
 
-_Umuntu ngumuntu ngabantu_ — we are who we are because of each other. 🙏🏾`
+_Umuntu ngumuntu ngabantu_, we are who we are because of each other. 🙏🏾`
   },
   elders: {
     label: 'Our elders', who: 'Respectful invitation for elders',
@@ -223,9 +223,9 @@ _Umuntu ngumuntu ngabantu_ — we are who we are because of each other. 🙏🏾
 
 With great respect, we would like to share that the family has made a private place where the story of the Charles Thatha Ncube family is kept: our family tree, our family news, and how we stand together in times of need.
 
-Your wisdom and your memories are the roots of this tree. We would be humbled to have you with us — and to have your help adding the names of those who came before us, whom only you remember.
+Your wisdom and your memories are the roots of this tree. We would be humbled to have you with us, and to have your help adding the names of those who came before us, whom only you remember.
 
-There is nothing difficult to do. One of the younger family members can sit with you and register you at ${SITE_LINK} in a few minutes — or simply let us know, and we will gladly arrange it.
+There is nothing difficult to do. One of the younger family members can sit with you and register you at ${SITE_LINK} in a few minutes, or simply let us know, and we will gladly arrange it.
 
 Thank you for everything you have given this family. 🤎`
   },
@@ -233,11 +233,11 @@ Thank you for everything you have given this family. 🤎`
     label: 'A house to reach', who: 'For a house with no one on the portal yet', needs: 'house',
     text: (st, x) => `Hello to our family of ${x.house} 🤎
 
-We are bringing every house of the Charles Thatha Ncube family together on our family portal, and ${x.house} is very close to our hearts. No one from ${x.house} has joined yet — and the family does not feel complete without you.
+We are bringing every house of the Charles Thatha Ncube family together on our family portal, and ${x.house} is very close to our hearts. No one from ${x.house} has joined yet, and the family does not feel complete without you.
 
 Could one or two of you register at ${SITE_LINK}? Choose "${x.house}" as your house when you sign up. Once you are in, you can help add your branch to the family tree, so that our children and grandchildren will always know where they belong.
 
-If you would like help, or would be willing to be the contact person for ${x.house}, please let us know — we are here for you. 🙏🏾`
+If you would like help, or would be willing to be the contact person for ${x.house}, please let us know, we are here for you. 🙏🏾`
   },
   personal: {
     label: 'Personal note', who: 'To one family member, from you', needs: 'person',
@@ -245,7 +245,7 @@ If you would like help, or would be willing to be the contact person for ${x.hou
 
 I hope you and your loved ones are well. I wanted to personally invite you to our family portal, where we keep the Charles Thatha Ncube family tree, our family news, and how we support one another.
 
-You are already part of our family tree${x.house ? ` in ${x.house}` : ''}, and it would mean a lot to have you there yourself. It only takes a couple of minutes at ${SITE_LINK}${x.house ? ` — choose "${x.house}" as your house when you register` : ''}.
+You are already part of our family tree${x.house ? ` in ${x.house}` : ''}, and it would mean a lot to have you there yourself. It only takes a couple of minutes at ${SITE_LINK}${x.house ? `, choose "${x.house}" as your house when you register` : ''}.
 
 If you get stuck at any point, just reply to me and I will gladly help.
 
@@ -256,7 +256,7 @@ ${firstName(S.me?.full_name)}`
     label: 'Almost there', who: 'For someone who registered and is waiting', needs: 'pending',
     text: (st, x) => `Hi ${x.first} 🤎
 
-Thank you so much for registering on the Thatha Descendants family portal — it truly warms our hearts. Your registration has reached us, and you will be welcomed in very soon.
+Thank you so much for registering on the Thatha Descendants family portal, it truly warms our hearts. Your registration has reached us, and you will be welcomed in very soon.
 
 If you have not yet clicked the link in the confirmation e-mail, please check your inbox (and the Spam folder). If it has not arrived, just let us know and we will confirm it for you.
 
@@ -266,7 +266,7 @@ We are so glad you are here. 🙏🏾`
     label: 'Thank you', who: 'Thank those who joined, and ask them to share',
     text: (st) => `A heartfelt thank you 🤎
 
-To each of the ${st.approved.length} family members who have joined the Thatha Descendants portal so far${st.countries.length ? ` — from ${listCountries(st.countries)}` : ''} — thank you. ${st.housesReached} of our ${st.housesTotal} houses are now represented, and our family tree grows richer with every name.
+To each of the ${st.approved.length} family members who have joined the Thatha Descendants portal so far${st.countries.length ? `, from ${listCountries(st.countries)}` : ''}, thank you. ${st.housesReached} of our ${st.housesTotal} houses are now represented, and our family tree grows richer with every name.
 
 If you know a cousin, an aunt, an uncle or a grandparent who has not joined yet, would you kindly share this link with them: ${SITE_LINK}
 A personal word from you means more than any message we could send.
@@ -290,7 +290,7 @@ function renderInvitePanel(st) {
     <div class="card pad adopt-msg">
       <div class="section-title"><span>Invitations</span><em>warm, humble and ready to send</em></div>
       <div class="seg adopt-kinds">${Object.entries(INVITES).filter(([key]) => key !== 'almost' || admin).map(([key, v]) => `<button class="${key === k ? 'on' : ''}" onclick="pickInvite('${key}')">${v.label}</button>`).join('')}</div>
-      <div class="t-muted" style="font-size:12px;margin:10px 0 8px">${esc(tpl.who)}${tpl.needs && ready ? ` — <b>${esc(ctx.house && tpl.needs === 'house' ? ctx.house : ctx.name || '')}</b>` : ''}</div>
+      <div class="t-muted" style="font-size:12px;margin:10px 0 8px">${esc(tpl.who)}${tpl.needs && ready ? `, <b>${esc(ctx.house && tpl.needs === 'house' ? ctx.house : ctx.name || '')}</b>` : ''}</div>
       ${ready ? `<textarea id="invite-text" class="adopt-text" rows="14" aria-label="Invitation message">${esc(msg)}</textarea>
       <div class="link-row" style="border:0;padding-top:0">
         <button class="btn btn-gold sm" onclick="inviteSend('wa')">Send on WhatsApp</button>
@@ -318,11 +318,11 @@ function renderInvitePanel(st) {
 
   <div class="card pad" style="margin-top:16px">
     <div class="section-title"><span>Family members not yet joined</span><em>${st.notYet.length} living adults in the family tree</em></div>
-    <p class="t-muted" style="font-size:12.5px;margin:-4px 0 12px">Children under 18 and loved ones who have passed away are not listed — they are kept in the tree and need no account. Tap <b>Invite</b> for a personal message you can send.</p>
+    <p class="t-muted" style="font-size:12.5px;margin:-4px 0 12px">Children under 18 and loved ones who have passed away are not listed, they are kept in the tree and need no account. Tap <b>Invite</b> for a personal message you can send.</p>
     ${byHouseNotYet.length ? `<div class="adopt-houses">${byHouseNotYet.map(r => `<details class="adopt-house" ${byHouseNotYet.length <= 4 ? 'open' : ''}><summary><b>${esc(r.h.name)}</b> <span class="t-muted">${esc(r.g?.name || '')}</span><span class="chip ${r.reached ? 'ok' : 'warn'}">${r.notYet.length} to invite</span></summary>
         <div class="adopt-people">${r.notYet.sort((a, b) => a.full_name.localeCompare(b.full_name)).map(p => `<div class="adopt-row"><div>${avatarHTML({ full_name: p.full_name, avatar_url: p.photo_url }, 'xs')} <b>${esc(p.full_name)}</b>${p.parent_id ? `<small>child of ${esc(person(p.parent_id)?.full_name || '')}</small>` : ''}</div>
           <button class="btn btn-ghost xs" onclick="pickInvite('personal',{name:${esc(JSON.stringify(p.full_name))},first:${esc(JSON.stringify(firstName(p.full_name)))},house:${esc(JSON.stringify(r.h.name))}})">Invite</button></div>`).join('')}</div></details>`).join('')}</div>`
-    : '<div class="empty">Everyone recorded in the tree has joined — wonderful! 🤎</div>'}
+    : '<div class="empty">Everyone recorded in the tree has joined, wonderful! 🤎</div>'}
   </div>
 
   ${admin && st.maybe.length ? `<div class="card pad" style="margin-top:16px">
@@ -345,16 +345,16 @@ function pickInvite(kind, ctx) {
 function inviteSend(how) {
   const text = $('#invite-text')?.value || '';
   if (!text.trim()) return;
-  if (how === 'copy') return (hasDesktop ? desktop.copyText(text) : navigator.clipboard.writeText(text)).then(() => toast('Message copied — paste it wherever you like.')).catch(() => toast('Could not copy to clipboard.', true));
+  if (how === 'copy') return (hasDesktop ? desktop.copyText(text) : navigator.clipboard.writeText(text)).then(() => toast('Message copied, paste it wherever you like.')).catch(() => toast('Could not copy to clipboard.', true));
   const url = how === 'wa' ? 'https://wa.me/?text=' + encodeURIComponent(text)
-    : 'mailto:?subject=' + encodeURIComponent('An invitation to our family portal — Thatha Descendants') + '&body=' + encodeURIComponent(text.replace(/[*_]/g, ''));
+    : 'mailto:?subject=' + encodeURIComponent('An invitation to our family portal, Thatha Descendants') + '&body=' + encodeURIComponent(text.replace(/[*_]/g, ''));
   window.open(url, '_blank', 'noopener');
 }
 
 function adoptionSummaryText() {
   const st = S.adoptStats || adoptionStats();
   const bar = '══════════════════════════';
-  const L = [bar, '*THATHA DESCENDANTS*', '_Family portal — who has joined_', bar,
+  const L = [bar, '*THATHA DESCENDANTS*', '_Family portal, who has joined_', bar,
     `👥 *${st.approved.length}* members joined${st.since7 ? ` (+${st.since7} this week)` : ''}`,
     `⏳ *${st.pending.length}* waiting to be welcomed`,
     `🏠 *${st.housesReached}/${st.housesTotal}* houses represented (${st.housesPct}%)`,
@@ -362,12 +362,12 @@ function adoptionSummaryText() {
     st.countries.length ? `🌍 ${listCountries(st.countries)}` : '', '', '*BY COUNTRY*',
     ...st.byRegion.map(({ r, n }) => `${r.flag || ''} ${r.name}: *${n}*`), '', '*HOUSES WE STILL HOPE TO WELCOME*'];
   const nr = st.byHouse.filter(r => !r.reached);
-  L.push(nr.length ? nr.map(r => `○ ${r.h.name}`).join('\n') : 'Every house is represented — thank you! 🤎');
-  L.push('', bar, `Join us 🤎 ${SITE_LINK}`, '_Tap Register, choose your house — we will welcome you in._');
+  L.push(nr.length ? nr.map(r => `○ ${r.h.name}`).join('\n') : 'Every house is represented, thank you! 🤎');
+  L.push('', bar, `Join us 🤎 ${SITE_LINK}`, '_Tap Register, choose your house, we will welcome you in._');
   return L.filter(x => x !== '').join('\n').replace(/\n\*BY/, '\n\n*BY').replace(/\n\*HOUSES/, '\n\n*HOUSES');
 }
 function shareAdoptionWhatsApp() { window.open('https://wa.me/?text=' + encodeURIComponent(adoptionSummaryText()), '_blank', 'noopener'); }
 function copyAdoptionSummary() {
   const text = adoptionSummaryText();
-  (hasDesktop ? desktop.copyText(text) : navigator.clipboard.writeText(text)).then(() => toast('Summary copied — paste it into the family group.')).catch(() => toast('Could not copy to clipboard.', true));
+  (hasDesktop ? desktop.copyText(text) : navigator.clipboard.writeText(text)).then(() => toast('Summary copied, paste it into the family group.')).catch(() => toast('Could not copy to clipboard.', true));
 }

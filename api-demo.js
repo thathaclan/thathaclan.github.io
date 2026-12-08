@@ -1,5 +1,5 @@
 /* =====================================================================
-   DEMO BACKEND — same interface as the Supabase backend, stored in this
+   DEMO BACKEND, same interface as the Supabase backend, stored in this
    browser. Mirrors the database rules so every role can be tried safely.
    ===================================================================== */
 'use strict';
@@ -97,14 +97,24 @@ function createDemoApi() {
     const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
     db.messages = []; db.posts = []; db.comments = []; db.reactions = []; db.media = []; db.pphotos = [];
     const say = (a, b, body, h) => db.messages.push({ id: uid(), sender_id: ids[a], recipient_id: ids[b], body, created_at: ago(h), read_at: h > 30 ? ago(h - 1) : null });
-    [[1, 0, 'Hello Vuselelo, thank you for setting up the family portal 🙏🏾', 50], [0, 1, 'Pleasure! Please help me get the Grace House tree complete.', 49], [1, 0, 'Will do this weekend.', 48], [2, 0, 'Morning cousin, the UK contributions are coming in.', 30], [0, 2, 'Great news, thank you!', 29], [3, 1, 'Can we meet about the December gathering?', 12], [1, 3, 'Yes — Saturday works.', 11], [4, 0, 'Uncle, I have added my children to the tree.', 3], [5, 2, 'Hi, how do I record a payment from London?', 2]]
+    [[1, 0, 'Hello Vuselelo, thank you for setting up the family portal 🙏🏾', 50], [0, 1, 'Pleasure! Please help me get the Grace House tree complete.', 49], [1, 0, 'Will do this weekend.', 48], [2, 0, 'Morning cousin, the UK contributions are coming in.', 30], [0, 2, 'Great news, thank you!', 29], [3, 1, 'Can we meet about the December gathering?', 12], [1, 3, 'Yes, Saturday works.', 11], [4, 0, 'Uncle, I have added my children to the tree.', 3], [5, 2, 'Hi, how do I record a payment from London?', 2]]
       .forEach(([a, b, t, h]) => { if (ids[a] && ids[b]) say(a, b, t, h); });
     const post = (a, body, h, extra = {}) => { const p = { id: uid(), author_id: ids[a], kind: 'post', audience: 'ALL', body, media_ref: null, pinned: false, send_email: false, created_at: ago(h), edited_at: null, ...extra }; db.posts.push(p); return p; };
     const n1 = post(0, 'Family meeting: Saturday 20 December at 10:00, Grace House in Bulawayo and on WhatsApp video. All houses please send one representative. 🙏🏾', 40, { kind: 'notice', pinned: true, send_email: true });
-    const p1 = post(1, 'So proud of our family — 30 houses contributed to the Easter gathering! Let us do even better this time. 💛', 20);
+    const p1 = post(1, 'So proud of our family, 30 houses contributed to the Easter gathering! Let us do even better this time. 💛', 20);
     const p2 = post(4, 'Does anyone have old photos of Gogo Julia? I would love to add them to the family tree.', 6);
-    db.comments.push({ id: uid(), post_id: p2.id, author_id: ids[1], body: 'I have a few from 1985 — will scan them this week!', created_at: ago(5) }, { id: uid(), post_id: p1.id, author_id: ids[2], body: 'The UK side is ready 🇬🇧', created_at: ago(18) }, { id: uid(), post_id: n1.id, author_id: ids[3], body: 'Paulos House will be there.', created_at: ago(30) });
+    db.comments.push({ id: uid(), post_id: p2.id, author_id: ids[1], body: 'I have a few from 1985, will scan them this week!', created_at: ago(5) }, { id: uid(), post_id: p1.id, author_id: ids[2], body: 'The UK side is ready 🇬🇧', created_at: ago(18) }, { id: uid(), post_id: n1.id, author_id: ids[3], body: 'Paulos House will be there.', created_at: ago(30) });
     [[p1, 0, '❤️'], [p1, 2, '🎉'], [p1, 3, '👍'], [n1, 1, '🙏'], [n1, 2, '👍'], [p2, 0, '❤️']].forEach(([p, i, e]) => ids[i] && db.reactions.push({ post_id: p.id, member_id: ids[i], emoji: e, created_at: now() }));
+    db.profiles.forEach((p, i) => { p.last_seen = i % 3 === 0 ? now() : new Date(Date.now() - (i + 1) * 3 * 3600e3).toISOString(); });
+    db.profiles[0].skills = ['IT & computers', 'Project management', 'Family history']; if (db.profiles[1]) db.profiles[1].skills = ['Accounting', 'Cooking', 'Event planning'];
+    db.endorsements = ids[1] && ids[2] ? [{ endorser_id: ids[1], member_id: ids[0], skill: 'IT & computers', created_at: now() }, { endorser_id: ids[2], member_id: ids[0], skill: 'IT & computers', created_at: now() }, { endorser_id: ids[0], member_id: ids[1], skill: 'Event planning', created_at: now() }] : [];
+    const poll = post(2, 'Where should we hold the 2027 family gathering?', 8, { poll: { options: ['Bulawayo', 'Johannesburg', 'Durban', 'Online'] } });
+    db.votes = [[0, 0], [1, 0], [3, 1], [4, 3]].filter(([i]) => ids[i]).map(([i, o]) => ({ post_id: poll.id, member_id: ids[i], option: o, created_at: now() }));
+    db.stars = [];
+    const td = (d) => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
+    [[1, 0, 5, 'organiser', 'Thank you for building this portal for all of us!', 2], [2, 0, 5, 'helpful', null, 1], [3, 1, 4, 'kind', 'Always checks on everyone', 3], [0, 1, 5, 'faithful', null, 1], [4, 2, 5, 'helpful', 'Helped me record my payment', 0], [5, 0, 4, 'wisdom', null, 0]]
+      .forEach(([g, r, n, why, note, d]) => ids[g] && ids[r] && db.stars.push({ id: uid(), giver_id: ids[g], receiver_id: ids[r], stars: n, reason: why, note, context: null, created_at: new Date(Date.now() - d * 864e5).toISOString(), given_on: td(d) }));
+    db.achievements = []; ids.forEach(id => demoCheck(id, true));
     db.profiles.forEach(p => { if (p.id === ids[0]) Object.assign(p, { bio: 'Keeper of the family portal. IT engineer in Boksburg, father, and proud grandson of Charles Thatha Ncube.', occupation: 'IT engineer' }); });
 
     // Seal the past event with the same logic the database uses
@@ -118,6 +128,35 @@ function createDemoApi() {
     const priv = new Set(db.profiles.filter(p => p.prefs?.private_connections).map(p => p.id)), m = {};
     (db.messages || []).forEach(x => { if (priv.has(x.sender_id) || priv.has(x.recipient_id)) return; const [a, b] = [x.sender_id, x.recipient_id].sort(); const k = a + '|' + b; m[k] = (m[k] || 0) + 1; });
     return Object.entries(m).map(([k, n]) => { const [a, b] = k.split('|'); return { a, b, n }; });
+  }
+  // Same points, rating and goals as the database (supabase/gamification.sql)
+  function demoScores() {
+    const day = (t) => String(t).slice(0, 10);
+    return db.profiles.filter(p => p.status === 'approved').map(p => {
+      const id = p.id, cnt = (arr, f) => (arr || []).filter(f).length;
+      const posts = cnt(db.posts, x => x.author_id === id && x.kind === 'post'), comments = cnt(db.comments, x => x.author_id === id);
+      const perDay = {}; (db.messages || []).filter(x => x.sender_id === id).forEach(x => { perDay[day(x.created_at)] = (perDay[day(x.created_at)] || 0) + 1; });
+      const messages = Object.values(perDay).reduce((a, n) => a + Math.min(n, 50), 0);
+      const tributes = cnt(db.tributes, x => x.author_id === id), media = cnt(db.media, x => x.owner_id === id);
+      const got = (db.stars || []).filter(x => x.receiver_id === id), stars_received = got.reduce((a, x) => a + x.stars, 0);
+      const star_givers = new Set(got.map(x => x.giver_id)).size, rating = got.length ? Math.round(got.reduce((a, x) => a + x.stars, 0) / got.length * 10) / 10 : null;
+      const stars_sent = cnt(db.stars, x => x.giver_id === id);
+      const close = new Set(); (db.messages || []).forEach(x => { if (x.sender_id === id) close.add(x.recipient_id); if (x.recipient_id === id) close.add(x.sender_id); });
+      const events = new Set(db.contributions.filter(c => c.submitted_by === id && c.status === 'confirmed').map(c => c.event_id)).size;
+      const points = posts * 5 + comments * 2 + messages + tributes * 3 + media * 2 + stars_received + stars_sent + close.size * 10 + events * 20 + cnt(db.endorsements, x => x.member_id === id) * 2 + cnt(db.votes, x => x.member_id === id);
+      return { member_id: id, points, posts, comments, messages, tributes, media, stars_received, star_givers, rating, stars_sent, close_family: close.size, events };
+    });
+  }
+  const GOALS = { first_post: ['✍🏾', 'shared their first post on the family wall'], first_message: ['💬', 'sent their first private message'], close_5: ['🤝🏾', 'now has 5 close family members'], close_15: ['🫶🏾', 'now has 15 close family members'], stars_10: ['⭐', 'received 10 stars of appreciation'], stars_50: ['🌟', 'received 50 stars of appreciation'], rated_high: ['🏅', 'is rated 4.5 stars or more by 5 family members'], storyteller: ['📖', 'has shared 10 posts with the family'], photographer: ['📸', 'has added 10 family photos and videos'], remembrancer: ['🕯️', 'has left 10 birthday wishes, candles and memories'], giver: ['🎁', 'has contributed to 3 family events'], appreciator: ['💛', 'has thanked 10 family members with stars'], points_100: ['🌱', 'reached 100 activity points · Growing roots'], points_300: ['🌿', 'reached 300 activity points · Connector'], points_1000: ['🌳', 'reached 1,000 activity points · Family pillar'] };
+  function demoCheck(id, quiet) {
+    const s = demoScores().find(x => x.member_id === id); if (!s) return;
+    db.achievements = db.achievements || [];
+    const earned = { first_post: s.posts >= 1, first_message: s.messages >= 1, close_5: s.close_family >= 5, close_15: s.close_family >= 15, stars_10: s.stars_received >= 10, stars_50: s.stars_received >= 50, rated_high: s.star_givers >= 5 && s.rating >= 4.5, storyteller: s.posts >= 10, photographer: s.media >= 10, remembrancer: s.tributes >= 10, giver: s.events >= 3, appreciator: s.stars_sent >= 10, points_100: s.points >= 100, points_300: s.points >= 300, points_1000: s.points >= 1000 };
+    Object.entries(earned).forEach(([code, ok]) => {
+      if (!ok || db.achievements.some(a => a.member_id === id && a.code === code)) return;
+      db.achievements.unshift({ member_id: id, code, achieved_at: now() });
+      if (!quiet) { const name = db.profiles.find(p => p.id === id)?.full_name; (db.posts = db.posts || []).unshift({ id: uid(), author_id: id, kind: 'achievement', audience: 'ALL', body: `${GOALS[code][0]} ${name} ${GOALS[code][1]}! Congratulate them with a star or a comment.`, media_ref: null, pinned: false, send_email: false, created_at: now(), edited_at: null }); }
+    });
   }
   function load() {
     try { db = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) { db = null; }
@@ -174,6 +213,8 @@ function createDemoApi() {
         posts: appr ? (db.posts || []) : [], comments: appr ? (db.comments || []) : [], reactions: appr ? (db.reactions || []) : [],
         media: appr ? (db.media || []) : [], pphotos: appr ? (db.pphotos || []) : [],
         connections: appr ? demoConnections() : [],
+        endorsements: appr ? (db.endorsements || []) : [], votes: appr ? (db.votes || []) : [], views: appr ? (db.views || []).filter(v => v.viewed_id === m.id || v.viewer_id === m.id) : [],
+        stars: appr ? (db.stars || []) : [], achievements: appr ? (db.achievements || []) : [], scores: appr ? demoScores() : [],
         members: appr ? (hasRank('house_rep') ? db.profiles : db.profiles.map(({ email, phone, _pw, ...rest }) => rest)) : (m ? [m] : []),
         audit: hasRank('house_rep') ? db.audit.slice(0, 500) : appr ? db.audit.filter(a => /^event\.(un)?sealed$/.test(a.action)) : []
       };
@@ -185,6 +226,7 @@ function createDemoApi() {
       if (m.status === 'approved' && 'child_house_id' in patch && patch.child_house_id !== m.child_house_id) fail('Ask an administrator to move you to a different Children House.');
       if (patch.avatar_url && patch.avatar_url !== m.avatar_url) { db.pphotos = (db.pphotos || []).filter(x => !(x.member_id === m.id && x.ref === patch.avatar_url)); db.pphotos.unshift({ id: uid(), member_id: m.id, ref: patch.avatar_url, created_at: now() }); }
       if (patch.bio && patch.bio.length > 800) fail('Keep the "about me" under 800 characters.');
+      if (patch.skills && patch.skills.length > 12) fail('Add at most 12 skills.');
       Object.assign(m, patch, { updated_at: now() });
       audit('profiles.update', 'profiles', m.id, patch); save(); return m;
     },
@@ -297,24 +339,46 @@ function createDemoApi() {
       row.id = uid(); row.created_at = now(); row.created_by = a.id; db.people.push(row);
       audit('people.insert', 'people', row.id, { name: row.full_name, house }); save(); return row;
     },
+    async giveStars(o) {
+      const a = approved(); if (!a) fail('Not authorised.');
+      if (o.to === a.id) fail('You cannot give yourself stars.');
+      if (!(o.stars >= 1 && o.stars <= 5)) fail('Choose 1 to 5 stars.');
+      if (!db.profiles.some(p => p.id === o.to && p.status === 'approved')) fail('That person is not an approved member.');
+      db.stars = db.stars || []; const today = new Date().toISOString().slice(0, 10);
+      if (db.stars.some(x => x.giver_id === a.id && x.receiver_id === o.to && x.given_on === today)) fail('You have already appreciated this person today. Try again tomorrow.');
+      if (db.stars.filter(x => x.giver_id === a.id && x.given_on === today).length >= 20) fail('You have sent 20 appreciations today. Thank you for your generosity; try again tomorrow.');
+      const row = { id: uid(), giver_id: a.id, receiver_id: o.to, stars: o.stars, reason: o.reason, note: o.note || null, context: o.context || null, created_at: now(), given_on: today };
+      db.stars.unshift(row); demoCheck(o.to); demoCheck(a.id); save(); return row;
+    },
+    async deleteStar(id) { const a = approved(); const x = (db.stars || []).find(s => s.id === id); if (!x) return; if (x.giver_id !== a?.id && !hasRank('clan_admin')) fail('Not authorised.'); db.stars = db.stars.filter(s => s.id !== id); save(); },
     async deleteProfilePhoto(id) { const a = approved(); const x = (db.pphotos || []).find(p => p.id === id); if (!x) return; if (x.member_id !== a?.id && !hasRank('clan_admin')) fail('Not authorised.'); db.pphotos = db.pphotos.filter(p => p.id !== id); save(); },
-    async addMedia(x) { const a = approved(); if (!a) fail('Not authorised.'); db.media = db.media || []; const row = { id: uid(), owner_id: a.id, ref: x.ref, kind: x.kind, caption: x.caption || null, created_at: now() }; db.media.unshift(row); save(); return row; },
+    async addMedia(x) { const a = approved(); if (!a) fail('Not authorised.'); db.media = db.media || []; const row = { id: uid(), owner_id: a.id, ref: x.ref, kind: x.kind, caption: x.caption || null, person_id: x.person_id || null, people_in: x.people_in || null, taken_on: x.taken_on || null, created_at: now() }; db.media.unshift(row); demoCheck(a.id); save(); return row; },
     async updateMedia(id, caption) { const a = approved(); const x = (db.media || []).find(p => p.id === id); if (!x || x.owner_id !== a?.id) fail('Not authorised.'); x.caption = caption || null; save(); },
     async deleteMedia(id) { const a = approved(); const x = (db.media || []).find(p => p.id === id); if (!x) return; if (x.owner_id !== a?.id && !hasRank('clan_admin')) fail('Not authorised.'); db.media = db.media.filter(p => p.id !== id); save(); },
-    async sendMessage(to, body) {
+    async touchPresence() { const m = me(); if (m) { m.last_seen = now(); save(); } },
+    async viewProfile(id) { const a = approved(); if (!a || id === a.id) return; db.views = db.views || []; const day = now().slice(0, 10); if (!db.views.some(v => v.viewer_id === a.id && v.viewed_id === id && v.day === day)) { db.views.unshift({ viewer_id: a.id, viewed_id: id, day, at: now() }); save(); } },
+    async endorse(member, skill, on) {
+      const a = approved(); if (!a) fail('Not authorised.'); if (member === a.id) fail('You cannot endorse yourself.');
+      const t = db.profiles.find(p => p.id === member); if (!t || !(t.skills || []).includes(skill)) fail('That skill is not on their profile.');
+      db.endorsements = (db.endorsements || []).filter(e => !(e.endorser_id === a.id && e.member_id === member && e.skill === skill));
+      if (on) db.endorsements.push({ endorser_id: a.id, member_id: member, skill, created_at: now() }); save();
+    },
+    async vote(post_id, option) { const a = approved(); if (!a) fail('Not authorised.'); db.votes = (db.votes || []).filter(v => !(v.post_id === post_id && v.member_id === a.id)); db.votes.push({ post_id, member_id: a.id, option, created_at: now() }); save(); },
+    async sendMessage(to, body, attachment_ref) {
       const a = approved(); if (!a) fail('Not authorised.');
-      if (!String(body || '').trim()) fail('Write a message first.');
+      if (!String(body || '').trim() && !attachment_ref) fail('Write a message first.');
       if (to === a.id) fail('You cannot message yourself.');
       if (!db.profiles.some(p => p.id === to && p.status === 'approved')) fail('That person is not an approved member.');
-      db.messages = db.messages || []; const row = { id: uid(), sender_id: a.id, recipient_id: to, body, created_at: now(), read_at: null }; db.messages.unshift(row); save(); return row;
+      db.messages = db.messages || []; const row = { id: uid(), sender_id: a.id, recipient_id: to, body: body || '', attachment_ref: attachment_ref || null, created_at: now(), read_at: null }; db.messages.unshift(row); demoCheck(a.id); demoCheck(to); save(); return row;
     },
     async markRead(from) { const a = approved(); let n = 0; (db.messages || []).forEach(x => { if (x.recipient_id === a?.id && x.sender_id === from && !x.read_at) { x.read_at = now(); n++; } }); save(); return n; },
     async addPost(p) {
       const a = approved(); if (!a) fail('Not authorised.');
       if (!String(p.body || '').trim()) fail('Write something first.');
       if ((p.kind === 'notice' || p.pinned || p.send_email) && !hasRank('country_admin')) fail('Only administrators can post notices.');
-      db.posts = db.posts || []; const row = { id: uid(), author_id: a.id, kind: p.kind || 'post', audience: p.audience || 'ALL', body: p.body, media_ref: p.media_ref || null, pinned: !!p.pinned, send_email: !!p.send_email, created_at: now(), edited_at: null };
-      db.posts.unshift(row); save(); return row;
+      db.posts = db.posts || []; if (p.poll && !(p.poll.options?.length >= 2 && p.poll.options.length <= 6)) fail('A poll needs 2 to 6 options.');
+      const row = { id: uid(), author_id: a.id, kind: p.kind || 'post', audience: p.audience || 'ALL', body: p.body, poll: p.poll || null, media_ref: p.media_ref || null, pinned: !!p.pinned, send_email: !!p.send_email, created_at: now(), edited_at: null };
+      db.posts.unshift(row); if (row.kind === 'post') demoCheck(a.id); save(); return row;
     },
     async updatePost(id, patch) {
       const a = approved(); const x = (db.posts || []).find(p => p.id === id); if (!x) fail('Post not found.');
@@ -324,7 +388,7 @@ function createDemoApi() {
       Object.assign(x, patch); save();
     },
     async deletePost(id) { const a = approved(); const x = (db.posts || []).find(p => p.id === id); if (!x) return; if (x.author_id !== a?.id && !hasRank('clan_admin')) fail('Not authorised.'); db.posts = db.posts.filter(p => p.id !== id); db.comments = (db.comments || []).filter(c => c.post_id !== id); db.reactions = (db.reactions || []).filter(r => r.post_id !== id); save(); },
-    async addComment(post_id, body) { const a = approved(); if (!a) fail('Not authorised.'); if (!String(body || '').trim()) fail('Write a comment first.'); db.comments = db.comments || []; const row = { id: uid(), post_id, author_id: a.id, body, created_at: now() }; db.comments.push(row); save(); return row; },
+    async addComment(post_id, body) { const a = approved(); if (!a) fail('Not authorised.'); if (!String(body || '').trim()) fail('Write a comment first.'); db.comments = db.comments || []; const row = { id: uid(), post_id, author_id: a.id, body, created_at: now() }; db.comments.push(row); demoCheck(a.id); save(); return row; },
     async deleteComment(id) { const a = approved(); const x = (db.comments || []).find(p => p.id === id); if (!x) return; if (x.author_id !== a?.id && !hasRank('clan_admin')) fail('Not authorised.'); db.comments = db.comments.filter(p => p.id !== id); save(); },
     async react(post_id, emoji, on) { const a = approved(); if (!a) fail('Not authorised.'); db.reactions = (db.reactions || []).filter(r => !(r.post_id === post_id && r.member_id === a.id && r.emoji === emoji)); if (on) db.reactions.push({ post_id, member_id: a.id, emoji, created_at: now() }); save(); },
     async addTribute(t) {
@@ -333,7 +397,7 @@ function createDemoApi() {
       if (t.kind !== 'candle' && !String(t.message || '').trim()) fail('Write a few words first.');
       if (t.kind === 'candle' && db.tributes.some(x => x.kind === 'candle' && x.person_id === t.person_id && x.occasion === t.occasion && x.occ_year === t.occ_year && x.author_id === a.id)) fail('You have already lit a candle this year.');
       const row = { id: uid(), person_id: t.person_id, occasion: t.occasion, occ_year: t.occ_year, kind: t.kind, message: t.message || null, author_id: a.id, created_at: now() };
-      db.tributes.unshift(row); save(); return row;
+      db.tributes.unshift(row); demoCheck(a.id); save(); return row;
     },
     async deleteTribute(id) {
       const a = approved(); const t = (db.tributes || []).find(x => x.id === id); if (!t) return;

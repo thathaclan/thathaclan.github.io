@@ -1,20 +1,26 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.5.0",
-  "released": "2026-12-08T21:10:46.277Z",
+  "version": "2.6.0",
+  "released": "2026-12-08T22:21:33.146Z",
   "notes": [
-    "New Family Wall: post news, photos and videos; react ❤️ 👍 🙏 😂 🎉 😢 and comment. Administrators can post family notices, pin them and e-mail them to everyone or one country",
-    "New Messages: private conversations with any family member, with read ticks, unread counts, and an e-mail when someone writes to you",
-    "New profile pages: banner photo, about me and work, a gallery of photos and videos, your wall posts, and every past profile picture",
-    "\"View\" button to see anyone's profile picture full size, plus earlier pictures (you can reuse or remove your own)",
-    "Close family: see who is closest to whom by the number of private messages, with a family-bond level on every profile (you can keep yours private in Settings → Preferences)",
-    "The bell now shows new messages, family notices and comments on your posts; the dashboard shows the latest from the wall",
-    "Phones: the bottom bar now has Home, Pay, Wall, Messages and More"
+    "Stars of appreciation: give a family member 1 to 5 stars and a reason (helpful, generous, kind words, organiser and more). Every profile shows its star rating out of 5",
+    "Activity points, levels (New seed, Growing roots, Connector, Family pillar) and 15 goals; when someone reaches a goal it is announced to the whole family on the wall, big ones by e-mail",
+    "Star of the Family: the most active member is crowned on the dashboard, in the side menu and on the Family Wall",
+    "Profile badges: Star of the Family, highest rated, leadership, contributor, founding member, in the family tree and every goal reached",
+    "New Family Champions page: most active, highest rated, most appreciated this month, most connected, goals and how to earn points",
+    "LinkedIn-style messaging on computers: a Messaging panel at the bottom right with Focused and Other tabs, search, unread counts and chat windows",
+    "Green \"online\" dots and \"Active 2 h ago\" for every member; send photos, videos and voice notes in messages",
+    "Pop-up notifications for new messages, stars, family notices and milestones (and computer notifications when the portal is in the background)",
+    "Profiles: skills endorsed by family, who viewed your profile, profile completeness, family to connect with",
+    "Family Wall: polls, voice and audio posts, and \"Message the administrators\" for questions or private matters",
+    "Memories: share photos, videos and voice recordings of a person in the family tree, including loved ones who have passed away, with what was happening, who is in it and when",
+    "8 new colour themes: Royal Blue, Ocean, Burgundy, Amethyst, Forest, Earth, Sky and Rose",
+    "Wording: long dashes replaced with plain punctuation everywhere"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.5.0.exe",
-    "sha256": "6ab2a9ffdfd5e3e5cbd6c6c19b8e24ec1080fa7f5f2c8548d6db6a3b3b53769e",
-    "size": 1127734,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.6.0.exe",
+    "sha256": "2fb946905fed70ea1c7a0ab3a2ac7fc716730d8b41c6a3047ee0c3e8f67cb061",
+    "size": 1144027,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },

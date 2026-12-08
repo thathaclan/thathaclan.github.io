@@ -1,4 +1,4 @@
-/* EVENTS & HISTORY — create, edit, seal, unseal, compare */
+/* EVENTS & HISTORY, create, edit, seal, unseal, compare */
 'use strict';
 
 VIEW_RENDER.events = (el) => {
@@ -11,7 +11,7 @@ VIEW_RENDER.events = (el) => {
   el.innerHTML = `
   <div class="view-head">
     <div><div class="eyebrow">Clan record</div><h1 class="h-display">Events &amp; History</h1>
-      <p class="sub">Each collection is its own event. When an event is complete, the Clan Administrator <b>seals</b> it: the final figures are frozen with a tamper-evident fingerprint and can never be altered${can.super() ? ' — except by you as Super User, with a permanently logged reason' : ''}.</p></div>
+      <p class="sub">Each collection is its own event. When an event is complete, the Clan Administrator <b>seals</b> it: the final figures are frozen with a tamper-evident fingerprint and can never be altered${can.super() ? ', except by you as Super User, with a permanently logged reason' : ''}.</p></div>
     <div class="head-actions">${can.manageEvents() ? '<button class="btn btn-gold shine" onclick="eventForm()">+ Create new event</button>' : ''}</div>
   </div>
   <div class="grid-auto" style="margin-bottom:18px">
@@ -23,8 +23,8 @@ VIEW_RENDER.events = (el) => {
   ${evs.length > 1 ? `<div class="card pad" style="margin-bottom:18px"><div class="section-title"><span>Event comparison</span><em>confirmed totals · gold = sealed, green = open</em></div>
     <div class="history-chart">${totals.slice().reverse().map(({ e, m }) => `<div class="hbar" onclick="setEvent('${e.id}');go('dashboard')" title="${esc(e.title)}"><b>${fmtShort(m.collected)}</b><i class="${e.status === 'open' ? 'open' : ''}" data-h="${Math.max(6, Math.round(m.collected / max * 140))}"></i><span>${esc(e.title.length > 26 ? e.title.slice(0, 24) + '…' : e.title)}<br>${fmtDate(e.start_date, { month: 'short', year: 'numeric' })}</span></div>`).join('')}</div></div>` : ''}
   <div class="events-grid">${totals.map(({ e, m }) => eventCard(e, m)).join('') || '<div class="empty">No events yet.</div>'}</div>
-  ${sealLog.length ? `<div class="card pad" style="margin-top:18px"><div class="section-title"><span>Seal register</span><em>permanent — visible to every approved member</em></div>
-    <div class="feed" style="max-height:none">${sealLog.map(a => `<div class="act"><span class="act-dot ${a.action === 'event.sealed' ? 'gold' : 'bad'}"></span><div class="act-body"><b>${a.action === 'event.sealed' ? '🔒 Sealed' : '🔓 Unsealed'}</b> — ${esc(a.details?.title || '')}
+  ${sealLog.length ? `<div class="card pad" style="margin-top:18px"><div class="section-title"><span>Seal register</span><em>permanent, visible to every approved member</em></div>
+    <div class="feed" style="max-height:none">${sealLog.map(a => `<div class="act"><span class="act-dot ${a.action === 'event.sealed' ? 'gold' : 'bad'}"></span><div class="act-body"><b>${a.action === 'event.sealed' ? '🔒 Sealed' : '🔓 Unsealed'}</b>, ${esc(a.details?.title || '')}
       <small>${esc(a.actor_name)} · ${fmtDateTime(a.at)}${a.details?.reason ? ' · Reason: ' + esc(a.details.reason) : ''}${a.details?.note ? ' · ' + esc(a.details.note) : ''}</small>
       ${a.details?.seal_hash || a.details?.previous_seal_hash ? `<div class="hash">${esc(a.details.seal_hash || a.details.previous_seal_hash)}</div>` : ''}</div>
       ${a.details?.total_zar != null ? `<div class="act-amt">${fmt(a.details.total_zar)}</div>` : ''}</div>`).join('')}</div></div>` : ''}`;
@@ -60,7 +60,7 @@ function eventForm(e = null) {
   const deceased = D().people.filter(p => p.is_deceased).sort((a, b) => (b.death_date || '').localeCompare(a.death_date || ''));
   const exempt = new Set(D().exemptions.filter(x => x.event_id === e.id).map(x => x.child_house_id));
   const m = openModal(`<h3>${isNew ? 'Create a new event' : 'Edit event'}</h3>
-    <p class="mdesc">${isNew ? 'A new event starts with a clean ledger. Previous events keep their records — seal them when complete.' : 'Changes are recorded in the audit trail.'}</p>
+    <p class="mdesc">${isNew ? 'A new event starts with a clean ledger. Previous events keep their records, seal them when complete.' : 'Changes are recorded in the audit trail.'}</p>
     <div class="form-grid" style="margin-top:14px">
       <label class="field full"><span>Title</span><input name="title" value="${esc(e.title || '')}" placeholder="e.g. Funeral support for …" required></label>
       <label class="field"><span>Type</span><select name="kind">${Object.entries(EVENT_KINDS).map(([k, v]) => `<option value="${k}" ${e.kind === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
@@ -68,7 +68,7 @@ function eventForm(e = null) {
       <label class="field"><span>Start date</span><input name="start_date" type="date" value="${esc(e.start_date || today())}"></label>
       <label class="field"><span>Due date</span><input name="due_date" type="date" value="${esc(e.due_date || '')}"></label>
       <label class="field full"><span>Purpose / appeal message</span><textarea name="purpose" rows="3">${esc(e.purpose || '')}</textarea></label>
-      <label class="field full"><span>In loving memory of (optional)</span><select name="in_memory_of"><option value="">— None —</option>${deceased.map(p => `<option value="${p.id}" ${p.id === e.in_memory_of ? 'selected' : ''}>🕯️ ${esc(p.full_name)} · ${esc(house(p.child_house_id)?.name || '')}${p.death_date ? ' · ' + fmtDate(p.death_date) : ''}</option>`).join('')}</select><small>Mark the person as deceased in the Family Tree first for them to appear here.</small></label>
+      <label class="field full"><span>In loving memory of (optional)</span><select name="in_memory_of"><option value="">- None -</option>${deceased.map(p => `<option value="${p.id}" ${p.id === e.in_memory_of ? 'selected' : ''}>🕯️ ${esc(p.full_name)} · ${esc(house(p.child_house_id)?.name || '')}${p.death_date ? ' · ' + fmtDate(p.death_date) : ''}</option>`).join('')}</select><small>Mark the person as deceased in the Family Tree first for them to appear here.</small></label>
       ${isNew ? `<label class="field full"><span>Exempt houses (e.g. the bereaved house)</span><select name="exempt" multiple size="6" style="height:auto;padding:6px">${houseOptions('', { includeEmpty: false })}</select><small>Hold Ctrl / Cmd to choose more than one. You can change exemptions later from the Contributions page.</small></label>` : ''}
     </div>
     <div class="modal-actions"><button class="btn btn-ghost" data-x>Cancel</button><button class="btn btn-gold" data-ok>${isNew ? 'Create event' : 'Save changes'}</button></div>`, { wide: true });
@@ -87,7 +87,7 @@ async function sealEventFlow(id) {
   const e = eventById(id), m = eventMetrics(id);
   if (m.pend.length) return toast(`${m.pend.length} payment(s) still await confirmation. Confirm or reject them before sealing.`, true);
   const note = await confirmBox(`Seal "${e.title}"?`,
-    `Final confirmed total: <b>${fmt(m.collected, 'ZAR')}</b> from <b>${m.conf.length}</b> payments (${m.paidHouses}/${m.counting} houses).<br><br>Once sealed, nobody — including administrators — can change this event or its payments. A SHA-256 fingerprint of the final record is stored for verification.`,
+    `Final confirmed total: <b>${fmt(m.collected, 'ZAR')}</b> from <b>${m.conf.length}</b> payments (${m.paidHouses}/${m.counting} houses).<br><br>Once sealed, nobody, including administrators, can change this event or its payments. A SHA-256 fingerprint of the final record is stored for verification.`,
     '🔒 Seal permanently', false, 'Closing note (optional)');
   if (note === null) return;
   const r = await act(() => S.api.sealEvent(id, note), 'Event sealed. The record is now permanent.');

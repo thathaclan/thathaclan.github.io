@@ -1,5 +1,5 @@
 /* =====================================================================
-   CORE — state, permissions, money, metrics, UI helpers
+   CORE, state, permissions, money, metrics, UI helpers
    ===================================================================== */
 'use strict';
 
@@ -17,8 +17,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 const reduceMotion = () => document.body.classList.contains('no-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const today = () => new Date().toISOString().slice(0, 10);
 const initials = (n) => String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
-const fmtDate = (d, opts = { day: 'numeric', month: 'short', year: 'numeric' }) => d ? new Date(d.length === 10 ? d + 'T00:00:00' : d).toLocaleDateString('en-ZA', opts) : '—';
-const fmtDateTime = (d) => d ? new Date(d).toLocaleString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+const fmtDate = (d, opts = { day: 'numeric', month: 'short', year: 'numeric' }) => d ? new Date(d.length === 10 ? d + 'T00:00:00' : d).toLocaleDateString('en-ZA', opts) : '-';
+const fmtDateTime = (d) => d ? new Date(d).toLocaleString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
 const year = (d) => d ? String(d).slice(0, 4) : '';
 function timeAgo(ts) {
   const s = Math.floor((Date.now() - new Date(ts).getTime()) / 1000);
@@ -61,7 +61,7 @@ const eventById = (id) => D().events.find(e => e.id === id);
 const currentEvent = () => eventById(S.ev);
 const activeHouses = () => D().houses.filter(h => !h.archived);
 const housesOf = (gid) => activeHouses().filter(h => h.grand_house_id === gid).sort((a, b) => a.sort - b.sort);
-const houseLabel = (id) => { const h = house(id); const g = grandOf(id); return h ? `${h.name}${g ? ' · ' + g.name : ''}` : '—'; };
+const houseLabel = (id) => { const h = house(id); const g = grandOf(id); return h ? `${h.name}${g ? ' · ' + g.name : ''}` : '-'; };
 
 // ---------------- Permissions (UI mirror of database rules) ----------------
 const RANKN = (r) => ROLES[r]?.rank || 0;
@@ -167,8 +167,12 @@ function loadVendor(file) {
   if (lazyScripts[file]) return lazyScripts[file];
   const ref = document.querySelector('script[src$="supabase.js"]');
   const src = ref ? ref.getAttribute('src').replace(/supabase\.js$/, file) : 'vendor/' + file;
-  return lazyScripts[file] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => { delete lazyScripts[file]; rej(new Error('Could not load ' + file + ' — check your connection.')); }; document.head.appendChild(s); });
+  return lazyScripts[file] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => { delete lazyScripts[file]; rej(new Error('Could not load ' + file + ', check your connection.')); }; document.head.appendChild(s); });
 }
+// Colour themes: [id, name, swatch class, phone status-bar colour]
+const THEMES = [['green', 'Thatha Green', 'sw-green', '#072826'], ['dark', 'Midnight', 'sw-dark', '#0B0B0C'], ['light', 'Ivory', 'sw-light', '#FAF8F3'], ['yellow', 'Heritage Gold', 'sw-yellow', '#F4A91E'],
+  ['royal', 'Royal Blue', 'sw-royal', '#0A1633'], ['ocean', 'Ocean', 'sw-ocean', '#052430'], ['wine', 'Burgundy', 'sw-wine', '#2A0812'], ['amethyst', 'Amethyst', 'sw-amethyst', '#1C0E30'],
+  ['forest', 'Forest', 'sw-forest', '#0C2114'], ['earth', 'Earth', 'sw-earth', '#24170C'], ['sky', 'Sky', 'sw-sky', '#F4F9FF'], ['rose', 'Rose', 'sw-rose', '#FFF7F9']];
 async function act(fn, okMsg) {
   try { const r = await fn(); if (okMsg) toast(okMsg); await refresh(); return r ?? true; }
   catch (e) { console.error(e); toast(e.message || String(e), true); return false; }
@@ -309,12 +313,12 @@ function eventPicker(label = 'Viewing event') {
 function sealedBanner(ev) {
   if (!ev || ev.status !== 'sealed') return '';
   return `<div class="banner sealed"><div class="seal-medal"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></div>
-    <div style="flex:1;min-width:220px"><b>This event is sealed</b> — sealed ${fmtDateTime(ev.sealed_at)} by ${esc(memberName(ev.sealed_by))}. Records are permanent and cannot be altered.
+    <div style="flex:1;min-width:220px"><b>This event is sealed</b>, sealed ${fmtDateTime(ev.sealed_at)} by ${esc(memberName(ev.sealed_by))}. Records are permanent and cannot be altered.
     <div class="hash">Fingerprint (SHA-256): ${esc(ev.seal_hash || '')}</div></div>
     <button class="btn btn-ghost sm" onclick="verifySeal('${ev.id}')">Verify fingerprint</button></div>`;
 }
 async function verifySeal(id) {
-  try { const ok = await S.api.verifySeal(id); toast(ok ? '✓ Fingerprint verified — the sealed record is intact.' : '✕ Fingerprint mismatch — investigate immediately.', !ok); }
+  try { const ok = await S.api.verifySeal(id); toast(ok ? '✓ Fingerprint verified, the sealed record is intact.' : '✕ Fingerprint mismatch, investigate immediately.', !ok); }
   catch (e) { toast(e.message, true); }
 }
 function setEvent(id) { S.ev = id; S.evChosen = true; try { localStorage.setItem('thatha_event', id); } catch (_) {} renderView(); renderChrome(); }

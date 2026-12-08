@@ -1,4 +1,4 @@
-/* REPORTS — statement by country, exports */
+/* REPORTS, statement by country, exports */
 'use strict';
 
 VIEW_RENDER.reports = (el) => {
@@ -11,7 +11,7 @@ VIEW_RENDER.reports = (el) => {
   el.innerHTML = `
   <div class="view-head">
     <div><div class="eyebrow">Financial accounting statement</div><h1 class="h-display">Reports by Country</h1>
-      <p class="sub">Report on South Africa, United Kingdom, Zimbabwe and Other contributions — or the whole clan. Only confirmed payments are counted.</p></div>
+      <p class="sub">Report on South Africa, United Kingdom, Zimbabwe and Other contributions, or the whole clan. Only confirmed payments are counted.</p></div>
     <div class="head-actions">${reportTabs()}${eventPicker('Event')}</div>
   </div>
   <div class="toolbar">
@@ -49,7 +49,7 @@ async function renderStatement() {
   const th = 'font-size:10px;text-transform:uppercase;color:#64748B;font-weight:700;';
   const regionRows = m.regions.map(r => {
     const share = m.collected ? (r.total / m.collected * 100) : 0;
-    const native = Object.entries(r.native).map(([c, v]) => fmtIn(v, c)).join(' + ') || '—';
+    const native = Object.entries(r.native).map(([c, v]) => fmtIn(v, c)).join(' + ') || '-';
     return `<tr style="border-bottom:1px solid #E5E7EB;${R && r.code === rf ? 'background:#FFF6DD;' : ''}"><td style="padding:7px 10px;font-weight:700;cursor:pointer" onclick="S.reportRegion='${r.code}';renderView()" title="Report for ${esc(r.name)} only">${flag(r.code)} ${esc(r.name)}</td><td style="padding:7px 10px;text-align:center;">${r.n}</td><td style="padding:7px 10px;${mono};font-size:11px;color:#475569;">${esc(native)}</td>
       <td style="padding:7px 10px;width:150px;"><div style="height:7px;background:#E8E2D2;border-radius:9px;overflow:hidden"><div style="width:${share.toFixed(1)}%;height:100%;background:#C9830B"></div></div></td>
       <td style="padding:7px 10px;text-align:right;${mono};font-weight:700;">${fmt(r.total)}</td></tr>`;
@@ -59,7 +59,7 @@ async function renderStatement() {
       const hc = conf.filter(c => c.child_house_id === h.id);
       const sum = hc.reduce((a, c) => a + Number(c.amount_zar), 0);
       const b = m.byHouse[h.id];
-      const st = R ? (sum > 0 ? 'PAID' : '—') : ({ full: 'PAID', part: 'PARTIAL', exempt: 'EXEMPT', await: 'PENDING', pending: 'PENDING' }[b.status]);
+      const st = R ? (sum > 0 ? 'PAID' : '-') : ({ full: 'PAID', part: 'PARTIAL', exempt: 'EXEMPT', await: 'PENDING', pending: 'PENDING' }[b.status]);
       const col = st === 'PAID' ? '#047857' : st === 'PARTIAL' ? '#B45309' : st === 'EXEMPT' ? '#64748B' : '#9A3412';
       if (R && !hc.length) return '';
       const payers = showPayers && hc.length ? `<div style="font-size:10.5px;color:#52605E;margin-top:2px;">${hc.map(c => `${flag(c.region_code,11)} ${esc(c.payer_name)} · ${esc(c.method || '')} · ${fmtIn(c.amount, c.currency)}`).join('<br>')}</div>` : '';
@@ -71,7 +71,7 @@ async function renderStatement() {
     const sub = conf.filter(c => g.houses.some(h => h.id === c.child_house_id)).reduce((a, c) => a + Number(c.amount_zar), 0);
     return `<tbody><tr style="background:#072826;color:#fff;"><td style="padding:8px 12px;font-family:'Cinzel',serif;font-weight:700;font-size:13px;letter-spacing:.06em;"><span style="display:inline-block;width:9px;height:9px;border-radius:9px;background:${g.accent};margin-right:8px;"></span>${esc(g.name)} GRAND HOUSE</td>
       <td style="padding:8px;text-align:center;font-size:11px;color:#FBC558;">${R ? '' : `${g.paid} of ${g.counting} paid`}</td><td style="padding:8px 14px;text-align:right;font-size:11px;color:#FBC558;">AMOUNT (${S.cur})</td></tr>${rows}
-      <tr style="background:#F3EFE6;border-top:1.5px solid #072826;border-bottom:2px solid #072826;"><td colspan="2" style="padding:6px 12px;text-align:right;font-size:11px;font-weight:800;text-transform:uppercase;color:#072826;">Subtotal — ${esc(g.name)}</td><td style="padding:6px 14px;text-align:right;${mono};font-weight:800;color:#072826;">${fmt(sub)}</td></tr></tbody>`;
+      <tr style="background:#F3EFE6;border-top:1.5px solid #072826;border-bottom:2px solid #072826;"><td colspan="2" style="padding:6px 12px;text-align:right;font-size:11px;font-weight:800;text-transform:uppercase;color:#072826;">Subtotal, ${esc(g.name)}</td><td style="padding:6px 14px;text-align:right;${mono};font-weight:800;color:#072826;">${fmt(sub)}</td></tr></tbody>`;
   }).join('');
   const curName = { ZAR: 'South African Rand (ZAR)', USD: 'US Dollar (USD)', GBP: 'British Pound (GBP)' }[S.cur];
   sheet.innerHTML = `
@@ -82,7 +82,7 @@ async function renderStatement() {
           <div><div style="font-family:'Cinzel',serif;font-size:17px;font-weight:800;color:#072826;letter-spacing:.04em;">CHARLES THATHA NCUBE FAMILY</div>
           <div style="font-size:11.5px;font-weight:700;color:#C9830B;text-transform:uppercase;letter-spacing:.13em;">${R ? `${esc(R.name)} Contributions Report` : 'Official Contribution & Treasury Statement'}</div></div></div>
         <div style="text-align:right;font-size:10.5px;color:#475569;line-height:1.55;"><div><b>Generated:</b> ${fmtDateTime(new Date().toISOString())}</div><div><b>Currency:</b> ${curName}</div><div><b>Prepared by:</b> ${esc(S.me.full_name)}</div>
-          ${ev.status === 'sealed' ? `<div style="color:#B45309;font-weight:800;">🔒 SEALED ${fmtDate(ev.sealed_at)}</div>` : '<div style="color:#047857;font-weight:700;">● Event open — interim statement</div>'}</div>
+          ${ev.status === 'sealed' ? `<div style="color:#B45309;font-weight:800;">🔒 SEALED ${fmtDate(ev.sealed_at)}</div>` : '<div style="color:#047857;font-weight:700;">● Event open, interim statement</div>'}</div>
       </div>
       <div style="margin-top:14px;padding:13px 15px;background:#FAF8F3;border-left:4px solid #F4A91E;">
         <div style="font-size:13px;font-weight:800;color:#072826;">${esc(ev.title)}</div>
@@ -102,7 +102,7 @@ async function renderStatement() {
       <table style="width:100%;border-collapse:collapse;margin-top:16px;">
         <thead><tr style="border-top:2px solid #072826;border-bottom:2px solid #072826;background:#F3EFE6;color:#072826;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;"><th style="padding:7px 12px;text-align:left;">Grand House / Children House${showPayers ? ' &amp; payers' : ''}</th><th style="padding:7px 8px;width:80px;">Status</th><th style="padding:7px 14px;text-align:right;width:130px;">Confirmed</th></tr></thead>
         ${sections}
-        <tfoot><tr style="background:#072826;color:#fff;"><td colspan="2" style="padding:11px 14px;text-align:right;font-family:'Cinzel',serif;font-size:13.5px;font-weight:800;letter-spacing:.05em;">${R ? `TOTAL — ${esc(R.name.toUpperCase())}` : 'GRAND TOTAL CONFIRMED'} (${S.cur})</td>
+        <tfoot><tr style="background:#072826;color:#fff;"><td colspan="2" style="padding:11px 14px;text-align:right;font-family:'Cinzel',serif;font-size:13.5px;font-weight:800;letter-spacing:.05em;">${R ? `TOTAL, ${esc(R.name.toUpperCase())}` : 'GRAND TOTAL CONFIRMED'} (${S.cur})</td>
           <td style="padding:11px 14px;text-align:right;${mono};font-size:15px;font-weight:800;color:#F4A91E;border-bottom:4px double #F4A91E;">${fmt(total)}</td></tr></tfoot>
       </table>
       ${ev.status === 'sealed' ? `<div style="margin-top:14px;padding:10px 12px;border:1px dashed #C9830B;background:#FFF9EA;font-size:10px;color:#6B4A10;${mono};word-break:break-all;">SEALED RECORD · SHA-256 ${esc(ev.seal_hash || '')}</div>` : ''}
@@ -150,14 +150,14 @@ function copyWhatsApp() {
       const hc = conf.filter(c => c.child_house_id === h.id); const s = hc.reduce((a, c) => a + Number(c.amount_zar), 0);
       if (rf !== 'ALL' && !hc.length) return null;
       const b = m.byHouse[h.id]; const icon = rf !== 'ALL' ? '✅' : { full: '✅', part: '🟡', exempt: '➖', await: '⏳', pending: '⬜' }[b.status];
-      return `${icon} ${h.name}: *${fmt(s)}*${hc.length ? ' — ' + hc.map(c => `${region(c.region_code).flag}${c.method ? ' ' + c.method : ''}`).join(', ') : ''}`;
+      return `${icon} ${h.name}: *${fmt(s)}*${hc.length ? ', ' + hc.map(c => `${region(c.region_code).flag}${c.method ? ' ' + c.method : ''}`).join(', ') : ''}`;
     }).filter(Boolean);
     if (!lines.length) return;
     L.push(`*▪ ${g.name}* (${g.paid}/${g.counting} paid)`, ...lines, `_Subtotal: ${fmt(conf.filter(c => g.houses.some(h => h.id === c.child_house_id)).reduce((a, c) => a + Number(c.amount_zar), 0))}_`, '');
   });
   L.push(bar, `_Confirmed payments only · ${m.pend.length} awaiting confirmation_`);
   const text = L.join('\n');
-  (hasDesktop ? desktop.copyText(text) : navigator.clipboard.writeText(text)).then(() => toast('WhatsApp report copied — paste it into your group.')).catch(() => toast('Could not copy to clipboard.', true));
+  (hasDesktop ? desktop.copyText(text) : navigator.clipboard.writeText(text)).then(() => toast('WhatsApp report copied, paste it into your group.')).catch(() => toast('Could not copy to clipboard.', true));
 }
 function exportCSV() {
   const ev = currentEvent(), rf = S.reportRegion || 'ALL';
@@ -166,5 +166,5 @@ function exportCSV() {
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const csv = [cols.map(q).join(','), ...rows.map(c => [grandOf(c.child_house_id)?.name, house(c.child_house_id)?.name, c.payer_name, region(c.region_code).name, c.amount, c.currency, c.fx_to_zar, c.amount_zar, c.method, c.reference, c.paid_on, c.status, memberName(c.submitted_by), c.reviewed_by ? memberName(c.reviewed_by) : '', c.reviewed_at || '', c.review_note || ''].map(q).join(','))].join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = fileStamp() + '.csv'; a.click();
-  toast('CSV downloaded — opens in Excel or Google Sheets.');
+  toast('CSV downloaded, opens in Excel or Google Sheets.');
 }

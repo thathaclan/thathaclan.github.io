@@ -1,5 +1,5 @@
 /* =====================================================================
-   PHOTO EDITOR — position, zoom, rotate, flip and crop a picture to a
+   PHOTO EDITOR, position, zoom, rotate, flip and crop a picture to a
    circle before it is saved. Used for profile pictures (Settings) and
    for people in the family tree.
      photoEditor(source, { title, square, size, extra, onSave(file, extras) })

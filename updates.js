@@ -1,4 +1,4 @@
-/* APP UPDATES — desktop only. Talks to the self-updater in the main process. */
+/* APP UPDATES, desktop only. Talks to the self-updater in the main process. */
 const UPD = { s: null };
 const hasUpdater = () => !!(window.desktop && window.desktop.updates);
 if (hasUpdater()) SETTINGS_TABS.push(['updates', 'App updates', 'refresh', 'Version and automatic updates for this computer']);
@@ -13,9 +13,9 @@ function updStateText(s) {
     none: 'You have the latest version.',
     available: `Version ${v} is available.`,
     downloading: `Downloading version ${v}… ${Math.round((s.progress || 0) * 100)}%`,
-    ready: `Version ${v} is downloaded — it installs when you close or reopen the app.`,
+    ready: `Version ${v} is downloaded, it installs when you close or reopen the app.`,
     applying: `Installing version ${v} in a few seconds…`,
-    installing: 'Installing — the app will reopen in a moment…',
+    installing: 'Installing, the app will reopen in a moment…',
     error: s.error || 'Something went wrong.'
   }[s.state] || '';
 }
@@ -43,7 +43,7 @@ SETTINGS_RENDER.updates = () => {
   <div class="card pad" style="margin-top:16px"><div class="section-title"><span>How updates work</span></div>
     <ul class="upd-how">
       <li><b>Every time the app opens</b> it checks the family website for a newer version.</li>
-      <li>A new version downloads by itself (usually about 1 MB) and installs after a short countdown — the app reopens on the new version within seconds.</li>
+      <li>A new version downloads by itself (usually about 1 MB) and installs after a short countdown, the app reopens on the new version within seconds.</li>
       <li>If you are busy filling in a form, nothing interrupts you: the update installs when you close the app.</li>
       <li>Updates come only from thathaclan.github.io and are checked against a SHA-256 fingerprint before they run. Your sign-in and settings are kept.</li>
     </ul>
@@ -69,7 +69,7 @@ function updUserBusy() {
 function updShowCountdown({ version, seconds }) {
   if (updUserBusy()) {
     window.desktop.updates.postpone();
-    toast(`Version ${version} is ready — it will install when you close the app.`);
+    toast(`Version ${version} is ready, it will install when you close the app.`);
     return;
   }
   $('#upd-overlay')?.remove();
@@ -90,20 +90,20 @@ function updShowCountdown({ version, seconds }) {
       clearInterval(watch); clearInterval(t);
       window.desktop.updates.postpone();
       o.classList.remove('open'); setTimeout(() => o.remove(), 400);
-      toast(`No problem — version ${version} will install when you close the app.`);
+      toast(`No problem, version ${version} will install when you close the app.`);
     }
   }, 250);
   o.querySelector('[data-now]').onclick = () => { clearInterval(t); clearInterval(watch); updInstall(); };
 }
 
-// "App updated" message — shown once after the desktop app or the website moves to a new version
+// "App updated" message, shown once after the desktop app or the website moves to a new version
 function whatsNewModal(version, notes) {
   const list = (notes || []).filter(Boolean);
   const m = openModal(`<div class="wn">
       <div class="wn-badge"><img src="t-icon.png" alt=""/><i>✨</i></div>
       <div class="eyebrow">Version ${esc(version || '')}</div>
       <h3>App updated with the latest</h3>
-      <p class="t-muted">${list.length ? 'Here is what is new for the family.' : 'You have the newest version — with fixes and improvements to keep everything running smoothly.'} Everything you had is still here.</p>
+      <p class="t-muted">${list.length ? 'Here is what is new for the family.' : 'You have the newest version, with fixes and improvements to keep everything running smoothly.'} Everything you had is still here.</p>
       ${list.length ? `<ul class="wn-list">${list.map(n => `<li><span>✦</span>${esc(n)}</li>`).join('')}</ul>` : ''}
       <div class="modal-actions"><button class="btn btn-gold shine" data-x>Let's go</button></div>
     </div>`);
@@ -141,7 +141,7 @@ async function getWindowsApp() {
   try {
     const m = await fetch('desktop/latest.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json());
     if (!m.full?.url) throw new Error('No installer published yet.');
-    const ok = await confirmBox('Install the Windows app?', `Version <b>${esc(m.version)}</b> · ${fmtMB(m.full.size)}. Run the downloaded file to install — no administrator rights needed. After that it keeps itself up to date.`, 'Download');
+    const ok = await confirmBox('Install the Windows app?', `Version <b>${esc(m.version)}</b> · ${fmtMB(m.full.size)}. Run the downloaded file to install, no administrator rights needed. After that it keeps itself up to date.`, 'Download');
     if (ok) location.href = m.full.url;
   } catch (e) { toast('The Windows app is not available right now.', true); }
 }

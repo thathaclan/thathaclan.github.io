@@ -1,4 +1,4 @@
-/* REPORTS — Overview (all events, grand houses, monthly inflow, family tree) and WhatsApp summaries */
+/* REPORTS, Overview (all events, grand houses, monthly inflow, family tree) and WhatsApp summaries */
 'use strict';
 
 // ---------------- shared helpers ----------------
@@ -6,7 +6,7 @@ const WA_BAR = '━━━━━━━━━━━━━━━━━━';
 const waBar = (pct, n = 10) => { const f = Math.max(0, Math.min(n, Math.round(pct / 100 * n))); return '▰'.repeat(f) + '▱'.repeat(n - f); };
 const pctOf = (a, b) => b > 0 ? Math.min(100, Math.round(a / b * 100)) : 0;
 const plural = (n, w, ws) => `${n} ${n === 1 ? w : (ws || w + 's')}`;
-function copyOut(text, msg = 'Copied — paste it into WhatsApp.') {
+function copyOut(text, msg = 'Copied, paste it into WhatsApp.') {
   return (hasDesktop ? desktop.copyText(text) : navigator.clipboard.writeText(text)).then(() => toast(msg)).catch(() => toast('Could not copy to clipboard.', true));
 }
 function openWhatsApp(text) { window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener'); }
@@ -14,7 +14,7 @@ function downloadCSV(name, cols, rows) {
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const csv = [cols.map(q).join(','), ...rows.map(r => r.map(q).join(','))].join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = name + '.csv'; a.click();
-  toast('CSV downloaded — opens in Excel or Google Sheets.');
+  toast('CSV downloaded, opens in Excel or Google Sheets.');
 }
 const confirmedAll = () => D().contributions.filter(c => c.status === 'confirmed');
 const monthKey = (d) => String(d || '').slice(0, 7);
@@ -24,12 +24,12 @@ const daysLeft = (d) => d ? Math.ceil((new Date(d + 'T23:59:59') - new Date()) /
 
 // ---------------- WhatsApp summaries ----------------
 const SUMMARIES = [
-  { id: 'quick', icon: '⚡', title: 'Quick status', desc: 'Three lines for the family group — where the current event stands.', need: 'event' },
+  { id: 'quick', icon: '⚡', title: 'Quick status', desc: 'Three lines for the family group, where the current event stands.', need: 'event' },
   { id: 'owing', icon: '🔔', title: 'Friendly reminder', desc: 'Houses still to contribute, grouped by Grand House, with a warm nudge.', need: 'event' },
-  { id: 'thanks', icon: '🙏', title: 'Thank-you roll', desc: 'Houses confirmed in the last 7 days — a public thank-you.', need: 'event' },
+  { id: 'thanks', icon: '🙏', title: 'Thank-you roll', desc: 'Houses confirmed in the last 7 days, a public thank-you.', need: 'event' },
   { id: 'league', icon: '🏆', title: 'Grand House progress', desc: 'Every Grand House with a progress bar, best first.', need: 'event' },
   { id: 'country', icon: '🌍', title: 'By country', desc: 'Totals and number of payments per country.', need: 'event' },
-  { id: 'events', icon: '📚', title: 'All events overview', desc: 'Every event: collected, target and status — the treasury at a glance.' },
+  { id: 'events', icon: '📚', title: 'All events overview', desc: 'Every event: collected, target and status, the treasury at a glance.' },
   { id: 'tree', icon: '🌳', title: 'Family tree summary', desc: 'People recorded, living, in loving memory and the largest houses.' },
   { id: 'dates', icon: '🎂', title: 'Birthdays & remembrance', desc: 'Birthdays and days of remembrance in the next 30 days.' },
   { id: 'house', icon: '🏠', title: 'House statement', desc: 'One house: what it has given for every event.', pick: 'house' },
@@ -47,7 +47,7 @@ function summaryText(id, opt = {}) {
       return [`*${ev.title}* ${ev.status === 'sealed' ? '🔒' : ''}`.trim(),
         `💰 *${fmt(m.collected)}* of ${fmt(m.target)} · ${waBar(m.pct)} ${m.pct}%`,
         `🏠 ${m.paidHouses} of ${m.counting} houses have contributed${m.pend.length ? ` · ⏳ ${plural(m.pend.length, 'payment')} awaiting confirmation` : ''}`,
-        dl != null && ev.status !== 'sealed' ? (dl >= 0 ? `📅 Due ${fmtDate(ev.due_date)} — ${plural(dl, 'day')} left` : `📅 Was due ${fmtDate(ev.due_date)}`) : ''].filter(Boolean).join('\n');
+        dl != null && ev.status !== 'sealed' ? (dl >= 0 ? `📅 Due ${fmtDate(ev.due_date)}, ${plural(dl, 'day')} left` : `📅 Was due ${fmtDate(ev.due_date)}`) : ''].filter(Boolean).join('\n');
     }
     case 'owing': {
       const L = head(`🔔 Gentle reminder · ${ev.title}`);
@@ -57,10 +57,10 @@ function summaryText(id, opt = {}) {
         const left = g.houses.filter(h => ['pending', 'await', 'part'].includes(m.byHouse[h.id].status));
         if (!left.length) return; n += left.length;
         L.push(`*${g.name}* (${g.paid}/${g.counting} done)`);
-        left.forEach(h => { const b = m.byHouse[h.id]; L.push(`  ${b.status === 'part' ? '🟡' : b.status === 'await' ? '⏳' : '▫️'} ${h.name}${b.status === 'part' ? ` — ${fmt(Math.max(0, m.pledge - b.confirmed))} to go` : b.status === 'await' ? ' — payment being confirmed' : ''}`); });
+        left.forEach(h => { const b = m.byHouse[h.id]; L.push(`  ${b.status === 'part' ? '🟡' : b.status === 'await' ? '⏳' : '▫️'} ${h.name}${b.status === 'part' ? `, ${fmt(Math.max(0, m.pledge - b.confirmed))} to go` : b.status === 'await' ? ', payment being confirmed' : ''}`); });
         L.push('');
       });
-      if (!n) L.push('🎉 Every house has contributed — thank you all!');
+      if (!n) L.push('🎉 Every house has contributed, thank you all!');
       if (ev.due_date) L.push(`📅 Please contribute by *${fmtDate(ev.due_date)}*.`);
       L.push('Record your payment in the portal or send proof to your house representative. Together we stand. 🤝🏾');
       return [...L, ...foot].join('\n');
@@ -73,7 +73,7 @@ function summaryText(id, opt = {}) {
       else {
         L.push('With gratitude to these houses for their contributions this week:', '');
         const byH = {}; recent.forEach(c => { byH[c.child_house_id] = (byH[c.child_house_id] || 0) + Number(c.amount_zar); });
-        Object.entries(byH).sort((a, b) => b[1] - a[1]).forEach(([hid, amt]) => L.push(`✅ *${house(hid)?.name || hid}* (${grandOf(hid)?.name || ''}) — ${fmt(amt)}`));
+        Object.entries(byH).sort((a, b) => b[1] - a[1]).forEach(([hid, amt]) => L.push(`✅ *${house(hid)?.name || hid}* (${grandOf(hid)?.name || ''}), ${fmt(amt)}`));
         L.push('', `This week: *${fmt(recent.reduce((a, c) => a + Number(c.amount_zar), 0))}* · Total so far: *${fmt(m.collected)}* (${m.pct}%)`);
       }
       return [...L, ...foot].join('\n');
@@ -108,16 +108,16 @@ function summaryText(id, opt = {}) {
       const L = head('🌳 Family tree summary');
       L.push(`👨‍👩‍👧‍👦 People recorded: *${ppl.length}*`, `💚 Living: *${ppl.length - dec}*`, `🕯️ In loving memory: *${dec}*`,
         `🏠 Houses with a tree started: *${Object.keys(byH).length}* of ${activeHouses().length}`, '', '*Largest family trees*');
-      Object.entries(byH).sort((a, b) => b[1] - a[1]).slice(0, 5).forEach(([hid, n], i) => L.push(`${i + 1}. ${house(hid)?.name || hid} — ${plural(n, 'person', 'people')}`));
+      Object.entries(byH).sort((a, b) => b[1] - a[1]).slice(0, 5).forEach(([hid, n], i) => L.push(`${i + 1}. ${house(hid)?.name || hid}, ${plural(n, 'person', 'people')}`));
       const empty = activeHouses().filter(h => !byH[h.id]);
-      if (empty.length) L.push('', `_${plural(empty.length, 'house')} still to add their family — open Family Tree in the portal to start yours._`);
+      if (empty.length) L.push('', `_${plural(empty.length, 'house')} still to add their family, open Family Tree in the portal to start yours._`);
       return [...L, ...foot].join('\n');
     }
     case 'dates': {
       const list = familyDates(30);
       const L = head('🎂 Birthdays & remembrance · next 30 days');
       if (!list.length) L.push('No birthdays or remembrance days recorded for the next 30 days.');
-      list.forEach(d => { const hn = house(d.p.child_house_id)?.name; L.push(`${OCC[d.kind].icon} *${d.p.full_name}* — ${occLine(d)} · ${fmtDate(localISO(d.date), { day: 'numeric', month: 'short' })} (${whenText(d.inDays)})${hn ? ` · ${hn}` : ''}`); });
+      list.forEach(d => { const hn = house(d.p.child_house_id)?.name; L.push(`${OCC[d.kind].icon} *${d.p.full_name}*, ${occLine(d)} · ${fmtDate(localISO(d.date), { day: 'numeric', month: 'short' })} (${whenText(d.inDays)})${hn ? ` · ${hn}` : ''}`); });
       L.push('', 'Leave a wish or light a candle on the family portal 💛', portalURL());
       return [...L, ...foot].join('\n');
     }

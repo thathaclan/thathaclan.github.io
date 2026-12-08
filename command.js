@@ -112,6 +112,8 @@ function attentionItems() {
   const myPosts = new Set((D().posts || []).filter(p => p.author_id === me.id).map(p => p.id));
   const replies = (D().comments || []).filter(c => myPosts.has(c.post_id) && c.author_id !== me.id && c.created_at > wallSeen);
   if (replies.length) items.push({ kind: 'notice', title: `💬 ${replies.length} new comment${replies.length > 1 ? 's' : ''} on your posts`, sub: `${memberName(replies[replies.length - 1].author_id)}: ${replies[replies.length - 1].body.slice(0, 60)}`, run: () => go('board'), who: replies[replies.length - 1].author_id });
+  (D().stars || []).filter(x => x.receiver_id === me.id && x.created_at > wallSeen).slice(0, 3).forEach(x => items.push({ kind: 'notice', title: `${'⭐'.repeat(x.stars)} ${memberName(x.giver_id)} appreciates you`, sub: (typeof STAR_REASONS !== 'undefined' && STAR_REASONS[x.reason]?.[1] || '') + (x.note ? ': ' + x.note : ''), run: () => openProfile(), who: x.giver_id }));
+  (D().posts || []).filter(p => p.kind === 'achievement' && p.author_id !== me.id && p.created_at > wallSeen && Date.now() - new Date(p.created_at) < 3 * 864e5).slice(0, 3).forEach(p => items.push({ kind: 'notice', title: '🏆 ' + memberName(p.author_id) + ' reached a goal', sub: p.body.slice(0, 80), run: () => go('board'), who: p.author_id }));
   // Today's birthdays and days of remembrance, so everyone can take part
   if (typeof familyDates === 'function') familyDates(0).forEach(d => {
     const mine = (D().tributes || []).some(t => t.person_id === d.p.id && t.occasion === d.kind && t.occ_year === d.date.getFullYear() && t.author_id === me.id);

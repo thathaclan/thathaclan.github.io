@@ -1,9 +1,9 @@
-/* AUTOFILL — works the same on the website and in the desktop app.
+/* AUTOFILL, works the same on the website and in the desktop app.
    1. Forms about YOU (sign-in, registration, your profile, e-mail/password) get the standard
       autocomplete hints, so browsers and password managers fill them correctly.
    2. Forms about OTHER people switch personal browser autofill off (so your own name or phone
       never lands in someone else's record) and offer suggestions from the family records instead:
-      names, cities, countries, places and payers — via <datalist>, which also works in the desktop app.
+      names, cities, countries, places and payers, via <datalist>, which also works in the desktop app.
    3. Your sign-in e-mail is remembered on this device. */
 'use strict';
 
@@ -132,7 +132,7 @@ async function rememberOnFail(form, f, err) {
   document.querySelector('.quick-signin')?.remove();
   const pw = form.querySelector('[name=password]'); if (pw) { pw.value = ''; pw.focus(); }
   const msg = document.getElementById('auth-msg');
-  if (msg) msg.innerHTML = '<div class="err">The password saved on this computer no longer works — perhaps it was changed. Please type your current password; it will be remembered again.</div>';
+  if (msg) msg.innerHTML = '<div class="err">The password saved on this computer no longer works, perhaps it was changed. Please type your current password; it will be remembered again.</div>';
 }
 
 // Settings → Account: manage the saved sign-in

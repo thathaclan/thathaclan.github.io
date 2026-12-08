@@ -1,4 +1,4 @@
-/* BUSY INDICATORS — show that the app is working, everywhere, on the website and the desktop app.
+/* BUSY INDICATORS, show that the app is working, everywhere, on the website and the desktop app.
    • A thin gold progress bar runs across the top whenever the app is talking to the database.
    • The button you pressed shows a spinner (and cannot be pressed twice) until the work is done.
    Every database call goes through S.api, so wrapping it once covers every screen. */

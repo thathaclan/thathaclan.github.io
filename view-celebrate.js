@@ -1,4 +1,4 @@
-/* BIRTHDAYS & REMEMBRANCE — celebrate the living, honour those who have gone before us, together */
+/* BIRTHDAYS & REMEMBRANCE, celebrate the living, honour those who have gone before us, together */
 'use strict';
 
 const OCC = {
@@ -46,7 +46,7 @@ function inviteText(d) {
   if (d.kind === 'birthday') return `🎂🎉 *${when} ${d.p.full_name} turns ${d.years}!*${h ? `\n_${h}_` : ''}\n\nLet's fill ${first}'s birthday wall with love 💛 Leave your wishes on the family portal:\n${url}\n\nOr reply here with your wishes for ${first} 🥳`;
   if (d.kind === 'remembrance') return `🕯️ *${when} we remember ${d.p.full_name}*\nwho passed away ${yrs(d.years)} ago.\n\nPlease light a candle and share a memory on the family portal, so the young ones know who ${first} was:\n${url}\n\n_Forever in our hearts._ 🤍`;
   if (d.kind === 'burial') return `🌿 *${when} marks ${yrs(d.years)} since ${d.p.full_name} was laid to rest*${d.p.resting_place ? ` at ${d.p.resting_place}` : ''}.\n\nLight a candle or share a memory on the family portal:\n${url}\n\n_Lala ngoxolo._ 🤍`;
-  return `🤍 *${when} ${d.p.full_name} would have turned ${d.years}.*\n\nLet us remember ${first} with love — light a candle or share a favourite memory on the family portal:\n${url}`;
+  return `🤍 *${when} ${d.p.full_name} would have turned ${d.years}.*\n\nLet us remember ${first} with love, light a candle or share a favourite memory on the family portal:\n${url}`;
 }
 function personalWish(d) {
   const first = d.p.full_name.split(' ')[0];
@@ -55,12 +55,12 @@ function personalWish(d) {
 }
 function weekText() {
   const list = familyDates(7);
-  if (!list.length) return `🗓️ *This week in the family*\nNo birthdays or remembrance days this week.\n\nHelp us complete the calendar — add dates of birth for your house on the portal: ${portalURL()}`;
-  return [`🗓️ *This week in the Thatha family*`, '', ...list.map(d => `${OCC[d.kind].icon} *${d.p.full_name}* — ${occLine(d)} · ${d.inDays === 0 ? '*today*' : dayLabel(d.date)}`), '', `Leave a wish or light a candle on the portal 💛`, portalURL()].join('\n');
+  if (!list.length) return `🗓️ *This week in the family*\nNo birthdays or remembrance days this week.\n\nHelp us complete the calendar, add dates of birth for your house on the portal: ${portalURL()}`;
+  return [`🗓️ *This week in the Thatha family*`, '', ...list.map(d => `${OCC[d.kind].icon} *${d.p.full_name}*, ${occLine(d)} · ${d.inDays === 0 ? '*today*' : dayLabel(d.date)}`), '', `Leave a wish or light a candle on the portal 💛`, portalURL()].join('\n');
 }
 function missingDatesText() {
   const miss = D().people.filter(p => !p.birth_date).length;
-  return `📅 *Help complete our family calendar*\n\nWe want to celebrate every birthday and remember every loved one on their day — but ${miss} people in our family tree have no date of birth yet.\n\nPlease open your house's family tree on the portal and add the dates you know (birthdays, the day a loved one passed away, and the day they were laid to rest):\n${portalURL()}\n\nThank you, family! 🤝🏾`;
+  return `📅 *Help complete our family calendar*\n\nWe want to celebrate every birthday and remember every loved one on their day, but ${miss} people in our family tree have no date of birth yet.\n\nPlease open your house's family tree on the portal and add the dates you know (birthdays, the day a loved one passed away, and the day they were laid to rest):\n${portalURL()}\n\nThank you, family! 🤝🏾`;
 }
 
 // ---------------- Page ----------------
@@ -72,14 +72,14 @@ VIEW_RENDER.celebrate = (el) => {
   el.innerHTML = `
   <div class="view-head">
     <div><div class="eyebrow">Celebrate · remember · together</div><h1 class="h-display">Birthdays &amp; Remembrance</h1>
-      <p class="sub">Celebrate the living and honour those who have gone before us. Leave wishes, light a candle, share a memory — and bring the whole family in on WhatsApp.</p></div>
+      <p class="sub">Celebrate the living and honour those who have gone before us. Leave wishes, light a candle, share a memory, and bring the whole family in on WhatsApp.</p></div>
     <div class="head-actions">
       <button class="btn btn-gold shine" onclick="openWhatsApp(weekText())">Share this week</button>
       <button class="btn btn-ghost" onclick="openWhatsApp(missingDatesText())">Ask family to add dates</button>
     </div>
   </div>
   ${today.length ? `<div class="cel-today">${today.map(d => todayCard(d)).join('')}</div>`
-    : `<div class="card pad cel-quiet"><span>🌤️</span><div><b>No birthdays or remembrance days today.</b><small>${upcoming[0] ? `Next: ${OCC[upcoming[0].kind].icon} ${esc(upcoming[0].p.full_name)} — ${occLine(upcoming[0])}, ${whenText(upcoming[0].inDays)}.` : 'Add dates of birth in the family tree to start the calendar.'}</small></div></div>`}
+    : `<div class="card pad cel-quiet"><span>🌤️</span><div><b>No birthdays or remembrance days today.</b><small>${upcoming[0] ? `Next: ${OCC[upcoming[0].kind].icon} ${esc(upcoming[0].p.full_name)}, ${occLine(upcoming[0])}, ${whenText(upcoming[0].inDays)}.` : 'Add dates of birth in the family tree to start the calendar.'}</small></div></div>`}
   <div class="toolbar" style="margin-top:20px">
     <div class="seg">${tabBtn('upcoming', 'Coming up', upcoming.length)}${tabBtn('calendar', 'Family calendar')}${tabBtn('memory', 'In loving memory', D().people.filter(p => p.is_deceased).length)}${tabBtn('missing', 'Missing dates', missing.length)}</div>
   </div>
@@ -104,6 +104,7 @@ function todayCard(d) {
         ${joy ? `<button class="btn btn-gold shine" onclick="tributeWall(${key})">🎉 Leave your wishes</button>`
               : `<button class="btn btn-gold" onclick="lightCandle(${key})" ${mineCandle ? 'disabled' : ''}>${mineCandle ? '🕯️ Your candle is lit' : '🕯️ Light a candle'}</button><button class="btn btn-ghost" onclick="tributeWall(${key})">Share a memory</button>`}
         <button class="btn btn-ok" onclick="openWhatsApp(inviteText(findOcc(${key})))">Invite family on WhatsApp</button>
+        <button class="btn btn-ghost" onclick="memoriesModal('${d.p.id}')">📸 Memories${memoriesOf(d.p.id).length ? ` (${memoriesOf(d.p.id).length})` : ''}</button>
         ${joy ? `<button class="btn btn-ghost" onclick="celebrationCard(${key})">Birthday card</button>` : `<button class="btn btn-ghost" onclick="celebrationCard(${key})">Remembrance card</button>`}
       </div>
     </div>
@@ -137,7 +138,7 @@ function calendarHTML() {
   return `<div class="cel-cal">${months.map(m => {
     const items = all.filter(d => d.date.getMonth() === m.getMonth() && d.date.getFullYear() === m.getFullYear());
     return `<div class="cel-month card pad"><div class="cel-month-h"><b>${m.toLocaleDateString('en-ZA', { month: 'long' })}</b><span>${m.getFullYear()}</span></div>
-      ${items.length ? items.map(d => `<div class="cel-mi ${OCC[d.kind].cls}" onclick="tributeWall('${d.p.id}','${d.kind}',${d.date.getFullYear()})"><i>${d.date.getDate()}</i>${OCC[d.kind].icon} <span>${esc(d.p.full_name)}</span></div>`).join('') : '<div class="t-muted" style="font-size:12px">—</div>'}
+      ${items.length ? items.map(d => `<div class="cel-mi ${OCC[d.kind].cls}" onclick="tributeWall('${d.p.id}','${d.kind}',${d.date.getFullYear()})"><i>${d.date.getDate()}</i>${OCC[d.kind].icon} <span>${esc(d.p.full_name)}</span></div>`).join('') : '<div class="t-muted" style="font-size:12px">-</div>'}
     </div>`; }).join('')}</div>`;
 }
 function memoryHTML() {
@@ -157,7 +158,8 @@ function memoryHTML() {
         ${p.death_date ? `<span><i>Passed away</i>${fmtDate(p.death_date)}</span>` : ''}
         ${p.burial_date ? `<span><i>Laid to rest</i>${fmtDate(p.burial_date)}${p.resting_place ? ` · ${esc(p.resting_place)}` : ''}</span>` : p.resting_place ? `<span><i>Resting place</i>${esc(p.resting_place)}</span>` : ''}
       </div>
-      <small>${esc(house(p.child_house_id)?.name || '')} · 🕯️ ${candles} · 💬 ${mems}</small>
+      <small>${esc(house(p.child_house_id)?.name || '')} · 🕯️ ${candles} · 💬 ${mems} · 📸 ${memoriesOf(p.id).length}</small>
+      <button class="btn btn-ghost xs" onclick="event.stopPropagation();memoriesModal('${p.id}')">📸 Photos, videos &amp; voices</button>
     </div>`; }).join('')}</div>`;
 }
 function missingHTML(list) {
@@ -180,13 +182,14 @@ function tributeWall(pid, kind, yr) {
     return `<div class="modal-head"><h3>${o.icon} ${joy ? 'Birthday wall' : 'Remembrance wall'}</h3><button class="x" data-x>✕</button></div>
       <div class="tw-hero ${o.cls}">${personAvatar(p, 'lg')}<div><b>${esc(p.full_name)}</b><span>${esc(occLine(d))} · ${dayLabel(d.date)} ${yr}</span>
         ${!joy && (p.birth_date || p.death_date) ? `<small>${year(p.birth_date) || '?'} – ${year(p.death_date) || '?'}${p.resting_place ? ' · ' + esc(p.resting_place) : ''}</small>` : ''}</div></div>
-      ${!joy ? `<div class="tw-candles">${candles.length ? candles.map(c => `<span class="tw-candle" title="${esc(member(c.author_id)?.full_name || 'Family')}"><i></i>${esc(firstNameOf(c.author_id))}</span>`).join('') : '<span class="t-muted" style="font-size:12.5px">No candles yet — be the first to light one.</span>'}</div>
-        <button class="btn ${mine ? 'btn-ghost' : 'btn-gold'}" data-candle ${mine ? 'disabled' : ''} style="width:100%;margin-bottom:14px">${mine ? '🕯️ Your candle is lit — thank you' : `🕯️ Light a candle for ${esc(p.full_name.split(' ')[0])}`}</button>` : ''}
+      ${!joy ? `<div class="tw-candles">${candles.length ? candles.map(c => `<span class="tw-candle" title="${esc(member(c.author_id)?.full_name || 'Family')}"><i></i>${esc(firstNameOf(c.author_id))}</span>`).join('') : '<span class="t-muted" style="font-size:12.5px">No candles yet, be the first to light one.</span>'}</div>
+        <button class="btn ${mine ? 'btn-ghost' : 'btn-gold'}" data-candle ${mine ? 'disabled' : ''} style="width:100%;margin-bottom:14px">${mine ? '🕯️ Your candle is lit, thank you' : `🕯️ Light a candle for ${esc(p.full_name.split(' ')[0])}`}</button>` : ''}
       <div class="tw-list">${words.length ? words.map(w => `<div class="tw-msg">${memberAvatar(w.author_id, 'sm')}<div><b>${esc(member(w.author_id)?.full_name || 'Family member')}</b><small>${timeAgo(w.created_at)}</small><p>${esc(w.message)}</p></div>
           ${w.author_id === S.me.id || can.rank() >= 4 ? `<button class="tw-del" data-del="${w.id}" title="Remove">✕</button>` : ''}</div>`).join('')
-        : `<div class="t-muted" style="text-align:center;padding:14px 0;font-size:13px">${joy ? 'No wishes yet — start the celebration! 🎉' : 'No memories shared yet.'}</div>`}</div>
+        : `<div class="t-muted" style="text-align:center;padding:14px 0;font-size:13px">${joy ? 'No wishes yet, start the celebration! 🎉' : 'No memories shared yet.'}</div>`}</div>
       <label class="field"><span>${joy ? 'Your birthday wish' : 'Share a memory or a prayer'}</span><textarea data-msg rows="3" maxlength="1200" placeholder="${joy ? `Happy birthday ${esc(p.full_name.split(' ')[0])}! …` : `I remember when ${esc(p.full_name.split(' ')[0])}…`}"></textarea></label>
       <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="memoriesModal('${pid}')">📸 Memories</button>
         <button class="btn btn-ok" data-wa>Invite family on WhatsApp</button>
         ${joy && d.inDays === 0 ? `<button class="btn btn-ghost" data-send>Send my wish on WhatsApp</button>` : ''}
         <button class="btn btn-gold" data-post>${joy ? 'Post my wish' : 'Share memory'}</button>
@@ -241,14 +244,14 @@ async function celebrationCard(pid, kind, yr) {
   g.fillStyle = '#E8DDBF'; g.font = '40px Georgia, serif';
   g.fillText(joy ? `${ordinal(d.years)} birthday · ${dayLabel(d.date)}` : (p.birth_date || p.death_date) ? `${year(p.birth_date) || '?'} – ${year(p.death_date) || '?'}` : occLine(d), cx, 870);
   g.fillStyle = 'rgba(255,255,255,.85)'; g.font = 'italic 38px Georgia, serif';
-  const line = joy ? 'Wishing you love, joy and many blessings.' : kind === 'remembrance' ? `${yrs(d.years)} since you left us — forever in our hearts.` : kind === 'burial' ? `${yrs(d.years)} since you were laid to rest. Lala ngoxolo.` : `You would have turned ${d.years} today. We remember you with love.`;
+  const line = joy ? 'Wishing you love, joy and many blessings.' : kind === 'remembrance' ? `${yrs(d.years)} since you left us, forever in our hearts.` : kind === 'burial' ? `${yrs(d.years)} since you were laid to rest. Lala ngoxolo.` : `You would have turned ${d.years} today. We remember you with love.`;
   wrapText(g, line, cx, 960, W - 220, 50);
   const t = tributeCounts(d);
   g.fillStyle = '#FBC558'; g.font = '600 30px Segoe UI, Arial, sans-serif';
   g.fillText(joy ? `💛 ${t.wishes} ${t.wishes === 1 ? 'wish' : 'wishes'} from the family` : `🕯️ ${t.candles} ${t.candles === 1 ? 'candle' : 'candles'} lit by the family`, cx, 1110);
   g.fillStyle = 'rgba(255,255,255,.6)'; g.font = '26px Segoe UI, Arial, sans-serif'; g.fillText('With love from the Thatha Descendants family · ' + portalURL().replace(/^https?:\/\//, '').replace(/\/$/, ''), cx, 1240);
   const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = `${p.full_name.replace(/\s+/g, '-')}-${joy ? 'birthday' : 'remembrance'}-${yr}.png`; a.click();
-  toast('Card saved — share it in your WhatsApp groups.');
+  toast('Card saved, share it in your WhatsApp groups.');
 }
 function wrapText(g, text, x, y, max, lh) {
   const words = text.split(' '); let line = '';

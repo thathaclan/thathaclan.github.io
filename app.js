@@ -1,9 +1,10 @@
 /* =====================================================================
-   APP — boot, authentication, navigation, chrome, live sync, themes
+   APP, boot, authentication, navigation, chrome, live sync, themes
    ===================================================================== */
 'use strict';
 
 const ICONS = {
+  champions: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0zM7 6H4v2a3 3 0 003 3M17 6h3v2a3 3 0 01-3 3"/>',
   board: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/>',
   inbox: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
   person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
@@ -34,6 +35,7 @@ const NAV = [
   { id: 'dashboard', label: 'Dashboard', min: 1 },
   { id: 'board', label: 'Family Wall', min: 1 },
   { id: 'inbox', label: 'Messages', min: 1 },
+  { id: 'champions', label: 'Family Champions', min: 1 },
   { id: 'events', label: 'Events & History', min: 1 },
   { id: 'lineage', label: 'Family Tree', min: 1 },
   { id: 'celebrate', label: 'Birthdays & Remembrance', min: 1 },
@@ -46,7 +48,7 @@ const NAV = [
   { sec: 'You' },
   { id: 'settings', label: 'Settings', min: 1 }
 ];
-const TITLES = { board: 'Family Wall', inbox: 'Messages', profile: 'Profile', celebrate: 'Birthdays & Remembrance', dashboard: 'Dashboard', events: 'Events & History', lineage: 'Family Tree', ledger: 'Contributions', reports: 'Reports', confirm: 'Confirm Payments', members: 'Members', console: 'Super Console', settings: 'Settings' };
+const TITLES = { champions: 'Family Champions', board: 'Family Wall', inbox: 'Messages', profile: 'Profile', celebrate: 'Birthdays & Remembrance', dashboard: 'Dashboard', events: 'Events & History', lineage: 'Family Tree', ledger: 'Contributions', reports: 'Reports', confirm: 'Confirm Payments', members: 'Members', console: 'Super Console', settings: 'Settings' };
 
 // ---------------- Connection ----------------
 // Built-in settings come encoded from config.js and are never shown on screen.
@@ -103,8 +105,12 @@ async function refresh() {
     setSync('busy');
     try {
       S.me = await S.api.myProfile();
+      // pop-ups only compare against a previous load for the same signed-in member
+      const prevData = S.data && S.data.messages && S._liveFor === S.me?.id ? S.data : null;
       S.data = await S.api.loadAll(S.me);
+      if (prevData && typeof liveNotify === 'function') setTimeout(() => liveNotify(prevData), 50);
       saveDataCache();
+      S._liveFor = S.me?.status === 'approved' ? S.me.id : null;
       if (typeof buildDatalists === 'function') buildDatalists();
       if (S.me) { const fresh = S.data.members.find(m => m.id === S.me.id); if (fresh && fresh.email !== undefined) S.me = { ...S.me, ...fresh }; }
       pickEvent();
@@ -185,7 +191,7 @@ function renderSignIn(a, tab) {
   const demo = S.api.mode === 'demo';
   const accounts = demo ? S.api.demoAccounts() : [];
   a.innerHTML = `<div class="auth-card">
-    ${authCardHead('Clan Treasury &amp; Family Tree', 'The Charles Thatha Ncube family portal — for descendants in South Africa, the UK, Zimbabwe and around the world.')}
+    ${authCardHead('Clan Treasury &amp; Family Tree', 'The Charles Thatha Ncube family portal, for descendants in South Africa, the UK, Zimbabwe and around the world.')}
     <div class="auth-tabs"><div class="seg"><button class="${tab === 'signin' ? 'on' : ''}" onclick="renderSignIn($('#auth'),'signin')">Sign in</button><button class="${tab === 'register' ? 'on' : ''}" onclick="renderSignIn($('#auth'),'register')">Register</button></div></div>
     <div id="auth-body"></div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:18px;gap:10px;flex-wrap:wrap">
@@ -234,7 +240,7 @@ async function doRegister(form) {
   if (f.password !== f.password2) return msg.innerHTML = '<div class="err">The passwords do not match.</div>';
   try {
     const r = await S.api.signUp(f);
-    if (r.needsConfirm) { msg.innerHTML = `<div class="okmsg">Almost there! We sent a confirmation link to ${esc(f.email)}. Confirm it, then sign in — an administrator will then approve your account. No e-mail after a few minutes? Check Spam, or ask your house representative or country administrator to confirm it for you.</div>`; form.querySelector('button.btn').disabled = true; }
+    if (r.needsConfirm) { msg.innerHTML = `<div class="okmsg">Almost there! We sent a confirmation link to ${esc(f.email)}. Confirm it, then sign in, an administrator will then approve your account. No e-mail after a few minutes? Check Spam, or ask your house representative or country administrator to confirm it for you.</div>`; form.querySelector('button.btn').disabled = true; }
     else await refresh();
   } catch (e) { msg.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
@@ -252,7 +258,7 @@ function renderPending(a) {
     ${authCardHead(st === 'pending' ? 'Awaiting approval' : st === 'rejected' ? 'Registration not approved' : 'Account suspended',
       st === 'pending' ? 'Thank you for registering. An administrator for your house or country will review your details shortly.' : esc(S.me.status_note || 'Please contact the Clan Administrator.'))}
     <div class="hour"><svg viewBox="0 0 24 24"><path d="M6 2h12M6 22h12M7 2c0 5 10 7 10 10S7 17 7 22M17 2c0 5-10 7-10 10s10 5 10 10"/></svg></div>
-    <dl class="kv" style="text-align:left"><dt>Name</dt><dd>${esc(S.me.full_name)}</dd><dt>House</dt><dd>${h ? esc(houseLabel(h.id)) : '—'}</dd><dt>Country</dt><dd>${flag(S.me.region_code)} ${esc(region(S.me.region_code).name)}</dd><dt>Status</dt><dd>${statusChip(st)}</dd></dl>
+    <dl class="kv" style="text-align:left"><dt>Name</dt><dd>${esc(S.me.full_name)}</dd><dt>House</dt><dd>${h ? esc(houseLabel(h.id)) : '-'}</dd><dt>Country</dt><dd>${flag(S.me.region_code)} ${esc(region(S.me.region_code).name)}</dd><dt>Status</dt><dd>${statusChip(st)}</dd></dl>
     <div class="modal-actions" style="justify-content:center"><button class="btn btn-ghost" onclick="refresh()">Check again</button><button class="btn btn-gold" onclick="signOut()">Sign out</button></div>
   </div>`;
 }
@@ -262,6 +268,7 @@ function navVisible() { return NAV.filter(n => (n.min || 0) <= can.rank()); }
 function renderChrome() {
   const me = S.me;
   logoMasks($('#sidebar'));
+  setTimeout(() => { if (typeof renderDock === 'function') renderDock(); const sp = $('#star-pill'); if (sp && typeof starSpotlight === 'function') { sp.innerHTML = starSpotlight(true); } }, 0);
   $('#me-name').textContent = me.full_name;
   $('#me-role').outerHTML = `<span id="me-role">${roleBadge(me.role)}</span>`;
   const av = $('#me-avatar'); av.textContent = initials(me.full_name); av.style.backgroundImage = '';
@@ -338,7 +345,7 @@ function renderUserMenu() {
       ${!window.desktop && !/Android|iPhone|iPad/i.test(navigator.userAgent) ? item('download', 'Get the Windows app', 'getWindowsApp()') : ''}
       ${window.desktop?.updates ? item('refresh', UPD.s?.state === 'ready' ? `Update to ${esc(UPD.s.latest.version)} now` : 'App updates', UPD.s?.state === 'ready' ? 'updInstall()' : "openSettings('updates')", UPD.s?.state === 'ready' ? 'um-update' : '') : ''}
     </div>
-    <div class="um-themes">${[['green', 'Thatha Green', 'sw-green'], ['dark', 'Midnight', 'sw-dark'], ['light', 'Ivory', 'sw-light'], ['yellow', 'Gold', 'sw-yellow']].map(([k, l, c]) => `<button title="${l}" class="${theme === k ? 'on' : ''}" onclick="setTheme('${k}')"><i class="${c}"></i></button>`).join('')}</div>
+    <div class="um-themes">${THEMES.map(([k, l, c]) => `<button title="${l}" class="${theme === k ? 'on' : ''}" onclick="setTheme('${k}')"><i class="${c}"></i></button>`).join('')}</div>
     <div class="um-sec">
       ${can.rank() >= 2 ? item('members', 'Members &amp; approvals', "go('members')") : ''}
       ${can.clan() ? item('console', can.super() ? 'Super Console' : 'Clan Administration', "go('console')") : ''}
@@ -358,7 +365,7 @@ function toggleUserMenu(ev) {
 }
 function closeUserMenu() { const m = $('#user-menu'); if (!m || m.classList.contains('hidden')) return; m.classList.remove('open'); m.classList.add('hidden'); $('#tb-user')?.setAttribute('aria-expanded', 'false'); }
 function openSettings(tab) { S.settingsTab = tab; closeUserMenu(); go('settings'); }
-function cycleTheme() { const order = ['green', 'dark', 'light', 'yellow']; const t = document.documentElement.dataset.theme; setTheme(order[(order.indexOf(t) + 1) % order.length]); toast(`Theme: ${{ green: 'Thatha Green', dark: 'Midnight Dark', light: 'Ivory Light', yellow: 'Heritage Gold' }[document.documentElement.dataset.theme]}`); }
+function cycleTheme() { const order = THEMES.map(t => t[0]); const t = document.documentElement.dataset.theme; setTheme(order[(order.indexOf(t) + 1) % order.length]); toast(`Theme: ${{ green: 'Thatha Green', dark: 'Midnight Dark', light: 'Ivory Light', yellow: 'Heritage Gold' }[document.documentElement.dataset.theme]}`); }
 async function confirmSignOut() {
   closeUserMenu();
   if (await confirmBox('Log out?', 'You will need your e-mail and password to sign in again on this device.', 'Log out')) signOut();
@@ -367,7 +374,7 @@ function showHelp() {
   closeUserMenu();
   openModal(`<div class="modal-head"><h3>Help &amp; about</h3><button class="x" onclick="closeModal()">✕</button></div>
     <div class="space-y-3" style="font-size:13.5px;line-height:1.6">
-      <p><b>Thatha Descendants</b> is the family portal of the descendants of Charles Thatha Ncube — the family tree, events, contributions and reports by country.</p>
+      <p><b>Thatha Descendants</b> is the family portal of the descendants of Charles Thatha Ncube, the family tree, events, contributions and reports by country.</p>
       <div class="card pad" style="background:var(--panel-2,rgba(255,255,255,.03))"><b>Quick help</b>
         <ul style="margin:6px 0 0 18px;list-style:disc">
           <li>Record a payment under <b>Contributions</b>; your country's administrator confirms it.</li>
@@ -479,7 +486,7 @@ function toggleDrawer(force) { document.body.classList.toggle('drawer-open', for
 function setTheme(t, persist = true) {
   document.documentElement.dataset.theme = t;
   try { localStorage.setItem('thatha_theme', t); } catch (_) {}
-  const meta = $('meta[name=theme-color]'); if (meta) meta.content = { green: '#072826', dark: '#0B0B0C', light: '#FAF8F3', yellow: '#F4A91E' }[t];
+  const meta = $('meta[name=theme-color]'); if (meta) meta.content = (THEMES.find(x => x[0] === t) || THEMES[0])[3];
   if (persist && S.me) S.api.updateMyProfile({ theme: t }).catch(() => {});
   if (S.view === 'settings') renderView();
   renderUserMenu();
@@ -493,7 +500,7 @@ function setTheme(t, persist = true) {
     if (c.url && c.key && !c.forceDemo && window.supabase) S.api = createSupabaseApi(c.url, c.key, c.siteUrl);
     else S.api = createDemoApi();
     await S.api.init();
-  } catch (e) { console.error(e); S.api = createDemoApi(); await S.api.init(); toast('Could not connect to the database — running in Demo mode.', true); }
+  } catch (e) { console.error(e); S.api = createDemoApi(); await S.api.init(); toast('Could not connect to the database, running in Demo mode.', true); }
 
   // Motion preference
   const mt = $('#motion-toggle');
@@ -528,7 +535,7 @@ function setTheme(t, persist = true) {
     // A new version finished installing: offer a one-tap reload (never interrupts a form).
     navigator.serviceWorker.addEventListener('controllerchange', () => { 
       if (!hadSw || $('#sw-ready')) return;
-      document.body.insertAdjacentHTML('beforeend', `<button id="sw-ready" class="sw-ready" onclick="location.reload()">✨ App updated with the latest — tap to see what's new</button>`);
+      document.body.insertAdjacentHTML('beforeend', `<button id="sw-ready" class="sw-ready" onclick="location.reload()">✨ App updated with the latest, tap to see what's new</button>`);
     });
   }
 })();

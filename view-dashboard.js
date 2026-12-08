@@ -27,6 +27,7 @@ VIEW_RENDER.dashboard = (el) => {
   ${sealedBanner(ev)}
   <div class="grid-auto">
     ${eventInfographic(ev, m)}
+    ${starSpotlight()}
     <div class="card spot pad c12 reveal" style="overflow:hidden">
       <div class="corner-glow"></div>
       <div class="flex items-center gap-5 flex-stack">
@@ -43,7 +44,7 @@ VIEW_RENDER.dashboard = (el) => {
         <div><span>Houses contributing</span><b class="mono">${m.counting}${m.exempt ? ` <small class="t-muted">(${m.exempt} exempt)</small>` : ''}</b></div>
         <div><span>Grand Houses complete</span><b class="mono">${m.grandDone}/${D().grand.length}</b></div>
       </div>
-      ${exempt.length ? `<div class="t-muted" style="font-size:11.5px;margin-top:12px">Exempt: ${exempt.map(x => `<span class="chip ghost">${esc(house(x.child_house_id)?.name || '')}${x.reason ? ' — ' + esc(x.reason) : ''}</span>`).join(' ')}</div>` : ''}
+      ${exempt.length ? `<div class="t-muted" style="font-size:11.5px;margin-top:12px">Exempt: ${exempt.map(x => `<span class="chip ghost">${esc(house(x.child_house_id)?.name || '')}${x.reason ? ', ' + esc(x.reason) : ''}</span>`).join(' ')}</div>` : ''}
     </div>
 
     <div class="c12 grid-auto kpi-row">
@@ -112,7 +113,7 @@ function regionCard(r, m) {
     <div class="flag">${flag(r.code,26)}</div><div class="rname">${esc(r.name)}</div>
     <div class="ramt" data-count="${r.total}" data-kind="money">${fmt(0)}</div>
     <div class="rmeta">${r.n} payment${r.n === 1 ? '' : 's'} · ${r.payers} payer${r.payers === 1 ? '' : 's'}</div>
-    <div class="rmeta mono" style="font-size:10.5px">${native || '—'}</div>
+    <div class="rmeta mono" style="font-size:10.5px">${native || '-'}</div>
     <div class="rbar"><i data-w="${share}"></i></div>
   </div>`;
 }
@@ -230,7 +231,7 @@ function announcementForm() {
 }
 async function deleteAnnouncement(id) { if (await confirmBox('Remove this notice?', 'It will no longer be shown to the family.', 'Remove', true)) act(() => S.api.deleteAnnouncement(id), 'Notice removed.'); }
 
-// Birthdays and days of remembrance coming up — a doorway to the celebrations page
+// Birthdays and days of remembrance coming up, a doorway to the celebrations page
 function familyDatesCard() {
   const list = familyDates(30).slice(0, 5);
   return `<div class="card spot pad c6 reveal"><div class="section-title"><span>Birthdays &amp; Remembrance</span><em>next 30 days</em></div>
@@ -266,13 +267,13 @@ function eventInfographic(ev, m) {
         <b class="mono" data-count="${m.collected}" data-kind="money">${fmt(0)}</b>
         <span>of <b class="mono">${fmt(m.target)}</b> · ${m.counting} houses × ${fmt(m.pledge)}</span>
         ${m.pendingAmt ? `<span class="ig-pend">⏳ ${fmt(m.pendingAmt)} waiting to be confirmed</span>` : ''}
-        <span class="ig-short">${m.shortfall > 0 ? `Still needed: <b class="mono">${fmt(m.shortfall)}</b>` : '🎉 Target reached — thank you, family!'}</span>
+        <span class="ig-short">${m.shortfall > 0 ? `Still needed: <b class="mono">${fmt(m.shortfall)}</b>` : '🎉 Target reached, thank you, family!'}</span>
       </div>
     </div>
     <div class="ig-side">
       <div class="ig-tile ig-clock ${dl != null && dl < 0 ? 'late' : ''}">
         <small>${ev.status === 'sealed' ? 'Event closed' : 'Time left'}</small>
-        <b>${ev.status === 'sealed' ? '🔒' : dl == null ? '—' : dl < 0 ? `${-dl}` : dl}</b>
+        <b>${ev.status === 'sealed' ? '🔒' : dl == null ? '-' : dl < 0 ? `${-dl}` : dl}</b>
         <span>${ev.status === 'sealed' ? 'Sealed ' + fmtDate(ev.sealed_at) : dl == null ? 'No due date set' : dl < 0 ? 'days overdue' : dl === 1 ? 'day to go' : 'days to go'}</span>
         ${span && ev.status !== 'sealed' ? `<div class="ig-time"><i style="width:${timePct}%"></i></div><em>Due ${fmtDate(ev.due_date)}</em>` : ''}
       </div>
@@ -311,7 +312,7 @@ function clanDashboard(el) {
   <div class="view-head">
     <div><div class="eyebrow">Welcome, ${esc((S.me.full_name || '').split(' ')[0])} · ${fmtDate(today_iso(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
       <h1 class="h-display">The Thatha Family</h1>
-      <p class="sub">${evs.length ? 'There is no open collection right now — here is how the family is doing.' : 'No collections have been opened yet — here is how the family is doing.'}</p></div>
+      <p class="sub">${evs.length ? 'There is no open collection right now, here is how the family is doing.' : 'No collections have been opened yet, here is how the family is doing.'}</p></div>
     <div class="head-actions">
       ${can.manageEvents() ? '<button class="btn btn-gold shine" onclick="eventForm()">+ Open an event</button>' : ''}
       ${evs.length ? eventPicker('View an event') : ''}
@@ -325,8 +326,8 @@ function clanDashboard(el) {
           <small>Registered family members</small>
           <b data-count="${mem.length}">0</b>
           <span>from <b>${houseMem.size}</b> of ${hs.length} houses · ${byReg.length} ${byReg.length === 1 ? 'country' : 'countries'}</span>
-          ${waiting.length ? `<span class="ig-pend">✋ ${waiting.length} waiting for approval${can.rep() ? ` — <a onclick="S.membersTab='pending';go('members')" style="cursor:pointer;text-decoration:underline">review</a>` : ''}</span>` : ''}
-          <span class="ig-short">${given ? `Given together so far: <b class="mono">${fmt(given)}</b> across ${evs.length} ${evs.length === 1 ? 'event' : 'events'}` : 'Together we stand — ready for whatever the family needs.'}</span>
+          ${waiting.length ? `<span class="ig-pend">✋ ${waiting.length} waiting for approval${can.rep() ? `, <a onclick="S.membersTab='pending';go('members')" style="cursor:pointer;text-decoration:underline">review</a>` : ''}</span>` : ''}
+          <span class="ig-short">${given ? `Given together so far: <b class="mono">${fmt(given)}</b> across ${evs.length} ${evs.length === 1 ? 'event' : 'events'}` : 'Together we stand, ready for whatever the family needs.'}</span>
         </div>
       </div>
       <div class="ig-side">
@@ -343,6 +344,7 @@ function clanDashboard(el) {
         return `<div class="ig-g" onclick="jumpToLineage('${g.id}')" title="${esc(g.name)}: ${n} of ${gh.length} houses have registered members"><div class="ig-gring" style="--p:${pct};--c:${g.accent || '#F4A91E'}"><b>${pct}%</b></div><span>${esc(g.name)}</span><small>${n}/${gh.length} houses</small></div>`; }).join('')}</div>
     </div>
 
+    ${starSpotlight()}
     ${today.length ? `<div class="c12 cel-today reveal">${today.map(d => todayCard(d)).join('')}</div>` : ''}
     ${familyDatesCard()}
     ${wallCard()}

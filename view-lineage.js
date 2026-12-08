@@ -1,4 +1,4 @@
-/* FAMILY TREE — lineage architecture + multi-generation house trees */
+/* FAMILY TREE, lineage architecture + multi-generation house trees */
 'use strict';
 
 VIEW_RENDER.lineage = (el) => {
@@ -129,14 +129,14 @@ function renderHouseTree(el, hid) {
     <div class="ft-stat"><b>${people.length}</b><span>People</span></div>
     <div class="ft-stat"><b>${people.length - deceased.length}</b><span>Living</span></div>
     <div class="ft-stat"><b>${gens}</b><span>Generations</span></div>
-    <div class="ft-stat"><b>${b ? fmt(b.confirmed) : '—'}</b><span>${ev ? 'Given · ' + esc(ev.title.slice(0, 22)) : 'Contribution'}</span></div>
+    <div class="ft-stat"><b>${b ? fmt(b.confirmed) : '-'}</b><span>${ev ? 'Given · ' + esc(ev.title.slice(0, 22)) : 'Contribution'}</span></div>
   </div>
   <div class="card ft-wrap ${reduceMotion() ? '' : 'ft-glow'}"><div class="ft"><ul>${roots.map(node).join('') || '<li><div class="empty">No people recorded yet.</div></li>'}</ul></div></div>
   <div class="grid-auto" style="margin-top:18px">
     <div class="card pad c7"><div class="section-title"><span>🕯️ In Loving Memory</span><em>${deceased.length} remembered</em></div>
       ${deceased.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:12px">${deceased.map(p => `
         <div class="ann" style="cursor:pointer;margin:0" onclick="personForm(person('${p.id}'))"><h4>🕯️ ${esc(p.full_name)}</h4>
-        <p class="mono" style="font-size:11.5px">${p.birth_date ? fmtDate(p.birth_date) : '?'} — ${p.death_date ? fmtDate(p.death_date) : 'date unknown'}</p>
+        <p class="mono" style="font-size:11.5px">${p.birth_date ? fmtDate(p.birth_date) : '?'}, ${p.death_date ? fmtDate(p.death_date) : 'date unknown'}</p>
         ${p.resting_place ? `<small>Resting place: ${esc(p.resting_place)}</small>` : ''}</div>`).join('')}</div>` : '<div class="empty">No one recorded as deceased in this house.</div>'}
     </div>
     <div class="card pad c5"><div class="section-title"><span>Registered members of this house</span><em>${regs.length}</em></div>
@@ -163,14 +163,14 @@ function personForm(p) {
   const others = D().people.filter(x => x.child_house_id === p.child_house_id && x.id !== p.id);
   // Exclude descendants from parent choices to prevent loops
   const desc = new Set(); const walk = (id) => D().people.filter(x => x.parent_id === id).forEach(x => { desc.add(x.id); walk(x.id); }); if (p.id) walk(p.id);
-  const parentOpts = `<option value="">— No parent recorded (top of house) —</option>` + others.filter(x => !desc.has(x.id)).map(x => `<option value="${x.id}" ${x.id === p.parent_id ? 'selected' : ''}>${esc(x.full_name)}${x.birth_date ? ' (' + year(x.birth_date) + ')' : ''}</option>`).join('');
+  const parentOpts = `<option value="">- No parent recorded (top of house) -</option>` + others.filter(x => !desc.has(x.id)).map(x => `<option value="${x.id}" ${x.id === p.parent_id ? 'selected' : ''}>${esc(x.full_name)}${x.birth_date ? ' (' + year(x.birth_date) + ')' : ''}</option>`).join('');
   const dis = edit ? '' : 'disabled';
   const mine = S.me.child_house_id === p.child_house_id && p.id && S.me.person_id !== p.id;
   const m = openModal(`<h3>${p.is_deceased ? '🕯️ ' : ''}${isNew ? 'Add a family member' : esc(p.full_name)}</h3>
     <p class="mdesc">${esc(houseLabel(p.child_house_id))}${p.is_house_founder ? ' · House founder' : ''}</p>
     <div class="form-grid" style="margin-top:14px">
       <label class="field full"><span>Full name</span><input name="full_name" value="${esc(p.full_name || '')}" ${dis} required></label>
-      <label class="field"><span>Gender</span><select name="gender" ${dis}><option value="">—</option>${['female', 'male', 'other'].map(gv => `<option value="${gv}" ${p.gender === gv ? 'selected' : ''}>${gv[0].toUpperCase() + gv.slice(1)}</option>`).join('')}</select></label>
+      <label class="field"><span>Gender</span><select name="gender" ${dis}><option value="">-</option>${['female', 'male', 'other'].map(gv => `<option value="${gv}" ${p.gender === gv ? 'selected' : ''}>${gv[0].toUpperCase() + gv.slice(1)}</option>`).join('')}</select></label>
       <label class="field"><span>Parent</span><select name="parent_id" ${dis || (p.is_house_founder ? 'disabled' : '')}>${parentOpts}</select></label>
       <label class="field"><span>Date of birth</span><input name="birth_date" type="date" value="${esc(p.birth_date || '')}" ${dis}></label>
       <label class="field"><span>Place of birth</span><input name="birth_place" value="${esc(p.birth_place || '')}" ${dis}></label>
@@ -194,6 +194,7 @@ function personForm(p) {
     </div>
     <div class="modal-actions">
       ${!isNew && can.deletePerson(p) ? '<button class="btn btn-danger" data-del style="margin-right:auto">Remove</button>' : ''}
+      ${!isNew ? `<button class="btn btn-ghost" onclick="memoriesModal('${p.id}')">📸 Memories${memoriesOf(p.id).length ? ` (${memoriesOf(p.id).length})` : ''}</button>` : ''}
       ${mine ? '<button class="btn btn-ghost" data-me>This is me</button>' : ''}
       ${!isNew && edit ? `<button class="btn btn-ghost" data-child>+ Add child</button>` : ''}
       <button class="btn btn-ghost" data-x>${edit ? 'Cancel' : 'Close'}</button>
@@ -204,7 +205,7 @@ function personForm(p) {
   let pickedPhoto = null, photoRef;           // photoRef: undefined = unchanged, null = removed, string = existing file
   const pv = m.querySelector('[data-tree-pv]');
   const showPv = (src) => { if (!pv) return; pv.style.backgroundImage = src ? `url("${src}")` : ''; pv.textContent = src ? '' : initials(p.full_name || '?'); };
-  const edit2 = (src) => photoEditor(src, { title: `Photo of ${p.full_name || 'this person'}`, onSave: (file) => { pickedPhoto = file; photoRef = undefined; showPv(URL.createObjectURL(file)); toast('Photo ready — press Save to keep it.'); } });
+  const edit2 = (src) => photoEditor(src, { title: `Photo of ${p.full_name || 'this person'}`, onSave: (file) => { pickedPhoto = file; photoRef = undefined; showPv(URL.createObjectURL(file)); toast('Photo ready, press Save to keep it.'); } });
   m.querySelector('[data-tree-file]')?.addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) edit2(f); });
   m.querySelector('[data-tree-adjust]')?.addEventListener('click', async () => edit2(await resolveUrl(p.photo_url)));
   m.querySelector('[data-tree-clear]')?.addEventListener('click', () => { pickedPhoto = null; photoRef = null; showPv(''); });

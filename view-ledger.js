@@ -88,7 +88,7 @@ function jumpToHouse(hid) { S.ledgerFilter = 'all'; S.ledgerSearch = ''; S.flash
 // ---------------- Payment form ----------------
 function paymentForm(pre = {}) {
   const ev = currentEvent();
-  if (!can.submit(ev)) return toast('This event is sealed — no new payments can be recorded.', true);
+  if (!can.submit(ev)) return toast('This event is sealed, no new payments can be recorded.', true);
   const edit = !!pre.id;
   const c = { child_house_id: S.me.child_house_id || '', payer_name: S.me.full_name, region_code: S.me.region_code || 'SA', paid_on: today(), ...pre };
   c.currency = c.currency || region(c.region_code).currency || 'ZAR';
@@ -99,11 +99,11 @@ function paymentForm(pre = {}) {
       <label class="field"><span>Paid by (name)</span><input name="payer_name" value="${esc(c.payer_name)}" required></label>
       <label class="field"><span>Paid from (country)</span><select name="region_code">${regionOptions(c.region_code)}</select><small>Decides which country administrator confirms it.</small></label>
       <label class="field"><span>Currency</span><select name="currency">${CURRENCIES.map(x => `<option ${x === c.currency ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
-      <label class="field"><span>Amount</span><div class="input-prefix"><b data-sym>${esc(SYM[c.currency] || c.currency)}</b><input name="amount" type="number" min="0.01" step="0.01" value="${esc(c.amount ?? '')}" placeholder="0.00" required></div><small data-zar>—</small></label>
+      <label class="field"><span>Amount</span><div class="input-prefix"><b data-sym>${esc(SYM[c.currency] || c.currency)}</b><input name="amount" type="number" min="0.01" step="0.01" value="${esc(c.amount ?? '')}" placeholder="0.00" required></div><small data-zar>-</small></label>
       <label class="field full"><span>Payment method</span><select name="method">${methodOptions(c.method)}</select></label>
       <label class="field"><span>Date paid</span><input name="paid_on" type="date" value="${esc(c.paid_on)}"></label>
       <label class="field"><span>Reference</span><input name="reference" value="${esc(c.reference || '')}" placeholder="Bank / transfer reference"></label>
-      <label class="field full"><span>Proof of payment</span><input type="file" name="proof" accept="image/*,application/pdf"><small>${c.proof_url ? 'Proof already attached — choose a file to replace it.' : 'Optional: screenshot or PDF of the transfer.'}</small></label>
+      <label class="field full"><span>Proof of payment</span><input type="file" name="proof" accept="image/*,application/pdf"><small>${c.proof_url ? 'Proof already attached, choose a file to replace it.' : 'Optional: screenshot or PDF of the transfer.'}</small></label>
       <label class="field full"><span>Notes</span><textarea name="notes" rows="2">${esc(c.notes || '')}</textarea></label>
     </div>
     <div class="modal-actions"><button class="btn btn-ghost" data-x>Cancel</button><button class="btn btn-gold" data-ok>${edit ? 'Save changes' : 'Submit for confirmation'}</button></div>`, { wide: true });
@@ -127,7 +127,7 @@ function paymentForm(pre = {}) {
     const r = await act(async () => {
       if (file) row.proof_url = await S.api.uploadFile('proofs', file);
       return edit ? S.api.updateContribution(c.id, row) : S.api.submitContribution(row);
-    }, edit ? 'Payment updated.' : `Payment submitted — the ${region(f.region_code).name} administrator will confirm it.`);
+    }, edit ? 'Payment updated.' : `Payment submitted, the ${region(f.region_code).name} administrator will confirm it.`);
     if (r) { closeModal(m); if (!edit) Burst.at(innerWidth / 2, innerHeight / 2, 40); } else btn.disabled = false;
   };
 }
@@ -147,14 +147,14 @@ async function paymentDetail(id) {
       <dt>Paid by</dt><dd>${esc(c.payer_name)}</dd>
       <dt>Amount</dt><dd class="mono">${fmtIn(c.amount, c.currency)} ${c.currency !== 'ZAR' ? `<span class="t-muted">≈ ${fmtIn(c.amount_zar, 'ZAR')} @ ${Number(c.fx_to_zar).toFixed(4)}</span>` : ''}</dd>
       <dt>From</dt><dd>${flag(r.code)} ${esc(r.name)}</dd>
-      <dt>Method</dt><dd>${esc(c.method || '—')}</dd>
-      <dt>Reference</dt><dd>${esc(c.reference || '—')}</dd>
+      <dt>Method</dt><dd>${esc(c.method || '-')}</dd>
+      <dt>Reference</dt><dd>${esc(c.reference || '-')}</dd>
       <dt>Date paid</dt><dd>${fmtDate(c.paid_on)}</dd>
       <dt>Submitted</dt><dd class="who-cell">${memberAvatar(c.submitted_by, 'xs')} ${esc(memberName(c.submitted_by))} · ${fmtDateTime(c.created_at)}</dd>
       ${c.reviewed_by ? `<dt>${c.status === 'rejected' ? 'Rejected' : 'Confirmed'} by</dt><dd class="who-cell">${memberAvatar(c.reviewed_by, 'xs')} ${esc(memberName(c.reviewed_by))} · ${fmtDateTime(c.reviewed_at)}</dd>` : ''}
       ${c.review_note ? `<dt>Review note</dt><dd>${esc(c.review_note)}</dd>` : ''}
       ${c.notes ? `<dt>Notes</dt><dd>${esc(c.notes)}</dd>` : ''}
-      <dt>Proof</dt><dd>${proof ? (proof.startsWith('data:image') || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(proof) ? `<a href="${esc(proof)}" target="_blank"><img src="${esc(proof)}" style="max-height:180px;border-radius:10px;border:1px solid var(--line)"></a>` : `<a class="linkish" href="${esc(proof)}" target="_blank">Open attachment</a>`) : '—'}</dd>
+      <dt>Proof</dt><dd>${proof ? (proof.startsWith('data:image') || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(proof) ? `<a href="${esc(proof)}" target="_blank"><img src="${esc(proof)}" style="max-height:180px;border-radius:10px;border:1px solid var(--line)"></a>` : `<a class="linkish" href="${esc(proof)}" target="_blank">Open attachment</a>`) : '-'}</dd>
     </dl>
     <div class="link-row">
       <button class="btn btn-ghost sm" data-pd-tree>Family tree</button>
@@ -195,7 +195,7 @@ async function confirmPayment(id, note, fx, e) {
   const after = eventMetrics(c.event_id);
   const gb = before.grands.find(g => g.houses.some(h => h.id === c.child_house_id)), ga = after.grands.find(g => g.id === gb?.id);
   if (ga?.complete && !gb.complete) { Burst.big(); toast(`🎉 ${ga.name} Grand House is fully settled!`); }
-  if (after.pct >= 100 && before.pct < 100) { Burst.big(10); toast('🏆 Clan target reached — 100% collected!'); }
+  if (after.pct >= 100 && before.pct < 100) { Burst.big(10); toast('🏆 Clan target reached, 100% collected!'); }
 }
 
 // ---------------- Confirmations view ----------------
@@ -225,7 +225,7 @@ VIEW_RENDER.confirm = (el) => {
       <td>${esc(house(c.child_house_id)?.name || '')}<div class="t-muted" style="font-size:11px">${esc(grandOf(c.child_house_id)?.name || '')}</div></td>
       <td style="max-width:180px"><span style="font-size:12px">${esc(eventById(c.event_id)?.title || '')}</span></td>
       <td>${flag(r.code)} ${esc(r.code)}</td>
-      <td>${esc(c.method || '—')}<div class="t-muted mono" style="font-size:10.5px">${esc(c.reference || '')} · ${fmtDate(c.paid_on)}</div></td>
+      <td>${esc(c.method || '-')}<div class="t-muted mono" style="font-size:10.5px">${esc(c.reference || '')} · ${fmtDate(c.paid_on)}</div></td>
       <td style="text-align:right" class="mono"><b>${fmtIn(c.amount, c.currency)}</b>${c.currency !== 'ZAR' ? `<div class="t-muted" style="font-size:10.5px">≈ ${fmtIn(c.amount_zar, 'ZAR')}</div>` : ''}</td>
       <td>${statusChip(c.status)}${c.proof_url ? ' <span class="chip ghost">📎 proof</span>' : ''}</td>
       <td style="white-space:nowrap">${c.status === 'submitted' && eventById(c.event_id)?.status !== 'sealed' ? (mine ? '<span class="t-muted" style="font-size:11px">needs another admin</span>' : `<button class="btn btn-ok xs" onclick="confirmPayment('${c.id}',null,null,event)">✓ Confirm</button> <button class="btn btn-ghost xs" onclick="paymentDetail('${c.id}')">Review</button>`) : ''}</td>

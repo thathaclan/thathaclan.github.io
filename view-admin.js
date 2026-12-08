@@ -27,7 +27,7 @@ VIEW_RENDER.members = (el) => {
   ${tab === 'pending' ? approvalsPanel(all, rf, q) : list.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Member</th><th>House</th><th>Lives in</th><th>Role</th><th>Status</th><th>${tab === 'pending' ? 'Registered' : 'Joined'}</th><th></th></tr></thead><tbody>
     ${list.map(x => `<tr class="click" onclick="if(!event.target.closest('button'))${can.manageMember(x) ? `memberModal('${x.id}')` : `openProfile('${x.id}')`}">
       <td><div class="person-cell">${memberAvatar(x)}<div><b>${esc(x.full_name)}</b>${x.id === S.me.id ? ' <span class="chip">You</span>' : ''}${authChip(x.id)}<div class="t-muted" style="font-size:11px">${esc(x.email || '')}${x.phone ? ' · ' + esc(x.phone) : ''}</div>${x.relationship_note ? `<div class="t-muted" style="font-size:11px;font-style:italic">“${esc(x.relationship_note)}”</div>` : ''}</div></div></td>
-      <td>${esc(house(x.child_house_id)?.name || '—')}<div class="t-muted" style="font-size:11px">${esc(grandOf(x.child_house_id)?.name || '')}</div></td>
+      <td>${esc(house(x.child_house_id)?.name || '-')}<div class="t-muted" style="font-size:11px">${esc(grandOf(x.child_house_id)?.name || '')}</div></td>
       <td>${flag(x.region_code)} ${esc(x.city || '')}<div class="t-muted" style="font-size:11px">${esc(x.country || region(x.region_code).name)}</div></td>
       <td>${roleBadge(x.role)}${x.admin_region ? ` <span class="chip ghost">${flag(x.admin_region)} ${esc(x.admin_region)}</span>` : ''}</td>
       <td>${statusChip(x.status)}</td>
@@ -47,7 +47,7 @@ function approvalsPanel(all, rf, q) {
     return `<div class="appr-card ${days >= 3 ? 'old' : ''}">
       <div class="appr-who" onclick="memberModal('${x.id}')">${memberAvatar(x)}<div><b>${esc(x.full_name)}</b><small>${esc(x.email || '')}${x.phone ? ' · ' + esc(x.phone) : ''}</small></div></div>
       <div class="appr-facts">
-        <span><i>House</i>${h ? `${esc(h.name)} <em>${esc(grandOf(h.id)?.name || '')}</em>` : '<em class="warn">Not chosen — set it when approving</em>'}</span>
+        <span><i>House</i>${h ? `${esc(h.name)} <em>${esc(grandOf(h.id)?.name || '')}</em>` : '<em class="warn">Not chosen, set it when approving</em>'}</span>
         <span><i>Lives in</i>${flag(x.region_code)} ${esc([x.city, x.country || region(x.region_code).name].filter(Boolean).join(', '))}</span>
         <span><i>Registered</i>${timeAgo(x.created_at)}${days >= 3 ? ` <em class="warn">waiting ${days} days</em>` : ''}</span>
         <span><i>E-mail</i>${!f ? '<em>checking…</em>' : f.email_confirmed ? '<b class="ok">✓ confirmed</b>' : '<em class="warn">not confirmed yet</em>'}</span>
@@ -57,7 +57,7 @@ function approvalsPanel(all, rf, q) {
         <button class="btn btn-ghost xs" onclick="memberModal('${x.id}','details')">Review details</button>
         <button class="btn btn-ghost xs" onclick="rejectMember('${x.id}')">Reject</button>
         <button class="btn btn-ok sm" onclick="approveMember('${x.id}')">✓ Approve</button>
-      </div>` : `<div class="appr-actions"><span class="t-muted" style="font-size:11.5px">Outside your area — ${x.region_code ? 'the ' + esc(region(x.region_code).name) + ' administrator' : 'an administrator'} will approve</span></div>`}
+      </div>` : `<div class="appr-actions"><span class="t-muted" style="font-size:11.5px">Outside your area, ${x.region_code ? 'the ' + esc(region(x.region_code).name) + ' administrator' : 'an administrator'} will approve</span></div>`}
     </div>`;
   };
   return `<div class="appr-head card pad">
@@ -77,15 +77,15 @@ async function approveAll() {
   if (!ready.length) return;
   if (!(await confirmBox(`Approve ${ready.length} people?`, ready.map(x => esc(x.full_name)).join(', ') + '. Each one will be able to sign in straight away.', `Approve ${ready.length}`))) return;
   let n = 0; for (const x of ready) { try { await S.api.adminUpdateMember(x.id, { status: 'approved' }); n++; } catch (e) { toast(`${x.full_name}: ${e.message}`, true); } }
-  toast(`${n} ${n === 1 ? 'person' : 'people'} approved — welcome to the portal.`); Burst.at(innerWidth / 2, innerHeight / 2, 40); await refresh();
+  toast(`${n} ${n === 1 ? 'person' : 'people'} approved, welcome to the portal.`); Burst.at(innerWidth / 2, innerHeight / 2, 40); await refresh();
 }
 function approvalsText() {
   const w = D().members.filter(x => x.status === 'pending' && can.manageMember(x));
   return [`*✋ Waiting for approval (${w.length})*`, `_Thatha Descendants · ${fmtDate(today())}_`, '',
-    ...w.map(x => `▫️ *${x.full_name}* — ${house(x.child_house_id)?.name || 'house not chosen'} · ${region(x.region_code).flag} ${x.city || region(x.region_code).name} · ${timeAgo(x.created_at)}`),
+    ...w.map(x => `▫️ *${x.full_name}*, ${house(x.child_house_id)?.name || 'house not chosen'} · ${region(x.region_code).flag} ${x.city || region(x.region_code).name} · ${timeAgo(x.created_at)}`),
     '', 'If you know them, please help us confirm they are family 🤝🏾'].join('\n');
 }
-async function approveMember(id) { const ok = await act(() => S.api.adminUpdateMember(id, { status: 'approved' }), `${member(id)?.full_name} approved — welcome to the portal.`); if (ok) Burst.at(innerWidth / 2, innerHeight / 2, 30); }
+async function approveMember(id) { const ok = await act(() => S.api.adminUpdateMember(id, { status: 'approved' }), `${member(id)?.full_name} approved, welcome to the portal.`); if (ok) Burst.at(innerWidth / 2, innerHeight / 2, 30); }
 // ---- Photo check: find profile and tree pictures that cannot be shown ----
 async function checkPhotos() {
   const items = [];
@@ -103,11 +103,11 @@ async function checkPhotos() {
     let ok = false, w = 0, h = 0;
     if (u) await new Promise(res => { const i = new Image(); i.onload = () => { ok = i.naturalWidth > 0; w = i.naturalWidth; h = i.naturalHeight; res(); }; i.onerror = () => res(); i.src = u; });
     const ext = (it.ref.split('.').pop() || '').toLowerCase();
-    if (!ok) bad.push({ ...it, why: why || (['heic', 'heif', 'tif', 'tiff', 'raw', 'dng'].includes(ext) ? `A .${ext} picture — browsers cannot show this format` : 'The picture could not be opened (damaged or not an image)') });
-    else if (Math.abs(w - h) / Math.max(w, h) > 0.15) odd.push({ ...it, why: `Not square (${w}×${h}) — the face may be cut off in the circle` });
+    if (!ok) bad.push({ ...it, why: why || (['heic', 'heif', 'tif', 'tiff', 'raw', 'dng'].includes(ext) ? `A .${ext} picture, browsers cannot show this format` : 'The picture could not be opened (damaged or not an image)') });
+    else if (Math.abs(w - h) / Math.max(w, h) > 0.15) odd.push({ ...it, why: `Not square (${w}×${h}), the face may be cut off in the circle` });
     done++; bar();
   }));
-  const row = (x, fix) => `<div class="adopt-row"><div><b>${esc(x.name)}</b><small>${x.kind === 'profile' ? 'Profile picture' : 'Family-tree photo'} · ${esc(x.sub)} — ${esc(x.why)}</small></div>
+  const row = (x, fix) => `<div class="adopt-row"><div><b>${esc(x.name)}</b><small>${x.kind === 'profile' ? 'Profile picture' : 'Family-tree photo'} · ${esc(x.sub)}, ${esc(x.why)}</small></div>
     <span style="display:flex;gap:4px">${x.kind === 'profile' ? `<button class="btn btn-ghost xs" onclick="memberModal('${x.id}','access')">Open</button>` : `<button class="btn btn-ghost xs" onclick="personForm(person('${x.id}'))">Open</button>`}${fix ? `<button class="btn btn-ghost xs" onclick="clearBadPhoto('${x.kind}','${x.id}')">Remove picture</button>` : ''}</span></div>`;
   m.querySelector('[data-out]').innerHTML = `
     ${bad.length ? `<div class="mm-card"><div class="mm-card-h">Cannot be shown (${bad.length})</div><div class="adopt-list">${bad.map(x => row(x, true)).join('')}</div>
@@ -147,10 +147,10 @@ async function confirmEmailFor(id, after) {
   const pending = f?.pending_email;
   const ok = await confirmBox(pending ? `Complete ${esc(x.full_name)}'s e-mail change?` : `Confirm ${esc(x.full_name)}'s e-mail?`,
     pending ? `Their sign-in e-mail will change to <b>${esc(pending)}</b> straight away, without them clicking the link. Only do this if you are sure the address is theirs.`
-            : `Use this when they cannot find or open the confirmation e-mail. Only confirm <b>${esc(x.email || '')}</b> if you are sure it belongs to them — for example you spoke to them.`,
+            : `Use this when they cannot find or open the confirmation e-mail. Only confirm <b>${esc(x.email || '')}</b> if you are sure it belongs to them, for example you spoke to them.`,
     pending ? 'Change e-mail' : 'Confirm e-mail');
   if (!ok) return;
-  const r = await act(() => S.api.adminConfirmEmail(id), pending ? 'E-mail changed.' : 'E-mail confirmed — they can sign in now.');
+  const r = await act(() => S.api.adminConfirmEmail(id), pending ? 'E-mail changed.' : 'E-mail confirmed, they can sign in now.');
   if (r) { S.authFlags = { ...(S.authFlags || {}), [id]: { id, email_confirmed: !!r.email_confirmed_at, pending_email: r.pending_email, last_sign_in_at: r.last_sign_in_at } }; if (S.view === 'members') renderView(); after?.(r); }
 }
 async function rejectMember(id) {
@@ -192,7 +192,7 @@ async function mmAuthInfo(m, x, { self, manage, redraw }) {
   const c = m.querySelector('[data-auth-card]'); if (!c) return;
   c.innerHTML = `<div class="mm-card-h">Sign-in &amp; e-mail</div>
     <dl class="kv">
-      <dt>E-mail</dt><dd>${esc(i.email || '—')} ${i.email_confirmed_at ? `<span class="chip ok">✓ confirmed ${fmtDateTime(i.email_confirmed_at)}</span>` : '<span class="chip warn">Not confirmed</span>'}</dd>
+      <dt>E-mail</dt><dd>${esc(i.email || '-')} ${i.email_confirmed_at ? `<span class="chip ok">✓ confirmed ${fmtDateTime(i.email_confirmed_at)}</span>` : '<span class="chip warn">Not confirmed</span>'}</dd>
       ${i.pending_email ? `<dt>Change requested</dt><dd>${esc(i.pending_email)} <span class="chip warn">waiting for them to confirm</span></dd>` : ''}
       <dt>Last signed in</dt><dd>${i.last_sign_in_at ? fmtDateTime(i.last_sign_in_at) + ' · ' + timeAgo(i.last_sign_in_at) : '<span class="t-muted">Never</span>'}</dd>
     </dl>
@@ -207,7 +207,7 @@ const mmSave = async (x, patch, msg) => {
   return ok;
 };
 const lifeLine = (p) => p.is_deceased ? `✝ Deceased${p.death_date ? ' · ' + fmtDate(p.death_date) : ''}${p.resting_place ? ' · rests at ' + esc(p.resting_place) : ''}` : 'Alive';
-const personLabel = (p) => `${p.full_name}${p.parent_id ? ' — child of ' + (person(p.parent_id)?.full_name || '?') : p.is_house_founder ? ' — house founder' : ''}${p.is_deceased ? ' ✝' : ''}`;
+const personLabel = (p) => `${p.full_name}${p.parent_id ? ', child of ' + (person(p.parent_id)?.full_name || '?') : p.is_house_founder ? ', house founder' : ''}${p.is_deceased ? ' ✝' : ''}`;
 
 const MM_RENDER = {
   overview(x) {
@@ -272,15 +272,15 @@ const MM_RENDER = {
       <div class="mm-card"><details ${!tp || suspicious ? 'open' : ''}><summary><div class="mm-card-h">Add ${who} as a new person in the tree</div></summary>
         <p class="t-muted mm-help">Creates a tree card named <b>${esc(x.full_name)}</b> in ${esc(house(x.child_house_id)?.name || 'the house')} and links it${tp ? `, replacing the link to ${esc(tp.full_name)}` : ''}.</p>
         <div class="form-grid" data-new>
-          <label class="field"><span>Child of</span><select name="parent_id"><option value="">— no parent recorded —</option>${housePeople.sort((a, b) => a.full_name.localeCompare(b.full_name)).map(p => `<option value="${p.id}" ${defParent?.id === p.id ? 'selected' : ''}>${esc(personLabel(p))}</option>`).join('')}</select></label>
-          <label class="field"><span>Gender</span><select name="gender"><option value="">—</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select></label>
+          <label class="field"><span>Child of</span><select name="parent_id"><option value="">- no parent recorded -</option>${housePeople.sort((a, b) => a.full_name.localeCompare(b.full_name)).map(p => `<option value="${p.id}" ${defParent?.id === p.id ? 'selected' : ''}>${esc(personLabel(p))}</option>`).join('')}</select></label>
+          <label class="field"><span>Gender</span><select name="gender"><option value="">-</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select></label>
           <label class="field"><span>Date of birth</span><input type="date" name="birth_date"></label>
         </div>
         <div class="modal-actions"><button class="btn btn-gold" data-create>${defParent ? `Add ${who === 'you' ? 'me' : who} as a child of ${esc(defParent.full_name)}` : 'Add to the tree and link'}</button></div>
       </details></div>
 
       <div class="mm-card"><details ${!tp ? 'open' : ''}><summary><div class="mm-card-h">${tp ? 'Link to a different person in the tree' : '…or link to someone already in the tree'}</div></summary>
-        <div class="form-grid"><label class="field full"><span>Person</span><select name="link_person" data-link-sel><option value="">— choose —</option>${opts}</select>${wide ? '<small>Choosing someone from another house also moves the member to that house.</small>' : ''}</label></div>
+        <div class="form-grid"><label class="field full"><span>Person</span><select name="link_person" data-link-sel><option value="">- choose -</option>${opts}</select>${wide ? '<small>Choosing someone from another house also moves the member to that house.</small>' : ''}</label></div>
         <div class="modal-actions"><button class="btn btn-ghost" data-link>Link to this person</button></div>
       </details></div>
 
@@ -288,7 +288,7 @@ const MM_RENDER = {
         <div class="mm-card-h">Life details of ${esc(tp.full_name)}</div>
         <div class="form-grid" data-life>
           <label class="field"><span>Status</span><select name="is_deceased"><option value="false" ${tp.is_deceased ? '' : 'selected'}>Alive</option><option value="true" ${tp.is_deceased ? 'selected' : ''}>Deceased</option></select></label>
-          <label class="field"><span>Gender</span><select name="gender">${['', 'male', 'female', 'other'].map(g => `<option value="${g}" ${(tp.gender || '') === g ? 'selected' : ''}>${g ? g[0].toUpperCase() + g.slice(1) : '—'}</option>`).join('')}</select></label>
+          <label class="field"><span>Gender</span><select name="gender">${['', 'male', 'female', 'other'].map(g => `<option value="${g}" ${(tp.gender || '') === g ? 'selected' : ''}>${g ? g[0].toUpperCase() + g.slice(1) : '-'}</option>`).join('')}</select></label>
           <label class="field"><span>Date of birth</span><input type="date" name="birth_date" value="${esc(tp.birth_date || '')}"></label>
           <label class="field" data-dead><span>Date of death</span><input type="date" name="death_date" value="${esc(tp.death_date || '')}"></label>
           <label class="field full" data-dead><span>Resting place</span><input name="resting_place" value="${esc(tp.resting_place || '')}"></label>
@@ -306,13 +306,13 @@ const MM_RENDER = {
         ${x.avatar_url ? `<button class="btn btn-ghost sm" data-noavatar>Remove profile picture</button>` : ''}
         ${self ? `<button class="btn btn-ghost sm" data-settings>Open my Settings</button>` : ''}
       </div></div>`;
-    if (self) return `<div class="banner info">You cannot change your own role or status — another administrator must do that.</div>${tools}`;
+    if (self) return `<div class="banner info">You cannot change your own role or status, another administrator must do that.</div>${tools}`;
     if (!manage) return `<div class="banner info">You can view this member but not change their access.</div>`;
     return `<div class="form-grid" data-acc>
       <label class="field"><span>Status</span><select name="status">${['approved', 'pending', 'suspended', 'rejected'].map(s => `<option ${x.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
       <label class="field"><span>Role</span><select name="role" ${roles.length < 2 ? 'disabled' : ''}>${Object.keys(ROLES).filter(r => roles.includes(r) || r === x.role).map(r => `<option value="${r}" ${x.role === r ? 'selected' : ''}>${ROLES[r].label}</option>`).join('')}</select></label>
       <label class="field"><span>Administers country</span><select name="admin_region">${regionOptions(x.admin_region || x.region_code)}</select><small>Used when the role is Country Administrator.</small></label>
-      <label class="field"><span>Children House</span><select name="child_house_id" ${can.countryAdmin() ? '' : 'disabled'}>${houseOptions(x.child_house_id, { emptyLabel: '— none —' })}</select></label>
+      <label class="field"><span>Children House</span><select name="child_house_id" ${can.countryAdmin() ? '' : 'disabled'}>${houseOptions(x.child_house_id, { emptyLabel: '- none -' })}</select></label>
       <label class="field full"><span>Note</span><input name="note" value="" placeholder="Optional note (e.g. reason for change)"></label>
     </div>
     <div class="modal-actions"><button class="btn btn-gold" data-acc-save>Save access</button></div>${tools}`;
@@ -446,14 +446,14 @@ function consoleAudit(el) {
   const icon = (a) => /sealed/.test(a.action) ? '🔒' : /unsealed/.test(a.action) ? '🔓' : /delete/.test(a.action) ? '🗑️' : /insert/.test(a.action) ? '➕' : '✏️';
   const summary = (d) => { if (!d) return ''; const s = JSON.stringify(d.new || d.old || d); return esc(s.length > 160 ? s.slice(0, 160) + '…' : s); };
   el.innerHTML = `<div class="card pad"><div class="section-title"><span>Permanent audit trail</span><div class="search" style="width:min(300px,100%)"><svg viewBox="0 0 24 24"><path d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/></svg><input type="search" placeholder="Filter…" value="${esc(S.auditSearch || '')}" onchange="S.auditSearch=this.value;renderView()"></div></div>
-    <p class="t-muted" style="font-size:12px;margin-top:6px">Written by the database on every change. Nobody — not even the Super User — can edit or delete these entries.</p>
+    <p class="t-muted" style="font-size:12px;margin-top:6px">Written by the database on every change. Nobody, not even the Super User, can edit or delete these entries.</p>
     <div class="tbl-wrap" style="margin-top:10px"><table class="tbl"><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Details</th></tr></thead><tbody>
     ${rows.map(a => `<tr><td class="mono" style="font-size:11px;white-space:nowrap">${fmtDateTime(a.at)}</td><td><span class="who-cell">${a.actor ? memberAvatar(a.actor, 'xs') : ''} ${esc(a.actor_name || 'system')}</span></td><td>${icon(a)} ${auditLink(a) ? `<button class="linkish" onclick="${auditLink(a)}"><b>${esc(a.action)}</b></button>` : `<b>${esc(a.action)}</b>`}</td><td class="mono" style="font-size:10.5px;color:var(--muted);max-width:520px;word-break:break-all">${summary(a.details)}</td></tr>`).join('') || '<tr><td colspan="4"><div class="empty">No entries.</div></td></tr>'}
     </tbody></table></div></div>`;
 }
 function consoleData(el) {
   el.innerHTML = `<div class="grid-auto">
-    <div class="card pad c6"><div class="section-title"><span>Full backup</span></div><p class="sub">Download everything you can see — events, payments, family tree, members and audit — as one JSON file. Keep copies safe.</p>
+    <div class="card pad c6"><div class="section-title"><span>Full backup</span></div><p class="sub">Download everything you can see, events, payments, family tree, members and audit, as one JSON file. Keep copies safe.</p>
       <div class="head-actions" style="margin-top:14px"><button class="btn btn-gold" onclick="exportAll()">Download full backup</button></div></div>
     <div class="card pad c6"><div class="section-title"><span>Import desktop v1 ledger</span></div><p class="sub">Bring payments from the first desktop version (Admin → Export Backup) into an event. Each paid house becomes a confirmed South African payment.${can.super() ? '' : ' Super User only.'}</p>
       ${can.super() ? `<div class="form-grid" style="margin-top:12px"><label class="field"><span>Into event</span><select id="imp-event">${eventOptions(S.ev)}</select></label><label class="field"><span>Backup file (.json)</span><input type="file" id="imp-file" accept=".json,application/json"></label></div>
@@ -515,7 +515,7 @@ async function loadNoticeStatus() {
   const chip = $('#notice-chip'), box = $('#notice-log'); if (!box) return;
   try {
     const st = await S.api.noticeStatus();
-    if (st.demo) { chip.textContent = 'demo mode — not sent'; box.innerHTML = '<div class="empty">Notices are sent only from the live portal.</div>'; return; }
+    if (st.demo) { chip.textContent = 'demo mode, not sent'; box.innerHTML = '<div class="empty">Notices are sent only from the live portal.</div>'; return; }
     chip.innerHTML = `Sending from ${esc(st.sender || '')} · ${st.sent_24h || 0} sent in 24 h${st.pending ? ` · ${st.pending} waiting` : ''}`;
     const rows = st.recent || [];
     const badge = (s) => `<span class="chip ${({ sent: 'ok', queued: 'wait', skipped: 'wait', 'partly sent': 'wait', failed: 'bad', error: 'bad' })[s] || ''}">${esc(s)}</span>`;
@@ -529,7 +529,7 @@ async function saveNoticeSettings() {
   if (ok) loadNoticeStatus();
 }
 async function sendTestNotice() {
-  try { const r = await S.api.sendTestNotice(); toast(/^queued/.test(r || '') ? `Test queued for ${S.me.email} — it should arrive within a minute.` : `Not sent: ${r}`, !/^queued/.test(r || '')); }
+  try { const r = await S.api.sendTestNotice(); toast(/^queued/.test(r || '') ? `Test queued for ${S.me.email}, it should arrive within a minute.` : `Not sent: ${r}`, !/^queued/.test(r || '')); }
   catch (e) { toast(e.message || String(e), true); }
   setTimeout(loadNoticeStatus, 4000);
 }
@@ -595,13 +595,13 @@ const SETTINGS_RENDER = {
         <label class="field"><span>City / town</span><input name="city" value="${esc(me.city || '')}"></label>
         <label class="field"><span>Country</span><input name="country" value="${esc(me.country || '')}"></label>
         <label class="field full"><span>How you are connected</span><input name="relationship_note" value="${esc(me.relationship_note || '')}" placeholder="e.g. Grandchild of Grace"></label>
-        ${can.clan() ? `<label class="field full"><span>Children House</span><select onchange="act(()=>S.api.adminUpdateMember(S.me.id,{child_house_id:this.value}),'Your house is updated.')">${houseOptions(me.child_house_id, { emptyLabel: '— choose your house —' })}</select><small>As an administrator you can set your own house.</small></label>`
+        ${can.clan() ? `<label class="field full"><span>Children House</span><select onchange="act(()=>S.api.adminUpdateMember(S.me.id,{child_house_id:this.value}),'Your house is updated.')">${houseOptions(me.child_house_id, { emptyLabel: '- choose your house -' })}</select><small>As an administrator you can set your own house.</small></label>`
         : `<label class="field full"><span>Children House</span><input value="${esc(houseLabel(me.child_house_id))}" disabled><small>Ask an administrator if this needs to change.</small></label>`}
       </div>
       <div class="head-actions" style="margin-top:14px"><button class="btn btn-gold" onclick="saveProfile()">Save details</button></div></div>
     <div class="card pad"><div class="section-title"><span>In the family tree</span></div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px">
-        <div><div class="t-muted" style="font-size:12px">Linked as</div><b>${linked ? esc(linked.full_name) : '— not linked yet —'}</b>
+        <div><div class="t-muted" style="font-size:12px">Linked as</div><b>${linked ? esc(linked.full_name) : '- not linked yet -'}</b>
           <p class="t-muted" style="font-size:11.5px;margin-top:4px">Open your house tree, tap your own card and press <b>This is me</b>.</p></div>
         <button class="btn btn-ghost" onclick="${me.child_house_id ? `openHouseTree('${me.child_house_id}')` : "toast('Ask an administrator to set your house first.',true)"}">${linked ? 'Open my family tree' : 'Find myself in the tree'}</button>
         <button class="btn btn-gold" onclick="memberModal(S.me.id,'tree')">${linked ? 'Correct my place in the tree' : 'Add me to the tree'}</button>
@@ -636,7 +636,7 @@ const SETTINGS_RENDER = {
     const theme = document.documentElement.dataset.theme, p = prefs();
     const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${p[key] === v ? 'on' : ''}" onclick="savePrefs({${key}:'${v}'});renderView()">${l}</button>`).join('')}</div>`;
     return `<div class="card pad"><div class="section-title"><span>Theme</span><em>saved to your account on every device</em></div>
-      <div class="themes" style="margin-top:14px">${[['green', 'Thatha Green', 'sw-green'], ['dark', 'Midnight Dark', 'sw-dark'], ['light', 'Ivory Light', 'sw-light'], ['yellow', 'Heritage Gold', 'sw-yellow']].map(([k, l, c]) => `<button class="theme-swatch ${theme === k ? 'on' : ''}" onclick="setTheme('${k}')"><i class="${c}"></i>${l}</button>`).join('')}</div></div>
+      <div class="themes" style="margin-top:14px">${THEMES.map(([k, l, c]) => `<button class="theme-swatch ${theme === k ? 'on' : ''}" onclick="setTheme('${k}')"><i class="${c}"></i>${l}</button>`).join('')}</div></div>
     <div class="card pad"><div class="section-title"><span>Reading</span></div>
       <div class="setting-row"><div><b>Text size</b><small>Larger text is easier to read on phones</small></div>${seg('text', [['normal', 'Normal'], ['large', 'Large'], ['xl', 'Extra large']])}</div>
       <div class="setting-row"><div><b>Layout density</b><small>Compact fits more on the screen</small></div>${seg('density', [['comfortable', 'Comfortable'], ['compact', 'Compact']])}</div>
@@ -647,12 +647,19 @@ const SETTINGS_RENDER = {
     const me = S.me, p = prefs(), on = me.notify_email !== false;
     const topic = (k, l, d, admin) => (admin && can.rank() < 3) ? '' : `<div class="setting-row ${on ? '' : 'disabled'}"><div><b>${l}</b><small>${d}</small></div>
       <label class="toggle" style="color:var(--text)"><input type="checkbox" ${p.notify[k] === false ? '' : 'checked'} ${on ? '' : 'disabled'} onchange="savePrefs({notify:{${k}:this.checked}},this.checked?'You will receive these e-mails.':'These e-mails are switched off.')"><span></span></label></div>`;
-    return `<div class="card pad"><div class="section-title"><span>E-mail notices</span><em>sent to ${esc(me.email || '')} from thatha.descendants@gmail.com</em></div>
+    const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+    return `<div class="card pad"><div class="section-title"><span>Pop-up notifications</span><em>on this device</em></div>
+      <div class="setting-row"><div><b>Show pop-ups for new messages, stars and family notices</b><small>A notice slides in while the portal is open${perm !== 'unsupported' ? ', and your computer or phone shows a notification when the portal is in the background' : ''}.</small></div>
+        ${perm === 'granted' || hasDesktop ? `<label class="toggle" style="color:var(--text)"><input type="checkbox" ${p.popups === false ? '' : 'checked'} onchange="savePrefs({popups:this.checked},'Saved.')"><span></span></label>`
+          : perm === 'denied' ? '<small class="t-muted">Blocked in your browser settings</small>' : perm === 'unsupported' ? '<small class="t-muted">In-app pop-ups only</small>' : '<button class="btn btn-gold sm" onclick="enablePopups()">Turn on</button>'}</div></div>
+    <div class="card pad"><div class="section-title"><span>E-mail notices</span><em>sent to ${esc(me.email || '')} from thatha.descendants@gmail.com</em></div>
       <div class="setting-row"><div><b>Send me e-mail notices</b><small>Switch off to stop all family notices (sign-in e-mails such as password resets still arrive)</small></div>
         <label class="toggle" style="color:var(--text)"><input type="checkbox" id="my-notify" ${on ? 'checked' : ''} onchange="setMyNotices(this.checked)"><span></span></label></div>
       ${topic('payments', 'My payments', 'When an administrator confirms or rejects a payment you recorded')}
       ${topic('announcements', 'Announcements', 'Family news and meetings')}
       ${topic('events', 'Events', 'When a new event opens or an event is closed and sealed')}
+      ${topic('stars', 'Stars', 'When a family member appreciates you with stars')}
+      ${topic('achievements', 'Family milestones', 'When a family member reaches a big goal (Connector, Family pillar and more)')}
       ${topic('messages', 'Private messages', 'When a family member sends you a message (one e-mail per conversation until you read it)')}
       ${topic('celebrations', 'Birthdays & remembrance', 'A morning e-mail on days the family celebrates a birthday or remembers a loved one')}
       ${topic('admin', 'Administrator tasks', 'New registrations and payments waiting for your confirmation', true)}
@@ -712,8 +719,8 @@ async function loadSessionInfo() {
     const i = await S.api.sessionInfo();
     box.innerHTML = i ? `<div><span>Signed in as</span><b>${esc(i.email)}</b></div>
       ${i.new_email ? `<div><span>Waiting to confirm</span><b>${esc(i.new_email)}</b></div>` : ''}
-      <div><span>Last sign-in</span><b>${esc(i.last_sign_in_at ? new Date(i.last_sign_in_at).toLocaleString() : '—')}</b></div>
-      <div><span>Account created</span><b>${esc(i.created_at ? fmtDate(i.created_at) : '—')}</b></div>
+      <div><span>Last sign-in</span><b>${esc(i.last_sign_in_at ? new Date(i.last_sign_in_at).toLocaleString() : '-')}</b></div>
+      <div><span>Account created</span><b>${esc(i.created_at ? fmtDate(i.created_at) : '-')}</b></div>
       <div><span>This device</span><b>${hasDesktop ? 'Windows desktop app' : esc(/Mobi/i.test(navigator.userAgent) ? 'Phone browser' : 'Computer browser')}</b></div>` : '<div class="t-muted">Not signed in.</div>';
   } catch (e) { box.innerHTML = `<div class="t-muted">${esc(e.message || String(e))}</div>`; }
 }
@@ -746,7 +753,7 @@ async function saveAvatar(file, extras = {}) {
     S.me.avatar_url = ref;
     const tp = person(S.me.person_id);
     if (extras.tree && tp) await S.api.savePerson({ ...tp, photo_url: ref });
-    toast(extras.tree && tp ? 'Photo saved — also shown in the family tree.' : 'Your profile picture is updated.');
+    toast(extras.tree && tp ? 'Photo saved, also shown in the family tree.' : 'Your profile picture is updated.');
     await refresh(); return true;
   } catch (e) { toast(e.message || String(e), true); return false; }
 }

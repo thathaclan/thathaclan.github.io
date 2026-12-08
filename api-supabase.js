@@ -1,5 +1,5 @@
 /* =====================================================================
-   SUPABASE BACKEND — shared live database for all users worldwide.
+   SUPABASE BACKEND, shared live database for all users worldwide.
    Every rule (roles, approvals, sealing, four-eyes) is enforced by the
    database itself (see supabase/schema.sql); this file only calls it.
    ===================================================================== */
@@ -32,7 +32,7 @@ function createSupabaseApi(url, key, siteUrl) {
       listeners.add(cb);
       if (!channel) {
         channel = sb.channel('thatha-live');
-        ['contributions', 'events', 'event_exemptions', 'people', 'profiles', 'announcements', 'grand_houses', 'child_houses', 'tributes', 'messages', 'board_posts', 'board_comments', 'board_reactions', 'media', 'profile_photos']
+        ['contributions', 'events', 'event_exemptions', 'people', 'profiles', 'announcements', 'grand_houses', 'child_houses', 'tributes', 'messages', 'board_posts', 'board_comments', 'board_reactions', 'media', 'profile_photos', 'stars', 'achievements', 'endorsements', 'poll_votes', 'profile_views']
           .forEach(t => channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, notify));
         channel.subscribe((status) => { api.realtimeStatus = status; listeners.forEach(cb2 => cb2({ realtime: status })); });
       }
@@ -83,7 +83,13 @@ function createSupabaseApi(url, key, siteUrl) {
         soft(q('board_reactions')),
         soft(q('media', '*', x => x.order('created_at', { ascending: false }).limit(1500))),
         soft(q('profile_photos', '*', x => x.order('created_at', { ascending: false }).limit(2000))),
-        soft(sb.rpc('family_connections').then(unwrap))
+        soft(sb.rpc('family_connections').then(unwrap)),
+        soft(q('stars', '*', x => x.order('created_at', { ascending: false }).limit(5000))),
+        soft(q('achievements', '*', x => x.order('achieved_at', { ascending: false }))),
+        soft(sb.rpc('member_scores').then(unwrap)),
+        soft(q('endorsements')),
+        soft(q('poll_votes')),
+        soft(q('profile_views', '*', x => x.order('at', { ascending: false }).limit(500)))
       ]);
       const members = meP.then(me => {
         if (me?.status !== 'approved') return me ? [me] : [];
@@ -91,9 +97,9 @@ function createSupabaseApi(url, key, siteUrl) {
         return rank >= 2 ? q('profiles', '*', x => x.order('full_name')) : q('member_directory', '*', x => x.order('full_name'));
       });
       const [me, [regions, grand, houses]] = await Promise.all([meP, base]);
-      if (me?.status !== 'approved') { rest.catch(() => {}); members.catch(() => {}); return { settings: null, regions, grand, houses, people: [], events: [], exemptions: [], contributions: [], announcements: [], members: me ? [me] : [], audit: [], tributes: [], messages: [], posts: [], comments: [], reactions: [], media: [], pphotos: [], connections: [] }; }
-      const [[settings, people, events, exemptions, contributions, announcements, audit, tributes, messages, posts, comments, reactions, media, pphotos, connections], mem] = await Promise.all([rest, members]);
-      return { settings, regions, grand, houses, people, events, exemptions, contributions, announcements, members: mem, audit, tributes, messages, posts, comments, reactions, media, pphotos, connections };
+      if (me?.status !== 'approved') { rest.catch(() => {}); members.catch(() => {}); return { settings: null, regions, grand, houses, people: [], events: [], exemptions: [], contributions: [], announcements: [], members: me ? [me] : [], audit: [], tributes: [], messages: [], posts: [], comments: [], reactions: [], media: [], pphotos: [], connections: [], stars: [], achievements: [], scores: [], endorsements: [], votes: [], views: [] }; }
+      const [[settings, people, events, exemptions, contributions, announcements, audit, tributes, messages, posts, comments, reactions, media, pphotos, connections, stars, achievements, scores, endorsements, votes, views], mem] = await Promise.all([rest, members]);
+      return { settings, regions, grand, houses, people, events, exemptions, contributions, announcements, members: mem, audit, tributes, messages, posts, comments, reactions, media, pphotos, connections, stars, achievements, scores, endorsements, votes, views };
     },
 
     async updateMyProfile(patch) { const id = await uid(); return unwrap(await sb.from('profiles').update(patch).eq('id', id).select().single()); },
@@ -117,7 +123,7 @@ function createSupabaseApi(url, key, siteUrl) {
     async deleteTribute(id) { unwrap(await sb.from('tributes').delete().eq('id', id)); },
     // Profile picture history & gallery
     async deleteProfilePhoto(id) { unwrap(await sb.from('profile_photos').delete().eq('id', id)); },
-    async addMedia(m) { return unwrap(await sb.from('media').insert({ ref: m.ref, kind: m.kind, caption: m.caption || null }).select().single()); },
+    async addMedia(m) { return unwrap(await sb.from('media').insert({ ref: m.ref, kind: m.kind, caption: m.caption || null, person_id: m.person_id || null, people_in: m.people_in || null, taken_on: m.taken_on || null }).select().single()); },
     async updateMedia(id, caption) { unwrap(await sb.from('media').update({ caption: caption || null }).eq('id', id)); },
     async deleteMedia(id) {
       const row = unwrap(await sb.from('media').select('ref').eq('id', id).maybeSingle());
@@ -125,10 +131,23 @@ function createSupabaseApi(url, key, siteUrl) {
       if (row?.ref) { const [b, ...r] = row.ref.split(':'); await sb.storage.from(b).remove([r.join(':')]).catch(() => {}); }
     },
     // Private messages
-    async sendMessage(to, body) { return unwrap(await sb.from('messages').insert({ recipient_id: to, body }).select().single()); },
+    async sendMessage(to, body, attachment_ref) { return unwrap(await sb.from('messages').insert({ recipient_id: to, body: body || '', attachment_ref: attachment_ref || null }).select().single()); },
+    async touchPresence() { await sb.rpc('touch_presence'); },
+    async viewProfile(id) { await sb.from('profile_views').insert({ viewed_id: id }).then(() => {}, () => {}); },
+    async endorse(member, skill, on) {
+      if (on) unwrap(await sb.from('endorsements').insert({ member_id: member, skill }));
+      else unwrap(await sb.from('endorsements').delete().eq('member_id', member).eq('skill', skill).eq('endorser_id', await uid()));
+    },
+    async vote(post_id, option) {
+      const me = await uid();
+      unwrap(await sb.from('poll_votes').upsert({ post_id, member_id: me, option }, { onConflict: 'post_id,member_id' }));
+    },
     async markRead(from) { return unwrap(await sb.rpc('mark_messages_read', { p_from: from })); },
+    // Stars of appreciation
+    async giveStars(o) { return unwrap(await sb.from('stars').insert({ receiver_id: o.to, stars: o.stars, reason: o.reason, note: o.note || null, context: o.context || null }).select().single()); },
+    async deleteStar(id) { unwrap(await sb.from('stars').delete().eq('id', id)); },
     // Family wall
-    async addPost(p) { return unwrap(await sb.from('board_posts').insert({ body: p.body, media_ref: p.media_ref || null, kind: p.kind || 'post', pinned: !!p.pinned, send_email: !!p.send_email, audience: p.audience || 'ALL' }).select().single()); },
+    async addPost(p) { return unwrap(await sb.from('board_posts').insert({ body: p.body, media_ref: p.media_ref || null, poll: p.poll || null, kind: p.kind || 'post', pinned: !!p.pinned, send_email: !!p.send_email, audience: p.audience || 'ALL' }).select().single()); },
     async updatePost(id, patch) { unwrap(await sb.from('board_posts').update(patch).eq('id', id)); },
     async deletePost(id) { unwrap(await sb.from('board_posts').delete().eq('id', id)); },
     async addComment(post_id, body) { return unwrap(await sb.from('board_comments').insert({ post_id, body }).select().single()); },

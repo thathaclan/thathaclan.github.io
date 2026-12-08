@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https://*.supabase.co; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.frankfurter.app https://api.frankfurter.dev; worker-src 'self'; manifest-src 'self'" />
-  <title>Thatha Descendants — Clan Treasury & Family Tree</title>
+  <title>Thatha Descendants, Clan Treasury & Family Tree</title>
   <meta name="theme-color" content="#072826" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -73,13 +73,14 @@
     <div id="drawer-scrim" onclick="toggleDrawer(false)"></div>
     <aside id="sidebar">
       <div class="brand-plaque"><img data-brand-logo src="logo.png" alt="Thatha Descendants" /><div class="plaque-shine"></div></div>
-      <div class="me-card" onclick="openSettings('profile')">
+      <div class="me-card" onclick="openProfile()">
         <div class="avatar" id="me-avatar">T</div>
         <div class="me-text" style="min-width:0">
-          <div class="me-name" id="me-name">—</div>
+          <div class="me-name" id="me-name">-</div>
           <span class="role-badge" id="me-role">Member</span>
         </div>
       </div>
+      <div id="star-pill"></div>
       <nav id="nav"><div id="nav-glider"></div></nav>
       <div class="side-vault">
         <div class="sv-label" id="sv-label">Clan Treasury</div>
@@ -104,6 +105,7 @@
       <section id="view-board" class="view"></section>
       <section id="view-inbox" class="view"></section>
       <section id="view-profile" class="view"></section>
+      <section id="view-champions" class="view"></section>
       <section id="view-events" class="view"></section>
       <section id="view-lineage" class="view"></section>
       <section id="view-celebrate" class="view"></section>
@@ -141,6 +143,8 @@
   <script src="view-summaries.js"></script>
   <script src="view-celebrate.js"></script>
   <script src="view-social.js"></script>
+  <script src="view-champions.js"></script>
+  <script src="view-connect.js"></script>
   <script src="view-admin.js"></script>
   <script src="photo-editor.js"></script>
   <script src="command.js"></script>
