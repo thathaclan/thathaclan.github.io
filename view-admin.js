@@ -663,6 +663,7 @@ async function loadSessionInfo() {
 }
 async function signOutEverywhere() {
   if (!await confirmBox('Log out on all devices?', 'You will be signed out on every phone, computer and the desktop app. Sign in again with your e-mail and password.', 'Log out everywhere', true)) return;
+  if (typeof clearDataCache === 'function') clearDataCache();
   try { await S.api.signOutEverywhere(); } catch (_) {}
   S.me = null; S.data = null; location.reload();
 }
@@ -729,5 +730,5 @@ async function clearDeviceCache() {
   if (!await confirmBox('Clear this device?', 'Cached pictures and local settings in this browser are removed. You stay signed in.', 'Clear')) return;
   try { ['thatha_theme', 'thatha_motion', 'thatha_ev'].forEach(k => localStorage.removeItem(k)); } catch (_) {}
   try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch (_) {}
-  S.urlCache = {}; toast('This device is cleared.'); renderView();
+  S.urlCache = {}; if (typeof clearDataCache === 'function') clearDataCache(); toast('This device is cleared.'); renderView();
 }

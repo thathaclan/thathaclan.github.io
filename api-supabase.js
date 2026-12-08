@@ -19,7 +19,8 @@ function createSupabaseApi(url, key, siteUrl) {
     if (/Email not confirmed/i.test(m)) return 'Please confirm your e-mail address first (check your inbox).';
     return m.replace(/^.*?ERROR:\s*/, '');
   }
-  const uid = async () => (await sb.auth.getUser()).data.user?.id || null;
+  // The signed-in user's id is read from the local session (no network trip); the database still checks every request.
+  const uid = async () => (await sb.auth.getSession()).data.session?.user?.id || null;
 
   const api = {
     mode: 'supabase',
@@ -38,6 +39,7 @@ function createSupabaseApi(url, key, siteUrl) {
       return () => listeners.delete(cb);
     },
 
+    async sessionUid() { return (await sb.auth.getSession()).data.session?.user?.id || null; },
     async session() { return (await sb.auth.getSession()).data.session?.user?.id || null; },
     async signIn(email, password) { unwrap(await sb.auth.signInWithPassword({ email: email.trim(), password })); },
     async signUp(f) {
@@ -58,26 +60,32 @@ function createSupabaseApi(url, key, siteUrl) {
       return unwrap(await sb.from('profiles').select('*').eq('id', id).maybeSingle());
     },
 
-    async loadAll() {
-      const me = await api.myProfile();
-      const appr = me?.status === 'approved';
-      const rank = { member: 1, house_rep: 2, country_admin: 3, clan_admin: 4, super_user: 5 }[me?.role] || 0;
+    async loadAll(meIn) {
+      // Everything is requested at once; only the member list depends on the role, so it waits for the profile alone.
       const q = (t, sel = '*', mod) => { let x = sb.from(t).select(sel); if (mod) x = mod(x); return x.then(unwrap); };
-      const [settings, regions, grand, houses] = await Promise.all([
-        appr ? q('app_settings', '*', x => x.maybeSingle()) : Promise.resolve(null),
+      const soft = p => p.catch(() => []);
+      const meP = meIn !== undefined ? Promise.resolve(meIn) : api.myProfile();
+      const base = Promise.all([
         q('regions', '*', x => x.order('sort')), q('grand_houses', '*', x => x.order('sort')), q('child_houses', '*', x => x.order('sort'))
       ]);
-      if (!appr) return { settings, regions, grand, houses, people: [], events: [], exemptions: [], contributions: [], announcements: [], members: me ? [me] : [], audit: [] };
-      const [people, events, exemptions, contributions, announcements, members, audit] = await Promise.all([
-        q('people', '*', x => x.order('birth_date', { nullsFirst: true })),
-        q('events', '*', x => x.order('start_date', { ascending: false })),
-        q('event_exemptions'),
-        q('contributions', '*', x => x.order('created_at', { ascending: false })),
-        q('announcements', '*', x => x.order('created_at', { ascending: false }).limit(50)),
-        rank >= 2 ? q('profiles', '*', x => x.order('full_name')) : q('member_directory', '*', x => x.order('full_name')),
-        q('audit_log', '*', x => x.order('at', { ascending: false }).limit(500))
+      const rest = Promise.all([
+        q('app_settings', '*', x => x.maybeSingle()).catch(() => null),
+        soft(q('people', '*', x => x.order('birth_date', { nullsFirst: true }))),
+        soft(q('events', '*', x => x.order('start_date', { ascending: false }))),
+        soft(q('event_exemptions')),
+        soft(q('contributions', '*', x => x.order('created_at', { ascending: false }))),
+        soft(q('announcements', '*', x => x.order('created_at', { ascending: false }).limit(50))),
+        soft(q('audit_log', '*', x => x.order('at', { ascending: false }).limit(500)))
       ]);
-      return { settings, regions, grand, houses, people, events, exemptions, contributions, announcements, members, audit };
+      const members = meP.then(me => {
+        if (me?.status !== 'approved') return me ? [me] : [];
+        const rank = { member: 1, house_rep: 2, country_admin: 3, clan_admin: 4, super_user: 5 }[me?.role] || 0;
+        return rank >= 2 ? q('profiles', '*', x => x.order('full_name')) : q('member_directory', '*', x => x.order('full_name'));
+      });
+      const [me, [regions, grand, houses]] = await Promise.all([meP, base]);
+      if (me?.status !== 'approved') { rest.catch(() => {}); members.catch(() => {}); return { settings: null, regions, grand, houses, people: [], events: [], exemptions: [], contributions: [], announcements: [], members: me ? [me] : [], audit: [] }; }
+      const [[settings, people, events, exemptions, contributions, announcements, audit], mem] = await Promise.all([rest, members]);
+      return { settings, regions, grand, houses, people, events, exemptions, contributions, announcements, members: mem, audit };
     },
 
     async updateMyProfile(patch) { const id = await uid(); return unwrap(await sb.from('profiles').update(patch).eq('id', id).select().single()); },
@@ -144,6 +152,16 @@ function createSupabaseApi(url, key, siteUrl) {
       const path = `${id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
       unwrap(await sb.storage.from(bucket).upload(path, file, { upsert: false, contentType: file.type }));
       return `${bucket}:${path}`;
+    },
+    // Sign many pictures in one request per storage bucket instead of one request per picture.
+    async fileUrls(refs) {
+      const out = {}, byBucket = {};
+      for (const ref of refs) { const [b, ...r] = ref.split(':'); (byBucket[b] = byBucket[b] || []).push([ref, r.join(':')]); }
+      await Promise.all(Object.entries(byBucket).map(async ([b, list]) => {
+        const res = unwrap(await sb.storage.from(b).createSignedUrls(list.map(x => x[1]), 3600)) || [];
+        list.forEach(([ref, path], i) => { const hit = res.find(x => x.path === path) || res[i]; if (hit && hit.signedUrl && !hit.error) out[ref] = hit.signedUrl; });
+      }));
+      return out;
     },
     async fileUrl(ref) {
       if (!ref || !ref.includes(':') || ref.startsWith('data:') || ref.startsWith('http')) return ref;

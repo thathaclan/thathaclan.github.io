@@ -161,6 +161,14 @@ function toast(msg, bad = false) {
   t.classList.toggle('bad', !!bad); t.classList.add('show'); clearTimeout(window._tt);
   window._tt = setTimeout(() => t.classList.remove('show'), bad ? 5000 : 3200);
 }
+// Large export libraries load only when a report is saved, not at start-up (they are ~600 KB).
+const lazyScripts = {};
+function loadVendor(file) {
+  if (lazyScripts[file]) return lazyScripts[file];
+  const ref = document.querySelector('script[src$="supabase.js"]');
+  const src = ref ? ref.getAttribute('src').replace(/supabase\.js$/, file) : 'vendor/' + file;
+  return lazyScripts[file] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => { delete lazyScripts[file]; rej(new Error('Could not load ' + file + ' — check your connection.')); }; document.head.appendChild(s); });
+}
 async function act(fn, okMsg) {
   try { const r = await fn(); if (okMsg) toast(okMsg); await refresh(); return r ?? true; }
   catch (e) { console.error(e); toast(e.message || String(e), true); return false; }
@@ -172,7 +180,9 @@ function openModal(html, opts = {}) {
   m.innerHTML = `<div class="modal-card ${opts.wide ? 'wide' : ''} ${opts.danger ? 'danger' : ''}">${html}</div>`;
   m.addEventListener('mousedown', e => { if (e.target === m && !opts.sticky) closeModal(m); });
   root.appendChild(m);
-  setTimeout(() => m.querySelector('input:not([type=hidden]):not([disabled]), textarea, select')?.focus(), 60);
+  hydrateImages(m);   // pictures inside windows (e.g. the photo in a person's form) load like everywhere else
+  // On phones, jumping straight into a field pops the keyboard over the form, so only desktops auto-focus.
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) setTimeout(() => m.querySelector('input:not([type=hidden]):not([disabled]), textarea, select')?.focus({ preventScroll: true }), 60);
   return m;
 }
 function closeModal(m) { (m || $('#modal-root .modal:last-child'))?.remove(); }
@@ -236,12 +246,33 @@ function statusChip(s) {
 // Stored pictures are private: the server hands out links that expire after an hour.
 // Links are cached for 45 minutes, then fetched afresh.
 const URL_TTL = 45 * 60 * 1000;
+// Signed picture links are cached on the device for 45 minutes, so the same link is reused
+// (the browser then serves the picture from its own cache) and pages open without re-signing.
+const URL_STORE = 'thatha_urls_v1';
+(function loadUrlCache() { try { const o = JSON.parse(localStorage.getItem(URL_STORE) || '{}'); const now = Date.now(); for (const k in o) if (o[k] && now - o[k].at < URL_TTL) S.urlCache[k] = o[k]; } catch (_) {} })();
+let urlSaveT = null;
+function saveUrlCache() { clearTimeout(urlSaveT); urlSaveT = setTimeout(() => { try { const o = {}; for (const k in S.urlCache) if (typeof S.urlCache[k] === 'object') o[k] = S.urlCache[k]; localStorage.setItem(URL_STORE, JSON.stringify(o)); } catch (_) {} }, 400); }
+let urlBatch = null;
+function signBatched(ref) {
+  if (!S.api.fileUrls) return S.api.fileUrl(ref);
+  if (!urlBatch) {
+    urlBatch = { refs: new Map() };
+    const b = urlBatch;
+    setTimeout(async () => {
+      urlBatch = null;
+      let got = {};
+      try { got = await S.api.fileUrls([...b.refs.keys()]); } catch (_) {}
+      for (const [r, waiters] of b.refs) waiters.forEach(w => w(got[r] || null));
+    }, 15);
+  }
+  return new Promise(res => { const l = urlBatch.refs.get(ref) || []; l.push(res); urlBatch.refs.set(ref, l); }).then(u => u || S.api.fileUrl(ref));
+}
 async function resolveUrl(ref, fresh = false) {
   if (!ref) return '';
   if (/^(data:|https?:|blob:)/.test(ref)) return ref;            // already a usable address
   const c = S.urlCache[ref];
   if (!fresh && c && (typeof c === 'string' || Date.now() - c.at < URL_TTL)) return typeof c === 'string' ? c : c.url;
-  try { const u = await S.api.fileUrl(ref); S.urlCache[ref] = { url: u, at: Date.now() }; return u; } catch (_) { delete S.urlCache[ref]; return ''; }
+  try { const u = fresh ? await S.api.fileUrl(ref) : await signBatched(ref); S.urlCache[ref] = { url: u, at: Date.now() }; saveUrlCache(); return u; } catch (_) { delete S.urlCache[ref]; return ''; }
 }
 // Load a picture before showing it; keep the initials if it cannot be shown
 function loadImg(u) { return new Promise(res => { if (!u) return res(false); const i = new Image(); i.onload = () => res(i.naturalWidth > 0); i.onerror = () => res(false); i.src = u; }); }

@@ -84,6 +84,8 @@ function connectionForm() {
   };
 }
 
+// The splash shows for at least a moment (so it does not flicker) but never holds the app back once data is ready.
+function hideSplash() { const sp = $('#splash'); if (!sp || sp.classList.contains('gone')) return; const wait = Math.max(0, (reduceMotion() ? 150 : 900) - performance.now()); setTimeout(() => sp.classList.add('gone'), wait); }
 // ---------------- Refresh cycle ----------------
 let refreshing = null, dirty = false;
 async function refresh() {
@@ -92,11 +94,12 @@ async function refresh() {
     setSync('busy');
     try {
       S.me = await S.api.myProfile();
-      S.data = await S.api.loadAll();
+      S.data = await S.api.loadAll(S.me);
+      saveDataCache();
       if (typeof buildDatalists === 'function') buildDatalists();
       if (S.me) { const fresh = S.data.members.find(m => m.id === S.me.id); if (fresh && fresh.email !== undefined) S.me = { ...S.me, ...fresh }; }
       pickEvent();
-      if (!S.me || S.me.status !== 'approved') { showAuth(); }
+      if (!S.me || S.me.status !== 'approved') { clearDataCache(); showAuth(); }
       else { showShell(); renderChrome(); renderView(); }
       setSync('ok');
     } catch (e) { console.error(e); setSync('off'); toast('Could not reach the database: ' + e.message, true); }
@@ -111,10 +114,37 @@ function pickEvent() {
   const open = evs.filter(e => e.status === 'open').sort((a, b) => (b.start_date || '').localeCompare(a.start_date || ''));
   S.ev = evs.some(e => e.id === saved) ? saved : (open[0] || evs[0])?.id || null;
 }
+// Live changes from other devices arrive in bursts; gather them and refresh once.
+let remoteT = null;
 function onRemoteChange() {
-  const busy = $('#modal-root .modal') || (document.activeElement && document.activeElement.closest('#main') && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
-  if (busy) { dirty = true; return; }
-  refresh();
+  clearTimeout(remoteT);
+  remoteT = setTimeout(() => {
+    const busy = $('#modal-root .modal') || (document.activeElement && document.activeElement.closest('#main') && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+    if (busy) { dirty = true; return; }
+    refresh();
+  }, 600);
+}
+// A copy of the last loaded data is kept on this device so the app opens instantly,
+// then quietly updates from the database. It is removed when you log out.
+const DATA_STORE = 'thatha_data_v1';
+function saveDataCache() {
+  if (!S.api?.sessionUid || !S.me || S.me.status !== 'approved' || !S.data) return;
+  const snap = { uid: S.me.id, at: Date.now(), me: S.me, data: S.data };
+  setTimeout(() => { try { localStorage.setItem(DATA_STORE, JSON.stringify(snap)); } catch (_) { try { localStorage.removeItem(DATA_STORE); } catch (__) {} } }, 0);
+}
+function clearDataCache() { try { localStorage.removeItem(DATA_STORE); localStorage.removeItem('thatha_urls_v1'); } catch (_) {} }
+async function startFromCache() {
+  try {
+    if (!S.api?.sessionUid) return false;
+    const raw = localStorage.getItem(DATA_STORE); if (!raw) return false;
+    const snap = JSON.parse(raw);
+    if (!snap || Date.now() - snap.at > 14 * 864e5) return false;
+    const uid = await S.api.sessionUid(); if (!uid || uid !== snap.uid) return false;
+    S.me = snap.me; S.data = snap.data;
+    if (typeof buildDatalists === 'function') buildDatalists();
+    pickEvent(); showShell(); renderChrome(); renderView();
+    return true;
+  } catch (_) { return false; }
 }
 setInterval(() => { if (dirty && !$('#modal-root .modal') && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) { dirty = false; refresh(); } }, 2500);
 function setSync(state) {
@@ -203,7 +233,7 @@ async function doReset() {
   try { await S.api.resetPassword(email); toast('If that e-mail is registered, a reset link is on its way.'); } catch (e) { toast(e.message, true); }
 }
 async function resetDemo() { if (await confirmBox('Reset demo data?', 'All demo changes on this device will be replaced with fresh sample data.', 'Reset', true)) { await S.api.resetDemo(); location.reload(); } }
-async function signOut() { await S.api.signOut(); S.me = null; S.data = null; location.reload(); }
+async function signOut() { clearDataCache(); await S.api.signOut(); S.me = null; S.data = null; location.reload(); }
 function renderPending(a) {
   const st = S.me.status;
   const h = house(S.me.child_house_id);
@@ -256,7 +286,7 @@ function renderTopbar(badges = {}) {
   const alerts = (badges.confirm || 0) + (badges.members || 0);
   const me2 = { ...me, avatar_url: myPic() };
   tb.innerHTML = `
-    <div class="tb-left"><div class="tb-crumb">Thatha Descendants <span>/</span> <b>${esc(TITLES[S.view] || '')}</b></div></div>
+    <div class="tb-left">${navButtonsHTML()}<div class="tb-crumb" id="tb-crumb">${crumbHTML()}</div></div>
     <div class="tb-right">
       ${hasDesktop ? '' : `<span class="tb-live"><i class="sync-dot ${S.api?.mode === 'demo' ? 'off' : ''}"></i>${S.api?.mode === 'demo' ? 'Demo' : 'Live'}</span>`}
       <button class="tb-icon" title="Change theme" onclick="cycleTheme()"><svg viewBox="0 0 24 24">${ICONS.palette}</svg></button>
@@ -357,7 +387,85 @@ function renderView() {
   if (!fn) return;
   const el = $('#view-' + S.view);
   try { fn(el); } catch (e) { console.error(e); el.innerHTML = `<div class="banner warn">Something went wrong showing this page: ${esc(e.message)}</div>`; }
+  if (!el.querySelector(':scope > .view-pager')) el.insertAdjacentHTML('beforeend', pagerHTML());
   hydrateImages(el);
+  navRecord(); renderNavBits();
+}
+// ---------------- Navigation: back / forward / home, breadcrumbs, section pager ----------------
+// Every place you visit (page, tab, house tree) becomes a browser history entry, so the
+// phone's back gesture, the browser buttons and our own Back / Next buttons all agree.
+const NAVH = { i: -1, max: -1, restoring: false };
+const TAB_KEYS = ['membersTab', 'consoleTab', 'settingsTab', 'reportTab', 'confirmTab'];
+function navState() { const t = {}; TAB_KEYS.forEach(k => t[k] = S[k]); return { v: S.view, ht: S.houseTree || null, t }; }
+function navRecord() {
+  if (NAVH.restoring || !S.me) return;
+  const st = navState(), k = JSON.stringify(st);
+  const cur = history.state && history.state.thatha;
+  if (cur && JSON.stringify(cur) === k) return;
+  try {
+    if (NAVH.i < 0) { NAVH.i = 0; history.replaceState({ thatha: st, i: 0 }, ''); }
+    else { NAVH.i++; history.pushState({ thatha: st, i: NAVH.i }, ''); }
+    NAVH.max = NAVH.i;
+  } catch (_) {}
+}
+function navRestore(st) {
+  NAVH.restoring = true;
+  try { TAB_KEYS.forEach(k => { if (st.t && k in st.t) S[k] = st.t[k]; }); S.houseTree = st.ht || null; go(st.v); } finally { NAVH.restoring = false; }
+  renderNavBits();
+}
+function closeOverlays() {
+  let closed = false;
+  const m = [...document.querySelectorAll('.modal')].pop(); if (m) { closeModal(m); closed = true; }
+  else if (document.getElementById('cmdk')) { closeSearch(); closed = true; }
+  else if (document.body.classList.contains('drawer-open')) { toggleDrawer(false); closed = true; }
+  else if (document.getElementById('bell-menu')) { closeBell(); closed = true; }
+  else { const um = document.getElementById('user-menu'); if (um && !um.classList.contains('hidden')) { closeUserMenu(); closed = true; } }
+  return closed;
+}
+window.addEventListener('popstate', (e) => {
+  const st = e.state && e.state.thatha; if (!st || !S.me) return;
+  const dir = (e.state.i ?? 0) < NAVH.i ? 'back' : 'fwd';
+  // Phone back gesture closes an open window or menu first, like a native app.
+  if (dir === 'back' && closeOverlays()) { try { history.pushState({ thatha: navState(), i: NAVH.i }, ''); } catch (_) {} return; }
+  NAVH.i = e.state.i ?? 0; navRestore(st);
+});
+function navBack() { if (NAVH.i > 0) history.back(); else go('dashboard'); }
+function navForward() { if (NAVH.i < NAVH.max) history.forward(); }
+function navHome() { if (S.view === 'dashboard' && !S.houseTree) { $('#main').scrollTo({ top: 0, behavior: 'smooth' }); return; } S.houseTree = null; go('dashboard'); }
+const NB_ICON = { back: '<path d="M15 18l-6-6 6-6"/>', fwd: '<path d="M9 18l6-6-6-6"/>', home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>' };
+function navButtonsHTML() {
+  return `<div class="nav-btns">
+    <button class="nb" data-nb="back" onclick="navBack()" title="Back" aria-label="Back" ${NAVH.i > 0 ? '' : 'disabled'}><svg viewBox="0 0 24 24">${NB_ICON.back}</svg></button>
+    <button class="nb" data-nb="fwd" onclick="navForward()" title="Next (forward)" aria-label="Next" ${NAVH.i < NAVH.max ? '' : 'disabled'}><svg viewBox="0 0 24 24">${NB_ICON.fwd}</svg></button>
+    <button class="nb" data-nb="home" onclick="navHome()" title="Home" aria-label="Home"><svg viewBox="0 0 24 24">${NB_ICON.home}</svg></button>
+  </div>`;
+}
+function subLabel() {
+  if (S.view === 'lineage' && S.houseTree) { const h = house(S.houseTree); return h ? h.name + ' House' : ''; }
+  const btn = document.querySelector(`#view-${S.view} .seg button.on, #view-${S.view} .settings-tabs button.on`);
+  return btn ? btn.innerText.replace(/\d+$/, '').trim().split('\n')[0] : '';
+}
+function crumbHTML() {
+  const parts = [`<a onclick="navHome()">Home</a>`];
+  if (S.view !== 'dashboard') parts.push(S.houseTree && S.view === 'lineage' ? `<a onclick="closeHouseTree()">${esc(TITLES[S.view] || '')}</a>` : `<b>${esc(TITLES[S.view] || '')}</b>`);
+  const sub = subLabel(); if (sub && S.view !== 'dashboard') parts.push(`<b>${esc(sub)}</b>`);
+  return parts.join('<span>›</span>');
+}
+function renderNavBits() {
+  $$('.nb[data-nb="back"]').forEach(b => b.disabled = !(NAVH.i > 0));
+  $$('.nb[data-nb="fwd"]').forEach(b => b.disabled = !(NAVH.i < NAVH.max));
+  const c = $('#tb-crumb'); if (c) c.innerHTML = crumbHTML();
+  const mc = $('#mcrumb'); if (mc) mc.innerHTML = navButtonsHTML() + `<div class="mc-path">${crumbHTML()}</div>`;
+}
+function pagerHTML() {
+  const order = navVisible().filter(n => n.id), i = order.findIndex(n => n.id === S.view);
+  if (i < 0) return '';
+  const prev = order[i - 1], next = order[i + 1];
+  return `<nav class="view-pager" aria-label="Sections">
+    ${prev ? `<button class="vp prev" onclick="go('${prev.id}')"><svg viewBox="0 0 24 24">${NB_ICON.back}</svg><span><small>Previous</small>${esc(prev.label)}</span></button>` : '<i></i>'}
+    ${S.view !== 'dashboard' ? `<button class="vp home" onclick="navHome()"><svg viewBox="0 0 24 24">${NB_ICON.home}</svg><span><small>Back to</small>Home</span></button>` : '<i></i>'}
+    ${next ? `<button class="vp next" onclick="go('${next.id}')"><span><small>Next</small>${esc(next.label)}</span><svg viewBox="0 0 24 24">${NB_ICON.fwd}</svg></button>` : '<i></i>'}
+  </nav>`;
 }
 function toggleDrawer(force) { document.body.classList.toggle('drawer-open', force === undefined ? !document.body.classList.contains('drawer-open') : force); }
 
@@ -397,6 +505,8 @@ function setTheme(t, persist = true) {
   addEventListener('resize', () => { placeGlider(); if (S.view === 'lineage') drawConnectors?.(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); toggleDrawer(false); closeUserMenu(); } });
 
+  const quick = await startFromCache();
+  if (quick) { if (S.me) applyPrefs(true); go(S.view === 'dashboard' && prefs().start ? prefs().start : S.view); hideSplash(); }
   await refresh();
   if (S.me?.theme && S.me.theme !== document.documentElement.dataset.theme) setTheme(S.me.theme, false);
   S.api.subscribe(onRemoteChange);
@@ -404,6 +514,14 @@ function setTheme(t, persist = true) {
   if (S.me) applyPrefs(true);
   if (S.me?.status === 'approved') go(S.view === 'dashboard' && prefs().start ? prefs().start : S.view);
 
-  setTimeout(() => $('#splash').classList.add('gone'), reduceMotion() ? 200 : 2300);
-  if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+  hideSplash();
+  if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
+    const hadSw = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').then(r => r.update?.()).catch(() => {});
+    // A new version finished installing: offer a one-tap reload (never interrupts a form).
+    navigator.serviceWorker.addEventListener('controllerchange', () => { 
+      if (!hadSw || $('#sw-ready')) return;
+      document.body.insertAdjacentHTML('beforeend', `<button id="sw-ready" class="sw-ready" onclick="location.reload()">✨ A newer version is ready — tap to refresh</button>`);
+    });
+  }
 })();

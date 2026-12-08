@@ -1,5 +1,6 @@
-/* Offline shell cache. Data always comes live from the database. */
-const CACHE = 'thatha-shell-bdebdc2c';
+/* App shell cache. Files open instantly from the phone's cache and are refreshed in the background;
+   a new release installs a fresh cache and the page offers a reload. Data always comes live from the database. */
+const CACHE = 'thatha-shell-e7474e5a';
 const SHELL = ['./', './index.html', './styles.css', './fonts.css', './supabase.js', './html2canvas.min.js', './jspdf.umd.min.js',
   './config.js', './seed.js', './api-demo.js', './api-supabase.js', './core.js', './busy.js', './effects.js', './view-dashboard.js', './view-lineage.js',
   './view-ledger.js', './view-events.js', './view-reports.js', './view-adoption.js', './view-admin.js', './photo-editor.js', './command.js', './updates.js', './autofill.js', './app.js', './logo.png', './t-icon.png', './icon-192.png'];
@@ -8,6 +9,12 @@ self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Pr
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  // Network first so updates arrive immediately; cache as offline fallback
-  e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request).then(r => r || caches.match('./index.html'))));
+  if (u.pathname.endsWith('sw.js') || u.pathname.endsWith('version.json') || u.pathname.includes('/desktop/')) return;
+  // Stale-while-revalidate: answer from cache at once, refresh the copy in the background.
+  e.respondWith(caches.open(CACHE).then(async c => {
+    const hit = await c.match(e.request, { ignoreSearch: e.request.mode === 'navigate' });
+    const net = fetch(e.request).then(r => { if (r && r.ok) c.put(e.request, r.clone()); return r; }).catch(() => null);
+    if (hit) { e.waitUntil(net); return hit; }
+    return (await net) || (await c.match('./index.html')) || Response.error();
+  }));
 });

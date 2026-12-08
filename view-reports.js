@@ -112,6 +112,7 @@ async function renderStatement() {
 
 const fileStamp = () => S.reportTab === 'adoption' ? `Thatha-Portal-Adoption-${today()}` : `Thatha-${(S.reportRegion && S.reportRegion !== 'ALL') ? S.reportRegion + '-' : ''}Statement-${today()}`;
 async function sheetCanvas() {
+  if (!window.html2canvas) await loadVendor('html2canvas.min.js');
   const sheet = $('#report-sheet'); const z = sheet.style.zoom; sheet.style.zoom = 1;
   try { return await html2canvas(sheet, { scale: 2, backgroundColor: '#FFFFFF' }); } finally { sheet.style.zoom = z; }
 }
@@ -124,7 +125,7 @@ async function exportPNG() {
 async function exportPDF() {
   toast('Preparing A4 PDF…');
   if (hasDesktop) { const p = await desktop.savePDF($('#report-sheet').innerHTML, fileStamp() + '.pdf'); if (p) toast('Saved: ' + p.split(/[\\/]/).pop()); return; }
-  const canvas = await sheetCanvas();
+  const [canvas] = await Promise.all([sheetCanvas(), window.jspdf ? null : loadVendor('jspdf.umd.min.js')]);
   const { jsPDF } = window.jspdf; const pdf = new jsPDF('p', 'mm', 'a4');
   const W = pdf.internal.pageSize.getWidth(), H = pdf.internal.pageSize.getHeight(), h = canvas.height * W / canvas.width;
   const img = canvas.toDataURL('image/jpeg', .92); let left = h, pos = 0;

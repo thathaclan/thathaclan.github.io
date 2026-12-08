@@ -21,7 +21,7 @@ function photoEditor(source, opts = {}) {
         <div class="pe-loading">Loading picture…</div>
       </div>
       <div class="pe-side">
-        <div class="pe-previews"><canvas class="pv lg" width="192" height="192"></canvas><canvas class="pv sm" width="80" height="80"></canvas><small>How it will look</small></div>
+        <div class="pe-previews"><canvas class="pv lg" width="192" height="192"></canvas><small>How it will look</small></div>
         <label class="pe-row"><span>Zoom</span><input type="range" data-zoom min="100" max="500" value="100"><b data-zv>100%</b></label>
         <label class="pe-row"><span>Light</span><input type="range" data-bright min="70" max="140" value="100"><b data-bv>100%</b></label>
         <div class="pe-tools">
@@ -38,7 +38,7 @@ function photoEditor(source, opts = {}) {
     <div class="modal-actions"><button class="btn btn-ghost" data-x>Cancel</button><button class="btn btn-gold" data-ok disabled>Save photo</button></div>`, { wide: true, sticky: true });
   m.classList.add('pe-modal');
   const cv = m.querySelector('.pe-stage canvas'), ctx = cv.getContext('2d');
-  const pvL = m.querySelector('.pv.lg'), pvS = m.querySelector('.pv.sm');
+  const pvL = m.querySelector(".pv.lg");
   const zoomIn = m.querySelector('[data-zoom]'), brIn = m.querySelector('[data-bright]');
   const stage = m.querySelector('.pe-stage');
 
@@ -62,7 +62,7 @@ function photoEditor(source, opts = {}) {
   function draw() {
     if (!st.img) return;
     clamp(); paint(cv, V * 2, true);
-    for (const p of [pvL, pvS]) { paint(p, p.width, true); }
+    for (const p of [pvL]) { paint(p, p.width, true); }
     zoomIn.value = Math.round(st.zoom * 100); m.querySelector('[data-zv]').textContent = Math.round(st.zoom * 100) + '%';
     m.querySelector('[data-bv]').textContent = st.bright + '%';
   }

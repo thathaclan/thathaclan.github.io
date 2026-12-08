@@ -180,7 +180,7 @@ async function renderAdoptionSheet(st) {
           <div style="font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:#047857;">The family tree at a glance</div>
           <div style="font-size:11px;color:#334155;margin-top:6px;line-height:1.7;">
             <b>${st.adultsJoined}</b> adults have joined · <b>${st.notYet.length}</b> adults not yet registered${st.maybe.length ? ` · <b>${st.maybe.length}</b> may already be registered (to link)` : ''}<br>
-            <b>${st.children}</b> children and <b>${st.passed}</b> loved ones who have passed on are kept in the tree — they need no account.${st.unplaced ? `<br><b>${st.unplaced}</b> member${st.unplaced === 1 ? '' : 's'} still to be placed in the tree.` : ''}</div>
+            <b>${st.children}</b> children and <b>${st.passed}</b> loved ones who have passed away are kept in the tree — they need no account.${st.unplaced ? `<br><b>${st.unplaced}</b> member${st.unplaced === 1 ? '' : 's'} still to be placed in the tree.` : ''}</div>
         </div>
       </div>
 
@@ -191,7 +191,7 @@ async function renderAdoptionSheet(st) {
       </div>
 
       <div style="margin-top:16px;padding-top:10px;border-top:1px solid #CBD5E1;font-size:10px;color:#64748B;display:flex;justify-content:space-between;">
-        <div>Thatha Descendants · Family portal adoption report</div><div>Children under 18 and those who have passed on are not counted as "not yet joined".</div>
+        <div>Thatha Descendants · Family portal adoption report</div><div>Children under 18 and those who have passed away are not counted as "not yet joined".</div>
       </div>
     </div><div style="height:6px;background:#072826;"></div>`;
 }
@@ -319,7 +319,7 @@ function renderInvitePanel(st) {
 
   <div class="card pad" style="margin-top:16px">
     <div class="section-title"><span>Family members not yet joined</span><em>${st.notYet.length} living adults in the family tree</em></div>
-    <p class="t-muted" style="font-size:12.5px;margin:-4px 0 12px">Children under 18 and loved ones who have passed on are not listed — they are kept in the tree and need no account. Tap <b>Invite</b> for a personal message you can send.</p>
+    <p class="t-muted" style="font-size:12.5px;margin:-4px 0 12px">Children under 18 and loved ones who have passed away are not listed — they are kept in the tree and need no account. Tap <b>Invite</b> for a personal message you can send.</p>
     ${byHouseNotYet.length ? `<div class="adopt-houses">${byHouseNotYet.map(r => `<details class="adopt-house" ${byHouseNotYet.length <= 4 ? 'open' : ''}><summary><b>${esc(r.h.name)}</b> <span class="t-muted">${esc(r.g?.name || '')}</span><span class="chip ${r.reached ? 'ok' : 'warn'}">${r.notYet.length} to invite</span></summary>
         <div class="adopt-people">${r.notYet.sort((a, b) => a.full_name.localeCompare(b.full_name)).map(p => `<div class="adopt-row"><div>${avatarHTML({ full_name: p.full_name, avatar_url: p.photo_url }, 'xs')} <b>${esc(p.full_name)}</b>${p.parent_id ? `<small>child of ${esc(person(p.parent_id)?.full_name || '')}</small>` : ''}</div>
           <button class="btn btn-ghost xs" onclick="pickInvite('personal',{name:${esc(JSON.stringify(p.full_name))},first:${esc(JSON.stringify(firstName(p.full_name)))},house:${esc(JSON.stringify(r.h.name))}})">Invite</button></div>`).join('')}</div></details>`).join('')}</div>`

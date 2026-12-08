@@ -31,7 +31,7 @@ VIEW_RENDER.lineage = (el) => {
       const gm = m?.grands.find(x => x.id === g.id);
       const C = 2 * Math.PI * 25, pct = gm?.pct || 0;
       return `<div class="gnode-col" data-col="${g.id}">
-        <div class="gnode ${gm?.complete ? 'complete' : ''}" data-node="${g.id}" style="--acc:${g.accent};animation-delay:${250 + i * 90}ms" onclick="jumpToLineage('${g.id}')">
+        <div class="gnode ${gm?.complete ? 'complete' : ''}" data-node="${g.id}" style="--acc:${g.accent};animation-delay:${80 + i * 45}ms" onclick="jumpToLineage('${g.id}')">
           <div class="gring"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="25" fill="none" stroke="var(--track)" stroke-width="5"/>
             <circle class="fg" cx="30" cy="30" r="25" fill="none" stroke="${g.accent}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C - pct / 100 * C).toFixed(1)}" style="filter:drop-shadow(0 0 4px ${g.accent})"/></svg><b>${pct}%</b></div>
           <div class="gname">${esc(g.name)}</div>
@@ -42,7 +42,7 @@ VIEW_RENDER.lineage = (el) => {
           const st = m?.byHouse[h.id]?.status || 'pending';
           const hp = people.filter(p => p.child_house_id === h.id);
           const dead = hp.filter(p => p.is_deceased).length;
-          return `<div class="kid ${['full', 'part', 'exempt'].includes(st) ? st : ''}" data-h="${h.id}" style="animation-delay:${600 + i * 80 + k * 45}ms" onclick="openHouseTree('${h.id}')" title="Open ${esc(h.name)} family tree">
+          return `<div class="kid ${['full', 'part', 'exempt'].includes(st) ? st : ''}" data-h="${h.id}" style="animation-delay:${200 + i * 35 + k * 15}ms" onclick="openHouseTree('${h.id}')" title="Open ${esc(h.name)} family tree">
             <i class="kd"></i><span>${esc(h.name.replace(/\s*House$/i, ''))}</span><em>${hp.length > 1 ? hp.length : ''}${dead ? '🕯️' : ''}</em></div>`;
         }).join('')}</div>
       </div>`;
@@ -78,7 +78,7 @@ function drawConnectors(animateIn) {
     if (kids.length) {
       const k0 = rel(kids[0]), spineX = k0.l - 11, nb = r.t + r.h, lk = rel(kids[kids.length - 1]), end = lk.t + lk.h / 2;
       const sd = `M${nx} ${nb} V${nb + 10} Q${nx} ${nb + 16} ${nx - 6} ${nb + 16} H${spineX + 6} Q${spineX} ${nb + 16} ${spineX} ${nb + 22} V${end}`;
-      kp += `<path class="wire" d="${sd}" stroke-width="1.6"/>` + (motion ? `<path class="wire-flow" d="${sd}" style="stroke-width:1.4;animation-duration:2s"/>` : '');
+      kp += `<path class="wire" d="${sd}" stroke-width="1.6"/>` ;
       kids.forEach(k => {
         const kr = rel(k), cy = kr.t + kr.h / 2;
         const cls = k.classList.contains('full') ? 'full' : k.classList.contains('part') ? 'part' : '';
@@ -86,7 +86,7 @@ function drawConnectors(animateIn) {
       });
     }
     const dur = (2.6 + (i % 3) * .5).toFixed(1);
-    out += `<g class="branch" data-branch="${id}"><path id="br-${id}" class="wire ${animateIn && motion ? 'wire-draw' : ''}" d="${d}"/>${motion ? `<path class="wire-flow" d="${d}" style="animation-delay:${i * .12}s"/>` : ''}${kp}
+    out += `<g class="branch" data-branch="${id}"><path id="br-${id}" class="wire ${animateIn && motion ? 'wire-draw' : ''}" d="${d}"/>${kp}
       <circle class="joint" cx="${nx}" cy="${ny}" r="5" style="stroke:${acc}"/>
       ${motion ? `<circle class="orb" r="3.6"><animateMotion dur="${dur}s" repeatCount="indefinite" begin="${(i * .35).toFixed(2)}s"><mpath href="#br-${id}"/></animateMotion></circle><circle class="orb" r="2.4" opacity=".7"><animateMotion dur="${dur}s" repeatCount="indefinite" begin="${(i * .35 + dur / 2).toFixed(2)}s"><mpath href="#br-${id}"/></animateMotion></circle>` : ''}</g>`;
   });
@@ -121,7 +121,7 @@ function renderHouseTree(el, hid) {
     <div><button class="btn btn-ghost sm" onclick="closeHouseTree()" style="margin-bottom:10px">← Lineage architecture</button>
       <div class="eyebrow"><span class="dot" style="background:${g?.accent};color:${g?.accent}"></span> ${esc(g?.name || '')} Grand House</div>
       <h1 class="h-display">${esc(h.name)} · Family Tree</h1>
-      <p class="sub">${edit ? 'You can add relatives, record births, mark loved ones who have passed on and add dates. Changes are logged.' : 'Only members of this house and administrators can edit this tree.'}</p></div>
+      <p class="sub">${edit ? 'You can add relatives, record births, mark loved ones who have passed away and add dates. Changes are logged.' : 'Only members of this house and administrators can edit this tree.'}</p></div>
     <div class="head-actions">
       ${edit ? `<button class="btn btn-gold shine" onclick="personForm({child_house_id:'${hid}'})">+ Add person</button>` : ''}
       <button class="btn btn-ghost" onclick="jumpToHouse('${hid}')">House contributions</button>
@@ -176,7 +176,7 @@ function personForm(p) {
       <label class="field"><span>Parent</span><select name="parent_id" ${dis || (p.is_house_founder ? 'disabled' : '')}>${parentOpts}</select></label>
       <label class="field"><span>Date of birth</span><input name="birth_date" type="date" value="${esc(p.birth_date || '')}" ${dis}></label>
       <label class="field"><span>Place of birth</span><input name="birth_place" value="${esc(p.birth_place || '')}" ${dis}></label>
-      <label class="toggle full" style="font-size:13px;color:var(--text)"><input type="checkbox" name="is_deceased" ${p.is_deceased ? 'checked' : ''} ${dis} onchange="this.closest('.modal-card').querySelector('#death-fields').style.display=this.checked?'contents':'none'"><span></span> This person has passed on</label>
+      <label class="toggle full" style="font-size:13px;color:var(--text)"><input type="checkbox" name="is_deceased" ${p.is_deceased ? 'checked' : ''} ${dis} onchange="this.closest('.modal-card').querySelector('#death-fields').style.display=this.checked?'contents':'none'"><span></span> This person has passed away</label>
       <div id="death-fields" style="display:${p.is_deceased ? 'contents' : 'none'}">
         <label class="field"><span>Date of death</span><input name="death_date" type="date" value="${esc(p.death_date || '')}" ${dis}></label>
         <label class="field"><span>Resting place</span><input name="resting_place" value="${esc(p.resting_place || '')}" ${dis}></label>

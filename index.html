@@ -64,12 +64,12 @@
     <button onclick="openSearch()" aria-label="Search"><svg viewBox="0 0 24 24"><path d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/></svg></button>
     <button id="ab-user" class="ab-user" onclick="toggleUserMenu(event)" aria-label="Your account"><div class="avatar sm">T</div></button>
   </div>
-  <div id="drawer-scrim" onclick="toggleDrawer(false)"></div>
 
   <!-- Auth (sign in / register / pending) -->
   <div id="auth" class="hidden"></div>
 
   <div id="shell" class="hidden">
+    <div id="drawer-scrim" onclick="toggleDrawer(false)"></div>
     <aside id="sidebar">
       <div class="brand-plaque"><img data-brand-logo src="logo.png" alt="Thatha Descendants" /><div class="plaque-shine"></div></div>
       <div class="me-card" onclick="openSettings('profile')">
@@ -98,6 +98,7 @@
 
     <main id="main">
       <header id="topbar"></header>
+      <div id="mcrumb"></div>
       <section id="view-dashboard" class="view"></section>
       <section id="view-events" class="view"></section>
       <section id="view-lineage" class="view"></section>
@@ -120,8 +121,6 @@
 
   <script src="config.js"></script>
   <script src="supabase.js"></script>
-  <script src="html2canvas.min.js"></script>
-  <script src="jspdf.umd.min.js"></script>
   <script src="seed.js"></script>
   <script src="api-demo.js"></script>
   <script src="api-supabase.js"></script>

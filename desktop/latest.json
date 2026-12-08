@@ -1,16 +1,20 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.4.5",
-  "released": "2026-12-07T13:59:14.095Z",
+  "version": "2.4.6",
+  "released": "2026-12-08T17:20:22.944Z",
   "notes": [
-    "Profile pictures no longer disappear after the app has been open for an hour — picture links now renew themselves",
-    "Initials stay until a picture has really loaded, so there are no more empty circles; if a profile picture cannot load, the family-tree photo is shown instead (and the other way round)",
-    "New \"Check photos\" for administrators (Members & Approvals): finds pictures that are missing, damaged or in a format browsers cannot show, with a button to remove them"
+    "Photos fixed: pictures of loved ones who have passed away now fill their circle properly, and the photo shows in a person's form",
+    "The photo editor shows one \"How it will look\" preview instead of two",
+    "\"Passed on\" now reads \"Passed away\" everywhere",
+    "Calmer family tree: the moving lines and glowing pulses are gone; cards still ease in gently",
+    "New navigation: Back, Next and Home buttons with a \"you are here\" trail at the top of every page, and Previous / Next section buttons at the bottom",
+    "Phones: the side menu works again (it was hidden behind a shade), windows open as sheets that scroll and keep Save in reach, tabs swipe sideways instead of being cut off, tables become cards, and the phone's back gesture closes a window or goes back a page",
+    "Faster: the app opens straight away from the last data on this device and updates in the background, needs far fewer trips to the database, signs pictures in batches and reuses them, and loads the PDF/picture export tools only when you save a report"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.4.5.exe",
-    "sha256": "bac34b32a2e30521fa02f092749bbc791e4695696df7be25abfe38abd0b48e74",
-    "size": 1086581,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.4.6.exe",
+    "sha256": "ae4b8707e131ba3fade225de3a7ddf01a62259dc12778e10e14af4a9278b0e7a",
+    "size": 1090690,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },
