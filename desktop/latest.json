@@ -1,18 +1,18 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.7.0",
-  "released": "2026-12-08T22:55:04.237Z",
+  "version": "2.7.1",
+  "released": "2026-12-08T23:48:23.934Z",
   "notes": [
-    "Family Wall is now a news feed: new members joining, names added to the tree, photos and memories, contributions (never amounts), stars, birthday wishes, candles, new events and milestones all appear automatically, and everyone can react and comment. Filter by posts, activity, notices, milestones, photos or your own",
-    "How to pay: administrators publish bank accounts, mobile money numbers and cash contacts for each event or all events, per country, with copy buttons and WhatsApp sharing. Members see the right details when recording a payment. Only administrators can publish or change them, and every change is in the audit trail",
-    "Tap anyone's profile picture anywhere (wall, messages, member lists, champions, comments) to see it full size with their earlier pictures, then open their profile or message them",
-    "Profile page: the View button sits under the picture and the name sits clearly below the banner",
-    "Review and clean-up across phones, tablets and computers: tablets show tables as cards and no longer scroll sideways, the side menu crown fits, badges sit neatly beside names on small phones, comment pictures show again, live updates no longer reload everything when someone comes online, and messages and posts you are typing are never lost during an update"
+    "Every button, tab and menu was tested by clicking it, on computer and phone, for administrators and members",
+    "Ledger: the lineage buttons at the top now open that lineage (even when it was folded away or filtered out) and scroll straight to it",
+    "Sending an empty message, comment or post now tells you what is missing and puts the cursor in the box, instead of doing nothing",
+    "Tap any badge on a profile or name to see what it means",
+    "Update messages always list what is new"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.7.0.exe",
-    "sha256": "66df2abecec6d24835f44c168a010d59a70c5dcdf9cf844931525e8119dfa2f8",
-    "size": 1149256,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.7.1.exe",
+    "sha256": "11619d3231867e7091b454db0bae5f0c5e4fd5d57804c1d6a3eb7ac80f32114c",
+    "size": 1149617,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },

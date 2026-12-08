@@ -309,7 +309,7 @@ function newMessageHTML() {
     <div class="modal-actions" style="position:static;margin:0;padding:0;border:0;background:none"><button class="btn btn-gold" onclick="const t=document.getElementById('ib-to').value;if(!t)return toast('Choose who to write to.',true);sendMsg(t)">Send</button></div></div>`;
 }
 async function sendMsg(to) {
-  const ta = $('#ib-text'); const body = (ta?.value || '').trim(); if (!body) return;
+  const ta = $('#ib-text'); const body = (ta?.value || '').trim(); if (!body) return nudgeEmpty(ta, 'Type a message first.');
   ta.disabled = true;
   try { const row = await S.api.sendMessage(to, body); (D().messages = D().messages || []).unshift(row); S.inboxWith = to; S.inboxNew = false; renderView(); refresh(); }
   catch (e) { ta.disabled = false; toast(e.message || 'Could not send.', true); }
@@ -347,7 +347,7 @@ function wirePosts(root) {
     el.querySelector('[data-more]')?.addEventListener('click', () => { S.openComments = { ...(S.openComments || {}), [id]: true }; renderView(); });
     el.querySelector('[data-open-media]')?.addEventListener('click', () => openLightbox([{ ref: p.media_ref, by: p.author_id, at: p.created_at, kind: isVideo(p.media_ref) ? 'video' : 'photo' }]));
     el.querySelectorAll('[data-dc]').forEach(a => a.onclick = async () => { if (await confirmBox('Remove this comment?', '', 'Remove', true)) act(() => S.api.deleteComment(a.dataset.dc), 'Comment removed.'); });
-    const f = el.querySelector('[data-cform]'); if (f) f.onsubmit = async (e) => { e.preventDefault(); const i = f.querySelector('input'); const v = i.value.trim(); if (!v) return; i.disabled = true; if (await act(() => S.api.addComment(id, v))) { S.openComments = { ...(S.openComments || {}), [id]: true }; } else i.disabled = false; };
+    const f = el.querySelector('[data-cform]'); if (f) f.onsubmit = async (e) => { e.preventDefault(); const i = f.querySelector('input'); const v = i.value.trim(); if (!v) return nudgeEmpty(i, 'Write a comment first.'); i.disabled = true; if (await act(() => S.api.addComment(id, v))) { S.openComments = { ...(S.openComments || {}), [id]: true }; } else i.disabled = false; };
     el.querySelector('[data-pmenu]')?.addEventListener('click', (e) => postMenu(p, e.currentTarget));
   });
 }
@@ -362,7 +362,7 @@ function postMenu(p, btn) {
   m.querySelector('[data-del]')?.addEventListener('click', async () => { closeModal(m); if (await confirmBox('Delete this post?', 'Its comments and reactions are removed too.', 'Delete', true)) act(() => S.api.deletePost(p.id), 'Post deleted.'); });
   m.querySelector('[data-edit]')?.addEventListener('click', async () => { closeModal(m); const e = openModal(`<div class="modal-head"><h3>Edit post</h3><button class="x" data-x>✕</button></div><label class="field"><textarea rows="6" maxlength="5000" data-v>${esc(p.body)}</textarea></label><div class="modal-actions"><button class="btn btn-ghost" data-x>Cancel</button><button class="btn btn-gold" data-ok>Save</button></div>`);
     e.querySelectorAll('[data-x]').forEach(b => b.onclick = () => closeModal(e));
-    e.querySelector('[data-ok]').onclick = async () => { const v = e.querySelector('[data-v]').value.trim(); if (!v) return; if (await act(() => S.api.updatePost(p.id, { body: v }), 'Post updated.')) closeModal(e); }; });
+    e.querySelector('[data-ok]').onclick = async () => { const v = e.querySelector('[data-v]').value.trim(); if (!v) return nudgeEmpty(e.querySelector('[data-v]'), 'The post cannot be empty.'); if (await act(() => S.api.updatePost(p.id, { body: v }), 'Post updated.')) closeModal(e); }; });
 }
 VIEW_RENDER.board = (el) => {
   const f = S.wallFilter || 'all', admin = can.countryAdmin();
@@ -419,7 +419,7 @@ async function pickPostMedia(input) {
   $('#cmp-preview').innerHTML = `<div class="cmp-prev">${/^audio\//.test(f.type) ? `<audio src="${url}" controls></audio>` : /^video\//.test(f.type) ? `<video src="${url}" muted playsinline></video>` : `<img src="${url}" alt=""/>`}<button onclick="postMedia=null;this.parentElement.remove()">✕</button></div>`;
 }
 async function submitPost() {
-  const body = ($('#cmp-text')?.value || '').trim(); if (!body) return toast('Write something first.', true);
+  const body = ($('#cmp-text')?.value || '').trim(); if (!body) return nudgeEmpty($('#cmp-text'), 'Write something first.');
   const notice = $('#cmp-notice')?.checked, pin = $('#cmp-pin')?.checked, mail = $('#cmp-mail')?.checked, aud = $('#cmp-aud')?.value || 'ALL';
   if (mail && !(await confirmBox('E-mail this to the family?', aud === 'ALL' ? 'Everyone who receives announcements will get it.' : `Members in ${region(aud).name} will get it.`, 'Post & e-mail'))) return;
   const ok = await act(async () => {

@@ -193,7 +193,7 @@ function wireChat(w) {
   ta.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); f.requestSubmit(); } };
   ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = Math.min(110, ta.scrollHeight) + 'px'; };
   f.querySelector('input[type=file]').onchange = async (e) => { const file = e.target.files[0]; e.target.value = ''; if (file) await sendWithAttachment(id, ta.value.trim(), file); };
-  f.onsubmit = async (e) => { e.preventDefault(); const v = ta.value.trim(); if (!v) return; ta.disabled = true; try { const row = await S.api.sendMessage(id, v); (D().messages = D().messages || []).unshift(row); ta.value = ''; DRAFTS[id] = ''; renderDock(); refresh(); } catch (er) { ta.disabled = false; toast(er.message, true); } };
+  f.onsubmit = async (e) => { e.preventDefault(); const v = ta.value.trim(); if (!v) return nudgeEmpty(ta, 'Type a message first.'); ta.disabled = true; try { const row = await S.api.sendMessage(id, v); (D().messages = D().messages || []).unshift(row); ta.value = ''; DRAFTS[id] = ''; renderDock(); refresh(); } catch (er) { ta.disabled = false; toast(er.message, true); } };
 }
 async function sendWithAttachment(to, text, file) {
   if (file.size > 50 * 1024 * 1024) return toast('Please choose a file under 50 MB.', true);
@@ -295,3 +295,9 @@ function messageAdmins() {
     if (ok) closeModal(m);
   };
 }
+
+// Badges are icons: tapping one says what it means (phones have no hover tooltip)
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.badge[title]'); if (!b || b.closest('button, a')) return;
+  e.stopPropagation(); toast(b.title);
+}, true);

@@ -356,3 +356,11 @@ function memberAvatar(idOrMember, cls = '') {
   const pic = memberPic(x);
   return avatarHTML({ full_name: x?.full_name || '?', avatar_url: pic, alt_url: person(x?.person_id)?.photo_url || '' }, cls + (pic && x?.id ? ' tap-av' : ''), x?.id ? `data-mid="${x.id}"` : '');
 }
+
+// An empty box never fails silently: say what is missing and put the cursor there
+function nudgeEmpty(el, msg) {
+  toast(msg || 'Type something first.', true);
+  if (!el) return;
+  el.focus(); el.classList.remove('nudge'); void el.offsetWidth; el.classList.add('nudge');
+  setTimeout(() => el.classList.remove('nudge'), 600);
+}

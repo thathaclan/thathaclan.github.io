@@ -31,7 +31,7 @@ VIEW_RENDER.ledger = (el) => {
   <div class="toolbar">
     <div class="seg">${filters.map(([k, l, n]) => `<button class="${F === k ? 'on' : ''}" onclick="S.ledgerFilter='${k}';renderView()">${l}${n != null ? `<em>${n}</em>` : ''}</button>`).join('')}</div>
     <div class="search" style="width:min(320px,100%)"><svg viewBox="0 0 24 24"><path d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/></svg><input type="search" placeholder="Search house, person, payer, reference…" value="${esc(S.ledgerSearch)}" oninput="S.ledgerSearch=this.value;clearTimeout(window._ls);window._ls=setTimeout(()=>{renderView();const i=$('#view-ledger input[type=search]');i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)"></div>
-    <div class="jump">${D().grand.map(g => `<button onclick="S.collapsed.delete('${g.id}');document.getElementById('lineage-${g.id}')?.scrollIntoView({behavior:'smooth'})"><span class="dot" style="background:${g.accent};color:${g.accent};width:7px;height:7px"></span>${esc(g.name)}</button>`).join('')}</div>
+    <div class="jump">${D().grand.map(g => `<button onclick="ledgerJump('${g.id}')"><span class="dot" style="background:${g.accent};color:${g.accent};width:7px;height:7px"></span>${esc(g.name)}</button>`).join('')}</div>
   </div>
   <div class="space-y-6">${m.grands.map(g => {
     const hs = g.houses.filter(match);
@@ -81,6 +81,14 @@ async function toggleExempt(evId, hid, isExempt) {
   if (isExempt) return act(() => S.api.setExemption(evId, hid, null), 'Exemption removed.');
   const reason = await confirmBox(`Exempt ${house(hid).name}?`, 'Exempt houses are not expected to contribute to this event (for example the bereaved house). They are excluded from the target.', 'Exempt house', false, 'Reason');
   if (reason !== null) act(() => S.api.setExemption(evId, hid, reason || 'Exempt'), 'House exempted.');
+}
+function ledgerJump(gid) {
+  S.collapsed.delete(gid);
+  let el = document.getElementById('lineage-' + gid);
+  if (!el || el.classList.contains('collapsed')) { if (!el) { S.ledgerFilter = 'all'; S.ledgerSearch = ''; } renderView(); el = document.getElementById('lineage-' + gid); }
+  if (!el) return toast('Nothing to show for this lineage yet.');
+  el.classList.remove('collapsed'); el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600);
 }
 function jumpToLineage(gid) { S.collapsed.delete(gid); S.ledgerFilter = 'all'; go('ledger', () => document.getElementById('lineage-' + gid)?.scrollIntoView({ behavior: 'smooth' })); }
 function jumpToHouse(hid) { S.ledgerFilter = 'all'; S.ledgerSearch = ''; S.flashHouse = hid; const g = grandOf(hid); if (g) S.collapsed.delete(g.id); go('ledger'); }

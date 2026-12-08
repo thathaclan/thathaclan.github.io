@@ -98,7 +98,7 @@ function updShowCountdown({ version, seconds }) {
 
 // "App updated" message, shown once after the desktop app or the website moves to a new version
 function whatsNewModal(version, notes) {
-  const list = (notes || []).filter(Boolean);
+  const list = (Array.isArray(notes) ? notes : String(notes || '').split('\n').map(x => x.replace(/^[-*•]\s*/, '').trim())).filter(Boolean);
   const m = openModal(`<div class="wn">
       <div class="wn-badge"><img src="t-icon.png" alt=""/><i>✨</i></div>
       <div class="eyebrow">Version ${esc(version || '')}</div>
