@@ -27,6 +27,7 @@ VIEW_RENDER.dashboard = (el) => {
   ${sealedBanner(ev)}
   <div class="grid-auto">
     ${eventInfographic(ev, m)}
+    ${howToPayCard(ev)}
     ${starSpotlight()}
     <div class="card spot pad c12 reveal" style="overflow:hidden">
       <div class="corner-glow"></div>

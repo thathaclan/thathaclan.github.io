@@ -1,9 +1,9 @@
 /* App shell cache. Files open instantly from the phone's cache and are refreshed in the background;
    a new release installs a fresh cache and the page offers a reload. Data always comes live from the database. */
-const CACHE = 'thatha-shell-5559548e';
+const CACHE = 'thatha-shell-3ef34e01';
 const SHELL = ['./', './index.html', './styles.css', './fonts.css', './supabase.js', './html2canvas.min.js', './jspdf.umd.min.js',
   './config.js', './seed.js', './api-demo.js', './api-supabase.js', './core.js', './busy.js', './effects.js', './view-dashboard.js', './view-lineage.js',
-  './view-ledger.js', './view-events.js', './view-reports.js', './view-adoption.js', './view-summaries.js', './view-celebrate.js', './view-social.js', './view-champions.js', './view-connect.js', './view-admin.js', './photo-editor.js', './command.js', './updates.js', './autofill.js', './app.js', './logo.png', './t-icon.png', './icon-192.png'];
+  './view-ledger.js', './view-events.js', './view-reports.js', './view-adoption.js', './view-summaries.js', './view-celebrate.js', './view-social.js', './view-champions.js', './view-connect.js', './view-pay.js', './view-admin.js', './photo-editor.js', './command.js', './updates.js', './autofill.js', './app.js', './logo.png', './t-icon.png', './icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

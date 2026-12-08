@@ -1,26 +1,18 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.6.0",
-  "released": "2026-12-08T22:21:33.146Z",
+  "version": "2.7.0",
+  "released": "2026-12-08T22:55:04.237Z",
   "notes": [
-    "Stars of appreciation: give a family member 1 to 5 stars and a reason (helpful, generous, kind words, organiser and more). Every profile shows its star rating out of 5",
-    "Activity points, levels (New seed, Growing roots, Connector, Family pillar) and 15 goals; when someone reaches a goal it is announced to the whole family on the wall, big ones by e-mail",
-    "Star of the Family: the most active member is crowned on the dashboard, in the side menu and on the Family Wall",
-    "Profile badges: Star of the Family, highest rated, leadership, contributor, founding member, in the family tree and every goal reached",
-    "New Family Champions page: most active, highest rated, most appreciated this month, most connected, goals and how to earn points",
-    "LinkedIn-style messaging on computers: a Messaging panel at the bottom right with Focused and Other tabs, search, unread counts and chat windows",
-    "Green \"online\" dots and \"Active 2 h ago\" for every member; send photos, videos and voice notes in messages",
-    "Pop-up notifications for new messages, stars, family notices and milestones (and computer notifications when the portal is in the background)",
-    "Profiles: skills endorsed by family, who viewed your profile, profile completeness, family to connect with",
-    "Family Wall: polls, voice and audio posts, and \"Message the administrators\" for questions or private matters",
-    "Memories: share photos, videos and voice recordings of a person in the family tree, including loved ones who have passed away, with what was happening, who is in it and when",
-    "8 new colour themes: Royal Blue, Ocean, Burgundy, Amethyst, Forest, Earth, Sky and Rose",
-    "Wording: long dashes replaced with plain punctuation everywhere"
+    "Family Wall is now a news feed: new members joining, names added to the tree, photos and memories, contributions (never amounts), stars, birthday wishes, candles, new events and milestones all appear automatically, and everyone can react and comment. Filter by posts, activity, notices, milestones, photos or your own",
+    "How to pay: administrators publish bank accounts, mobile money numbers and cash contacts for each event or all events, per country, with copy buttons and WhatsApp sharing. Members see the right details when recording a payment. Only administrators can publish or change them, and every change is in the audit trail",
+    "Tap anyone's profile picture anywhere (wall, messages, member lists, champions, comments) to see it full size with their earlier pictures, then open their profile or message them",
+    "Profile page: the View button sits under the picture and the name sits clearly below the banner",
+    "Review and clean-up across phones, tablets and computers: tablets show tables as cards and no longer scroll sideways, the side menu crown fits, badges sit neatly beside names on small phones, comment pictures show again, live updates no longer reload everything when someone comes online, and messages and posts you are typing are never lost during an update"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.6.0.exe",
-    "sha256": "2fb946905fed70ea1c7a0ab3a2ac7fc716730d8b41c6a3047ee0c3e8f67cb061",
-    "size": 1144027,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.7.0.exe",
+    "sha256": "66df2abecec6d24835f44c168a010d59a70c5dcdf9cf844931525e8119dfa2f8",
+    "size": 1149256,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },

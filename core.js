@@ -353,5 +353,6 @@ function linkedMember(p) {
 function memberPic(x) { return x?.avatar_url || person(x?.person_id)?.photo_url || ''; }
 function memberAvatar(idOrMember, cls = '') {
   const x = typeof idOrMember === 'string' ? (member(idOrMember) || (idOrMember === S.me?.id ? S.me : null)) : idOrMember;
-  return avatarHTML({ full_name: x?.full_name || '?', avatar_url: memberPic(x), alt_url: person(x?.person_id)?.photo_url || '' }, cls);
+  const pic = memberPic(x);
+  return avatarHTML({ full_name: x?.full_name || '?', avatar_url: pic, alt_url: person(x?.person_id)?.photo_url || '' }, cls + (pic && x?.id ? ' tap-av' : ''), x?.id ? `data-mid="${x.id}"` : '');
 }

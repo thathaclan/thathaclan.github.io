@@ -34,8 +34,11 @@ function openLightbox(items, start = 0) {
       ${items.length > 1 ? `<button class="lb-nav prev" aria-label="Previous">‹</button><button class="lb-nav next" aria-label="Next">›</button>` : ''}
       <div class="lb-stage"><div class="lb-spin"></div></div>
       <div class="lb-cap">${it.caption ? `<b>${esc(it.caption)}</b>` : ''}<small>${it.by ? esc(memberName(it.by)) : ''}${it.at ? ' · ' + fmtDate(it.at) : ''}${items.length > 1 ? ` · ${i + 1} of ${items.length}` : ''}</small>
+        ${it.profileOf ? `<button class="btn btn-ghost xs" data-lbprof>👤 Profile</button>${it.profileOf !== meId() ? `<button class="btn btn-ghost xs" data-lbmsg>💬 Message</button>` : ''}` : ''}
         <a class="btn btn-ghost xs" data-dl>Download</a></div>`;
     o.querySelector('.lb-x').onclick = close;
+    o.querySelector('[data-lbprof]')?.addEventListener('click', () => { close(); openProfile(it.profileOf); });
+    o.querySelector('[data-lbmsg]')?.addEventListener('click', () => { close(); openChat(it.profileOf); });
     o.querySelector('.prev')?.addEventListener('click', () => show(i - 1));
     o.querySelector('.next')?.addEventListener('click', () => show(i + 1));
     o.onclick = (e) => { if (e.target === o || e.target.classList.contains('lb-stage')) close(); };
@@ -51,9 +54,9 @@ function viewProfilePicture(id) {
   const m = member(id); if (!m) return;
   const hist = (D().pphotos || []).filter(p => p.member_id === id).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   const items = [];
-  if (m.avatar_url) items.push({ ref: m.avatar_url, caption: 'Current profile picture', by: id });
-  hist.filter(h => h.ref !== m.avatar_url).forEach(h => items.push({ ref: h.ref, caption: 'Earlier profile picture', by: id, at: h.created_at }));
-  const tree = person(m.person_id)?.photo_url; if (!items.length && tree) items.push({ ref: tree, caption: 'Family-tree photo', by: id });
+  if (m.avatar_url) items.push({ ref: m.avatar_url, caption: 'Current profile picture', by: id, profileOf: id });
+  hist.filter(h => h.ref !== m.avatar_url).forEach(h => items.push({ ref: h.ref, caption: 'Earlier profile picture', by: id, at: h.created_at, profileOf: id }));
+  const tree = person(m.person_id)?.photo_url; if (!items.length && tree) items.push({ ref: tree, caption: 'Family-tree photo', by: id, profileOf: id });
   if (!items.length) return toast(`${firstOf(id)} has not added a profile picture yet.`);
   openLightbox(items, 0);
 }
@@ -317,12 +320,12 @@ function postHTML(p) {
   const rx = (D().reactions || []).filter(r => r.post_id === p.id), cm = (D().comments || []).filter(c => c.post_id === p.id);
   const mineP = p.author_id === meId(), admin = can.countryAdmin(), open = S.openComments?.[p.id] || cm.length <= 2;
   const groups = REACTIONS.map(e => ({ e, n: rx.filter(r => r.emoji === e).length, me: rx.some(r => r.emoji === e && r.member_id === meId()) }));
-  return `<article class="post ${p.kind === 'notice' ? 'notice' : ''} ${p.kind === 'achievement' ? 'achv' : ''} ${p.pinned ? 'pinned' : ''}" data-post="${p.id}">
+  return `<article class="post ${p.kind === 'notice' ? 'notice' : ''} ${p.kind === 'achievement' ? 'achv' : ''} ${p.kind === 'activity' ? 'activity' : ''} ${p.pinned ? 'pinned' : ''}" data-post="${p.id}">
     ${p.kind === 'achievement' ? '<div class="post-flag">🏆 Family milestone</div>' : ''}
     ${p.pinned || p.kind === 'notice' ? `<div class="post-flag">${p.pinned ? '📌 Pinned · ' : ''}${p.kind === 'notice' ? `📣 Family notice${p.audience && p.audience !== 'ALL' ? ' · ' + esc(region(p.audience).name) : ''}` : ''}</div>` : ''}
     <header><button class="post-who" onclick="openProfile('${p.author_id}')">${avatarP(p.author_id)}<span><b>${esc(memberName(p.author_id))} ${badgesHTML(p.author_id, 3)}</b><small>${esc(house(member(p.author_id)?.child_house_id)?.name || '')} · ${timeAgo(p.created_at)}${p.edited_at ? ' · edited' : ''}</small></span></button>
       ${mineP || admin || can.rank() >= 4 ? `<div class="post-menu"><button class="btn btn-ghost xs" data-pmenu>•••</button></div>` : ''}</header>
-    <div class="post-body">${linkify(p.body)}</div>
+    <div class="post-body">${p.kind === 'activity' && !/^[👋🎁]/u.test(p.body) ? `<b class="act-who">${esc(firstOf(p.author_id))}</b> ` : ''}${linkify(p.body)}</div>
     ${pollHTML(p)}
     ${p.media_ref ? (isAudio(p.media_ref) ? `<div class="post-audio"><span>🎙️</span><audio controls preload="none" data-src="${esc(p.media_ref)}"></audio></div>` : `<button class="post-media ${isVideo(p.media_ref) ? 'video' : ''}" ${isVideo(p.media_ref) ? '' : `data-img="${esc(p.media_ref)}"`} data-open-media>${isVideo(p.media_ref) ? '<span class="gal-play">▶</span>' : ''}</button>`) : ''}
     <div class="post-react">${groups.map(g => `<button class="rx ${g.me ? 'on' : ''} ${g.n ? '' : 'zero'}" data-rx="${g.e}">${g.e}${g.n ? ` <b>${g.n}</b>` : ''}</button>`).join('')}
@@ -365,16 +368,18 @@ VIEW_RENDER.board = (el) => {
   const f = S.wallFilter || 'all', admin = can.countryAdmin();
   let posts = [...(D().posts || [])];
   if (f === 'notices') posts = posts.filter(p => p.kind === 'notice'); if (f === 'goals') posts = posts.filter(p => p.kind === 'achievement'); if (f === 'photos') posts = posts.filter(p => p.media_ref); if (f === 'mine') posts = posts.filter(p => p.author_id === meId());
+  if (f === 'posts') posts = posts.filter(p => p.kind === 'post' || p.kind === 'notice'); if (f === 'activity') posts = posts.filter(p => p.kind === 'activity' || p.kind === 'achievement');
   posts.sort((a, b) => (b.pinned - a.pinned) || String(b.created_at).localeCompare(String(a.created_at)));
+  const shown = S.wallMore || 40, more = posts.length > shown; posts = posts.slice(0, shown);
   const leaders = D().members.filter(m => m.status === 'approved').map(m => ({ m, a: activityOf(m.id) })).filter(x => x.a.score > 0).sort((a, b) => b.a.score - a.a.score).slice(0, 8);
   const photos = (D().media || []).filter(x => x.kind === 'photo').slice(0, 9);
   el.innerHTML = `
-  <div class="view-head"><div><div class="eyebrow">Share · comment · celebrate</div><h1 class="h-display">Family Wall</h1>
-    <p class="sub">News, photos, questions and good wishes for the whole family.${admin ? ' As an administrator you can post family notices, pin them and e-mail them.' : ''}</p></div></div>
+  <div class="view-head"><div><div class="eyebrow">Everything happening in the family</div><h1 class="h-display">Family Wall</h1>
+    <p class="sub">Posts, photos, new family members, contributions, birthdays, stars and milestones, all in one feed. Everyone can react and comment.${admin ? ' As an administrator you can post family notices, pin them and e-mail them.' : ''}</p></div></div>
   <div class="wall-layout">
     <div>
       <div class="card pad composer">
-        <div class="cmp-top">${memberAvatar(meId(), 'sm')}<textarea id="cmp-text" rows="2" maxlength="5000" placeholder="What would you like to share with the family, ${esc(firstOf(meId()))}?" oninput="this.style.height='auto';this.style.height=Math.min(260,this.scrollHeight)+'px'"></textarea></div>
+        <div class="cmp-top">${memberAvatar(meId(), 'sm')}<textarea id="cmp-text" rows="2" maxlength="5000" placeholder="What would you like to share with the family, ${esc(firstOf(meId()))}?" oninput="S.wallDraft=this.value;this.style.height='auto';this.style.height=Math.min(260,this.scrollHeight)+'px'">${esc(S.wallDraft || '')}</textarea></div>
         <div id="cmp-preview"></div><div id="cmp-poll"></div>
         <div class="cmp-bar">
           <label class="btn btn-ghost sm">📷 Photo / video / audio<input type="file" accept="image/*,video/*,audio/*" hidden onchange="pickPostMedia(this)"></label>
@@ -387,8 +392,9 @@ VIEW_RENDER.board = (el) => {
           <button class="btn btn-gold" style="margin-left:auto" onclick="submitPost()">Post</button>
         </div>
       </div>
-      <div class="toolbar" style="margin-top:14px"><div class="seg">${[['all', 'Everything'], ['notices', '📣 Notices'], ['goals', '🏆 Milestones'], ['photos', '📷 Photos'], ['mine', 'My posts']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" onclick="S.wallFilter='${k}';renderView()">${l}</button>`).join('')}</div></div>
+      <div class="toolbar" style="margin-top:14px"><div class="seg">${[['all', 'Everything'], ['posts', '💬 Posts'], ['activity', '⚡ Activity'], ['notices', '📣 Notices'], ['goals', '🏆 Milestones'], ['photos', '📷 Photos'], ['mine', 'Mine']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" onclick="S.wallFilter='${k}';renderView()">${l}</button>`).join('')}</div></div>
       <div class="wall">${posts.map(postHTML).join('') || '<div class="card pad"><div class="empty">Nothing here yet, be the first to post! 🎉</div></div>'}</div>
+      ${more ? `<div style="text-align:center;margin:16px 0"><button class="btn btn-ghost" onclick="S.wallMore=(S.wallMore||40)+40;renderView()">Show older posts</button></div>` : ''}
     </div>
     <aside class="wall-side">
       ${familyStar() ? `<div class="card pad side-star" onclick="openProfile('${familyStar().member_id}')"><div class="eyebrow">👑 Star of the Family</div><div class="side-star-row">${memberAvatar(familyStar().member_id, 'lg')}<div><b>${esc(memberName(familyStar().member_id))}</b>${ratingHTML(familyStar().member_id)}<small>${familyStar().points.toLocaleString('en-ZA')} points</small></div></div></div>` : ''}
@@ -400,7 +406,8 @@ VIEW_RENDER.board = (el) => {
       <div class="card pad"><div class="section-title"><span>Your profile</span></div><button class="btn btn-ghost sm" onclick="openProfile()">Open my profile →</button> <button class="btn btn-ghost sm" onclick="openInbox()">Messages${unreadMessages() ? ` (${unreadMessages()})` : ''} →</button></div>
     </aside>
   </div>`;
-  hydrateImages(el); wirePosts(el);
+  hydrateImages(el); wirePosts(el); renderPollEditor();
+  if (postMedia) { const url = URL.createObjectURL(postMedia); $('#cmp-preview').innerHTML = `<div class="cmp-prev">${/^audio\//.test(postMedia.type) ? `<audio src="${url}" controls></audio>` : /^video\//.test(postMedia.type) ? `<video src="${url}" muted playsinline></video>` : `<img src="${url}" alt=""/>`}<button onclick="postMedia=null;this.parentElement.remove()">✕</button></div>`; }
   try { localStorage.setItem('thatha_wall_seen', new Date().toISOString()); } catch (_) {}
 };
 let postMedia = null;
@@ -422,7 +429,7 @@ async function submitPost() {
     if (poll && poll.options.length < 2) throw new Error('A poll needs at least 2 options.');
     await S.api.addPost({ body, media_ref, poll, kind: notice || mail ? 'notice' : 'post', pinned: pin, send_email: mail, audience: aud });
   }, notice || mail ? 'Notice posted.' : 'Posted to the family wall.');
-  if (ok) { postMedia = null; composerPoll = null; }
+  if (ok) { postMedia = null; composerPoll = null; S.wallDraft = ''; }
 }
 
 // Dashboard card: latest on the family wall + unread messages
@@ -433,3 +440,11 @@ function wallCard() {
     <div class="flex gap-2" style="margin-top:12px;flex-wrap:wrap"><button class="btn btn-gold sm" onclick="go('board')">Open the wall →</button><button class="btn btn-ghost sm" onclick="openInbox()">Messages</button><button class="btn btn-ghost sm" onclick="openProfile()">My profile</button></div>
   </div>`;
 }
+
+// Tapping anyone's profile picture, anywhere, opens it full size (with their earlier pictures)
+document.addEventListener('click', (e) => {
+  const av = e.target.closest?.('.avatar.tap-av[data-mid]'); if (!av || !S.me) return;
+  if (av.closest('#user-menu, .um-head, #me-avatar, .ab-user, #topbar .user-chip')) return;
+  e.preventDefault(); e.stopPropagation();
+  viewProfilePicture(av.dataset.mid);
+}, true);

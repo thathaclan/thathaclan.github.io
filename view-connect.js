@@ -7,22 +7,33 @@ const lastSeenOf = (id) => id === meId() ? new Date().toISOString() : member(id)
 const isOnline = (id) => { const t = lastSeenOf(id); return !!t && Date.now() - new Date(t).getTime() < ONLINE_MS; };
 const lastSeenText = (id) => isOnline(id) ? 'Online now' : lastSeenOf(id) ? 'Active ' + timeAgo(lastSeenOf(id)) : 'Not seen yet';
 const avatarP = (id, size = 'sm') => `<span class="av-wrap">${memberAvatar(id, size)}${isOnline(id) ? '<i class="online-dot" title="Online now"></i>' : ''}</span>`;
+// Called for live profile updates: true when nothing but the online time changed
+function presenceOnly(row) {
+  const m = (S.data?.members || []).find(x => x.id === row.id); if (!m) return false;
+  const skip = new Set(['last_seen', 'updated_at', 'prefs', 'notify_email']);
+  const changed = Object.keys(row).filter(k => !skip.has(k) && k in m && JSON.stringify(row[k]) !== JSON.stringify(m[k]));
+  if (changed.length) return false;
+  m.last_seen = row.last_seen; if (S.me && row.id === S.me.id) S.me.last_seen = row.last_seen;
+  clearTimeout(presenceOnly.t); presenceOnly.t = setTimeout(() => { if (typeof renderDock === 'function') renderDock(); }, 800);
+  return true;
+}
 (function presenceLoop() {
   const tick = () => { if (S.me?.status === 'approved' && !document.hidden && S.api?.touchPresence) S.api.touchPresence().catch(() => {}); };
   setInterval(tick, 90e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); }); setTimeout(tick, 4000);
 })();
 
 // ---------------- Badges & the Star of the Family ----------------
-function familyStar() {
+const memoD = (fn) => { let k = null, v; return () => { if (k !== S.data) { k = S.data; v = fn(); } return v; }; };
+const familyStar = memoD(() => {
   const sc = (D().scores || []).filter(s => member(s.member_id) && s.points > 0);
   if (!sc.length) return null;
-  const top = [...sc].sort((a, b) => b.points - a.points || (Number(b.rating) || 0) - (Number(a.rating) || 0))[0];
-  return top;
-}
-function topRated() {
+  return [...sc].sort((a, b) => b.points - a.points || (Number(b.rating) || 0) - (Number(a.rating) || 0))[0];
+});
+const foundingIds = memoD(() => new Set([...D().members].filter(x => x.status === 'approved').sort((a, b) => String(a.approved_at || a.created_at).localeCompare(String(b.approved_at || b.created_at))).slice(0, 25).map(x => x.id)));
+const topRated = memoD(() => {
   const sc = (D().scores || []).filter(s => member(s.member_id) && s.star_givers >= 3 && s.rating != null);
   return sc.sort((a, b) => Number(b.rating) - Number(a.rating) || b.star_givers - a.star_givers)[0] || null;
-}
+});
 function badgesOf(id) {
   const out = [], m = member(id), sc = scoreOf(id), got = goalsOf(id);
   if (familyStar()?.member_id === id) out.push(['👑', 'Star of the Family', 'crown']);
@@ -32,8 +43,7 @@ function badgesOf(id) {
   else if (m?.role === 'house_rep') out.push(['🏠', 'House representative', '']);
   if (sc.events >= 1) out.push(['🎁', `Contributed to ${sc.events} event${sc.events === 1 ? '' : 's'}`, '']);
   if (m?.person_id) out.push(['🌳', 'In the family tree', '']);
-  const firsts = [...D().members].filter(x => x.status === 'approved').sort((a, b) => String(a.approved_at || a.created_at).localeCompare(String(b.approved_at || b.created_at))).slice(0, 25).map(x => x.id);
-  if (firsts.includes(id)) out.push(['🌟', 'Founding member of the portal', '']);
+  if (foundingIds().has(id)) out.push(['🌟', 'Founding member of the portal', '']);
   GOAL_LIST.filter(g => got.has(g[0])).forEach(g => out.push([g[1], g[2], '']));
   return out;
 }
@@ -121,8 +131,11 @@ const DOCK = { open: false, tab: 'focused', q: '', chats: [], min: {} };
 try { Object.assign(DOCK, JSON.parse(localStorage.getItem('thatha_dock') || '{}'), { q: '' }); } catch (_) {}
 const saveDock = () => { try { localStorage.setItem('thatha_dock', JSON.stringify({ open: DOCK.open, tab: DOCK.tab, chats: DOCK.chats.slice(0, 2), min: DOCK.min })); } catch (_) {} };
 function focusedConv(c) { const ms = (D().messages || []).filter(x => (x.sender_id === c.id && x.recipient_id === meId()) || (x.sender_id === meId() && x.recipient_id === c.id)); return ms.some(x => x.sender_id === meId()) && ms.some(x => x.sender_id === c.id); }
+const DRAFTS = {};
 function renderDock() {
   let d = document.getElementById('msg-dock');
+  let focusId = null, caret = 0;
+  d?.querySelectorAll('.chat-win').forEach(w => { const ta = w.querySelector('textarea'); if (ta) { DRAFTS[w.dataset.w] = ta.value; if (document.activeElement === ta) { focusId = w.dataset.w; caret = ta.selectionStart; } } });
   if (!S.me || S.me.status !== 'approved' || !matchMedia('(min-width: 1101px)').matches || ['inbox'].includes(S.view)) { if (d) d.innerHTML = ''; return; }
   if (!d) { d = document.createElement('div'); d.id = 'msg-dock'; document.body.appendChild(d); }
   const convs = conversations(), un = unreadMessages();
@@ -144,7 +157,8 @@ function renderDock() {
   const qi = dk.querySelector('[data-q]'); if (qi) qi.oninput = () => { DOCK.q = qi.value; clearTimeout(DOCK.t); DOCK.t = setTimeout(() => { renderDock(); const i = document.querySelector('#msg-dock [data-q]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 200); };
   dk.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { DOCK.tab = b.dataset.tab; saveDock(); renderDock(); });
   dk.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openChat(b.dataset.open));
-  d.querySelectorAll('.chat-win').forEach(w => wireChat(w));
+  d.querySelectorAll('.chat-win').forEach(w => { const ta = w.querySelector('textarea'); if (ta && DRAFTS[w.dataset.w]) ta.value = DRAFTS[w.dataset.w]; wireChat(w); });
+  if (focusId) { const ta = d.querySelector(`.chat-win[data-w="${focusId}"] textarea`); if (ta) { ta.focus({ preventScroll: true }); try { ta.setSelectionRange(caret, caret); } catch (_) {} } }
 }
 const shortDate = (t) => { const d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? d.toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('en-ZA', { month: 'short', day: 'numeric' }); };
 function openChat(id) {
@@ -179,7 +193,7 @@ function wireChat(w) {
   ta.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); f.requestSubmit(); } };
   ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = Math.min(110, ta.scrollHeight) + 'px'; };
   f.querySelector('input[type=file]').onchange = async (e) => { const file = e.target.files[0]; e.target.value = ''; if (file) await sendWithAttachment(id, ta.value.trim(), file); };
-  f.onsubmit = async (e) => { e.preventDefault(); const v = ta.value.trim(); if (!v) return; ta.disabled = true; try { const row = await S.api.sendMessage(id, v); (D().messages = D().messages || []).unshift(row); renderDock(); refresh(); } catch (er) { ta.disabled = false; toast(er.message, true); } };
+  f.onsubmit = async (e) => { e.preventDefault(); const v = ta.value.trim(); if (!v) return; ta.disabled = true; try { const row = await S.api.sendMessage(id, v); (D().messages = D().messages || []).unshift(row); ta.value = ''; DRAFTS[id] = ''; renderDock(); refresh(); } catch (er) { ta.disabled = false; toast(er.message, true); } };
 }
 async function sendWithAttachment(to, text, file) {
   if (file.size > 50 * 1024 * 1024) return toast('Please choose a file under 50 MB.', true);

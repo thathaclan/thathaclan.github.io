@@ -414,7 +414,7 @@ function renderView() {
 // Every place you visit (page, tab, house tree) becomes a browser history entry, so the
 // phone's back gesture, the browser buttons and our own Back / Next buttons all agree.
 const NAVH = { i: -1, max: -1, restoring: false };
-const TAB_KEYS = ['membersTab', 'consoleTab', 'settingsTab', 'reportTab', 'confirmTab'];
+const TAB_KEYS = ['membersTab', 'consoleTab', 'settingsTab', 'reportTab', 'confirmTab', 'profileId', 'profTab', 'inboxWith', 'celTab', 'wallFilter'];
 function navState() { const t = {}; TAB_KEYS.forEach(k => t[k] = S[k]); return { v: S.view, ht: S.houseTree || null, t }; }
 function navRecord() {
   if (NAVH.restoring || !S.me) return;

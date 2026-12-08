@@ -94,6 +94,7 @@ function paymentForm(pre = {}) {
   c.currency = c.currency || region(c.region_code).currency || 'ZAR';
   const m = openModal(`<h3>${edit ? 'Edit payment' : 'Record a payment'}</h3>
     <p class="mdesc">For <b>${esc(ev.title)}</b>. Your payment is confirmed by the administrator for the country it was paid from. Pledge per house: <b>${fmt(ev.pledge_per_house, 'ZAR')}</b>.</p>
+    <div data-payblock>${payBlock(ev, c.region_code)}</div>
     <div class="form-grid" style="margin-top:14px">
       <label class="field full"><span>Children House this payment is for</span><select name="child_house_id" required>${houseOptions(c.child_house_id, { emptyLabel: 'Select house…' })}</select></label>
       <label class="field"><span>Paid by (name)</span><input name="payer_name" value="${esc(c.payer_name)}" required></label>
@@ -113,7 +114,7 @@ function paymentForm(pre = {}) {
     m.querySelector('[data-sym]').textContent = SYM[cur.value] || cur.value;
     m.querySelector('[data-zar]').textContent = amt.value ? `≈ ${fmtIn(Number(amt.value) * rate, 'ZAR')} at ${rate.toFixed(4)} ZAR/${cur.value}${S.fxLive ? ' (live rate)' : ' (indicative rate)'}` : 'Amount in the currency you paid.';
   };
-  reg.onchange = () => { cur.value = region(reg.value).currency || cur.value; upd(); };
+  reg.onchange = () => { cur.value = region(reg.value).currency || cur.value; upd(); const pb = m.querySelector('[data-payblock]'); if (pb) pb.innerHTML = payBlock(ev, reg.value); };
   cur.onchange = upd; amt.oninput = upd; upd();
   m.querySelector('[data-x]').onclick = () => closeModal(m);
   m.querySelector('[data-ok]').onclick = async () => {

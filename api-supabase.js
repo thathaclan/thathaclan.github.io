@@ -10,7 +10,11 @@ function createSupabaseApi(url, key, siteUrl) {
   const listeners = new Set();
   let channel = null;
   let notifyTimer = null;
-  const notify = () => { clearTimeout(notifyTimer); notifyTimer = setTimeout(() => listeners.forEach(cb => cb()), 350); };
+  const notify = (payload) => {
+    // "Online" heartbeats only change last_seen: patch that in place instead of reloading everything
+    if (payload && payload.table === 'profiles' && payload.eventType === 'UPDATE' && payload.new && typeof presenceOnly === 'function' && presenceOnly(payload.new)) return;
+    clearTimeout(notifyTimer); notifyTimer = setTimeout(() => listeners.forEach(cb => cb()), 350);
+  };
   const unwrap = ({ data, error }) => { if (error) throw new Error(friendly(error)); return data; };
   function friendly(e) {
     const m = e.message || String(e);
@@ -32,7 +36,7 @@ function createSupabaseApi(url, key, siteUrl) {
       listeners.add(cb);
       if (!channel) {
         channel = sb.channel('thatha-live');
-        ['contributions', 'events', 'event_exemptions', 'people', 'profiles', 'announcements', 'grand_houses', 'child_houses', 'tributes', 'messages', 'board_posts', 'board_comments', 'board_reactions', 'media', 'profile_photos', 'stars', 'achievements', 'endorsements', 'poll_votes', 'profile_views']
+        ['contributions', 'events', 'event_exemptions', 'people', 'profiles', 'announcements', 'grand_houses', 'child_houses', 'tributes', 'messages', 'board_posts', 'board_comments', 'board_reactions', 'media', 'profile_photos', 'stars', 'achievements', 'endorsements', 'poll_votes', 'profile_views', 'payment_accounts']
           .forEach(t => channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, notify));
         channel.subscribe((status) => { api.realtimeStatus = status; listeners.forEach(cb2 => cb2({ realtime: status })); });
       }
@@ -89,7 +93,8 @@ function createSupabaseApi(url, key, siteUrl) {
         soft(sb.rpc('member_scores').then(unwrap)),
         soft(q('endorsements')),
         soft(q('poll_votes')),
-        soft(q('profile_views', '*', x => x.order('at', { ascending: false }).limit(500)))
+        soft(q('profile_views', '*', x => x.order('at', { ascending: false }).limit(500))),
+        soft(q('payment_accounts', '*', x => x.order('sort').order('created_at')))
       ]);
       const members = meP.then(me => {
         if (me?.status !== 'approved') return me ? [me] : [];
@@ -97,9 +102,9 @@ function createSupabaseApi(url, key, siteUrl) {
         return rank >= 2 ? q('profiles', '*', x => x.order('full_name')) : q('member_directory', '*', x => x.order('full_name'));
       });
       const [me, [regions, grand, houses]] = await Promise.all([meP, base]);
-      if (me?.status !== 'approved') { rest.catch(() => {}); members.catch(() => {}); return { settings: null, regions, grand, houses, people: [], events: [], exemptions: [], contributions: [], announcements: [], members: me ? [me] : [], audit: [], tributes: [], messages: [], posts: [], comments: [], reactions: [], media: [], pphotos: [], connections: [], stars: [], achievements: [], scores: [], endorsements: [], votes: [], views: [] }; }
-      const [[settings, people, events, exemptions, contributions, announcements, audit, tributes, messages, posts, comments, reactions, media, pphotos, connections, stars, achievements, scores, endorsements, votes, views], mem] = await Promise.all([rest, members]);
-      return { settings, regions, grand, houses, people, events, exemptions, contributions, announcements, members: mem, audit, tributes, messages, posts, comments, reactions, media, pphotos, connections, stars, achievements, scores, endorsements, votes, views };
+      if (me?.status !== 'approved') { rest.catch(() => {}); members.catch(() => {}); return { settings: null, regions, grand, houses, people: [], events: [], exemptions: [], contributions: [], announcements: [], members: me ? [me] : [], audit: [], tributes: [], messages: [], posts: [], comments: [], reactions: [], media: [], pphotos: [], connections: [], stars: [], achievements: [], scores: [], endorsements: [], votes: [], views: [], payAccounts: [] }; }
+      const [[settings, people, events, exemptions, contributions, announcements, audit, tributes, messages, posts, comments, reactions, media, pphotos, connections, stars, achievements, scores, endorsements, votes, views, payAccounts], mem] = await Promise.all([rest, members]);
+      return { settings, regions, grand, houses, people, events, exemptions, contributions, announcements, members: mem, audit, tributes, messages, posts, comments, reactions, media, pphotos, connections, stars, achievements, scores, endorsements, votes, views, payAccounts };
     },
 
     async updateMyProfile(patch) { const id = await uid(); return unwrap(await sb.from('profiles').update(patch).eq('id', id).select().single()); },
@@ -143,6 +148,13 @@ function createSupabaseApi(url, key, siteUrl) {
       unwrap(await sb.from('poll_votes').upsert({ post_id, member_id: me, option }, { onConflict: 'post_id,member_id' }));
     },
     async markRead(from) { return unwrap(await sb.rpc('mark_messages_read', { p_from: from })); },
+    // How to pay (administrators publish; everyone reads)
+    async savePayAccount(x) {
+      const row = { ...x }; delete row.created_at; delete row.updated_at; delete row.created_by;
+      if (x.id) return unwrap(await sb.from('payment_accounts').update(row).eq('id', x.id).select().single());
+      delete row.id; return unwrap(await sb.from('payment_accounts').insert(row).select().single());
+    },
+    async deletePayAccount(id) { unwrap(await sb.from('payment_accounts').delete().eq('id', id)); },
     // Stars of appreciation
     async giveStars(o) { return unwrap(await sb.from('stars').insert({ receiver_id: o.to, stars: o.stars, reason: o.reason, note: o.note || null, context: o.context || null }).select().single()); },
     async deleteStar(id) { unwrap(await sb.from('stars').delete().eq('id', id)); },
