@@ -3,12 +3,8 @@
 
 VIEW_RENDER.dashboard = (el) => {
   const ev = currentEvent();
-  if (!ev) {
-    el.innerHTML = `<div class="view-head"><div><div class="eyebrow">Welcome</div><h1 class="h-display">No events yet</h1>
-      <p class="sub">Events hold each collection (a bereavement, an emergency, a celebration). ${can.manageEvents() ? 'Create the first one to begin.' : 'An administrator will open the first event soon.'}</p></div>
-      ${can.manageEvents() ? '<button class="btn btn-gold shine" onclick="eventForm()">Create first event</button>' : ''}</div>${announcementsCard()}`;
-    return;
-  }
+  // No collection running: the landing page shows the family itself
+  if (!ev || (!D().events.some(e => e.status === 'open') && !S.evChosen)) return clanDashboard(el);
   const m = eventMetrics(ev.id);
   const mem = person(ev.in_memory_of);
   const approvedMembers = D().members.filter(x => x.status === 'approved').length;
@@ -293,4 +289,87 @@ function eventInfographic(ev, m) {
     <div class="ig-grands">${m.grands.map(g => `<div class="ig-g" onclick="jumpToLineage('${g.id}')" title="${esc(g.name)}: ${g.paid} of ${g.counting} houses">
       <div class="ig-gring" style="--p:${g.pct};--c:${g.accent || '#F4A91E'}"><b>${g.pct}%</b></div><span>${esc(g.name)}</span><small>${g.paid}/${g.counting}${g.complete ? ' ✓' : ''}</small></div>`).join('')}</div>
   </div>`;
+}
+
+// ---------------- Landing page when no event is open ----------------
+function clanDashboard(el) {
+  const mem = D().members.filter(x => x.status === 'approved'), waiting = D().members.filter(x => x.status === 'pending');
+  const ppl = D().people, dec = ppl.filter(p => p.is_deceased), withDob = ppl.filter(p => p.birth_date).length;
+  const hs = activeHouses(), houseMem = new Set(mem.map(x => x.child_house_id).filter(Boolean)), houseTree = new Set(ppl.map(p => p.child_house_id));
+  const treePct = pctOf(withDob, ppl.length), reachPct = pctOf(houseMem.size, hs.length);
+  const rcol = ['#F4A91E', '#60A5FA', '#34D399', '#A78BFA', '#F472B6'];
+  const byReg = D().regions.map(r => ({ r, n: mem.filter(x => x.region_code === r.code).length })).filter(x => x.n);
+  let acc = 0; const stops = byReg.map((x, i) => { const a0 = acc; acc += x.n / Math.max(1, mem.length) * 100; return `${rcol[i % 5]} ${a0}% ${acc}%`; });
+  const evs = [...D().events].sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)));
+  const given = confirmedAll().reduce((a, c) => a + Number(c.amount_zar), 0);
+  const today = familyDates(0), soon = familyDates(30);
+  const recentPeople = [...ppl].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 5);
+  const recentMem = [...mem].sort((a, b) => String(b.approved_at || b.created_at).localeCompare(String(a.approved_at || a.created_at))).slice(0, 5);
+  const myH = house(S.me.child_house_id);
+  el.innerHTML = `
+  <div class="view-head">
+    <div><div class="eyebrow">Welcome, ${esc((S.me.full_name || '').split(' ')[0])} · ${fmtDate(today_iso(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
+      <h1 class="h-display">The Thatha Family</h1>
+      <p class="sub">${evs.length ? 'There is no open collection right now — here is how the family is doing.' : 'No collections have been opened yet — here is how the family is doing.'}</p></div>
+    <div class="head-actions">
+      ${can.manageEvents() ? '<button class="btn btn-gold shine" onclick="eventForm()">+ Open an event</button>' : ''}
+      ${evs.length ? eventPicker('View an event') : ''}
+    </div>
+  </div>
+  <div class="grid-auto">
+    <div class="card spot c12 reveal ig">
+      <div class="ig-main">
+        <div class="ig-ring" style="--p:${reachPct}"><div><b data-count="${reachPct}">0</b><i>%</i><small>houses joined</small></div></div>
+        <div class="ig-money">
+          <small>Registered family members</small>
+          <b data-count="${mem.length}">0</b>
+          <span>from <b>${houseMem.size}</b> of ${hs.length} houses · ${byReg.length} ${byReg.length === 1 ? 'country' : 'countries'}</span>
+          ${waiting.length ? `<span class="ig-pend">✋ ${waiting.length} waiting for approval${can.rep() ? ` — <a onclick="S.membersTab='pending';go('members')" style="cursor:pointer;text-decoration:underline">review</a>` : ''}</span>` : ''}
+          <span class="ig-short">${given ? `Given together so far: <b class="mono">${fmt(given)}</b> across ${evs.length} ${evs.length === 1 ? 'event' : 'events'}` : 'Together we stand — ready for whatever the family needs.'}</span>
+        </div>
+      </div>
+      <div class="ig-side">
+        <div class="ig-tile ig-clock"><small>Family tree</small><b>${ppl.length}</b><span>people recorded</span>
+          <div class="ig-time"><i style="width:${treePct}%"></i></div><em>${treePct}% have a date of birth · ${houseTree.size}/${hs.length} houses started</em></div>
+        <div class="ig-tile ig-houses"><small>Living &amp; in loving memory</small>
+          <div class="ig-stack"><i style="flex:${ppl.length - dec.length || 0.001};background:#34D399"></i><i style="flex:${dec.length || 0.001};background:rgba(255,236,190,.5)"></i></div>
+          <div class="ig-keys"><span><i style="background:#34D399"></i>Living <b>${ppl.length - dec.length}</b></span><span><i style="background:rgba(255,236,190,.5)"></i>In loving memory <b>${dec.length}</b></span><span><i style="background:#F4A91E"></i>Birthdays this month <b>${soon.filter(d => d.kind === 'birthday').length}</b></span></div></div>
+        <div class="ig-tile ig-countries"><small>Where the family lives</small>
+          <div class="ig-cdonut" style="background:${stops.length ? `conic-gradient(${stops.join(',')})` : 'rgba(255,255,255,.08)'}"><span></span></div>
+          <div class="ig-keys">${byReg.map((x, i) => `<span><i style="background:${rcol[i % 5]}"></i>${esc(x.r.name)} <b>${x.n}</b></span>`).join('') || '<span class="t-muted">No members yet</span>'}</div></div>
+      </div>
+      <div class="ig-grands">${D().grand.map(g => { const gh = housesOf(g.id), n = gh.filter(h => houseMem.has(h.id)).length, pct = pctOf(n, gh.length);
+        return `<div class="ig-g" onclick="jumpToLineage('${g.id}')" title="${esc(g.name)}: ${n} of ${gh.length} houses have registered members"><div class="ig-gring" style="--p:${pct};--c:${g.accent || '#F4A91E'}"><b>${pct}%</b></div><span>${esc(g.name)}</span><small>${n}/${gh.length} houses</small></div>`; }).join('')}</div>
+    </div>
+
+    ${today.length ? `<div class="c12 cel-today reveal">${today.map(d => todayCard(d)).join('')}</div>` : ''}
+    ${familyDatesCard()}
+    ${announcementsCard()}
+
+    <div class="card spot pad c6 reveal"><div class="section-title"><span>Past events</span><em>${evs.length}</em></div>
+      ${evs.length ? `<div class="ov-rows">${evs.slice(0, 5).map(e => { const m = eventMetrics(e.id); return `<div class="ov-row" onclick="setEvent('${e.id}')"><div class="ov-row-h"><b>${e.status === 'sealed' ? '🔒 ' : ''}${esc(e.title)}</b><span class="mono">${m.pct}%</span></div><div class="ov-bar"><i style="width:${m.pct}%"></i></div><small>${fmtDate(e.start_date)} · ${fmt(m.collected)} of ${fmt(m.target)} · ${m.paidHouses}/${m.counting} houses</small></div>`; }).join('')}</div>
+        <button class="btn btn-ghost sm" style="margin-top:12px" onclick="S.reportTab='overview';go('reports')">All events overview →</button>` : '<div class="empty">No events yet.</div>'}</div>
+
+    <div class="card spot pad c6 reveal"><div class="section-title"><span>${myH ? esc(myH.name) : 'My house'}</span><em>${myH ? esc(grandOf(myH.id)?.name || '') : ''}</em></div>
+      ${myH ? `<div class="ov-kpis" style="margin:12px 0 0;grid-template-columns:repeat(3,1fr)">
+          <div class="ov-kpi"><small>Members</small><b>${mem.filter(x => x.child_house_id === myH.id).length}</b></div>
+          <div class="ov-kpi"><small>In the tree</small><b>${ppl.filter(p => p.child_house_id === myH.id).length}</b></div>
+          <div class="ov-kpi"><small>Given</small><b style="font-size:16px">${fmt(confirmedAll().filter(c => c.child_house_id === myH.id).reduce((a, c) => a + Number(c.amount_zar), 0))}</b></div></div>
+        <div class="flex gap-2" style="margin-top:12px;flex-wrap:wrap"><button class="btn btn-ghost sm" onclick="openHouseTree('${myH.id}')">Open our family tree</button><button class="btn btn-ghost sm" onclick="openWhatsApp(summaryText('house',{house:'${myH.id}'}))">Share our statement</button></div>`
+        : '<div class="empty">You are not linked to a Children House yet. Ask an administrator to set it.</div>'}</div>
+
+    <div class="card spot pad c6 reveal"><div class="section-title"><span>Newest members</span><em>welcome!</em></div>
+      <div class="ov-dates">${recentMem.map(x => `<div class="ov-date" onclick="${can.rep() ? `memberModal('${x.id}')` : ''}">${memberAvatar(x, 'sm')}<span><b>${esc(x.full_name)}</b><small>${esc(houseLabel(x.child_house_id))} · ${timeAgo(x.approved_at || x.created_at)}</small></span></div>`).join('') || '<div class="empty">No members yet.</div>'}</div></div>
+    <div class="card spot pad c6 reveal"><div class="section-title"><span>Recently added to the tree</span><em>${houseTree.size} houses</em></div>
+      <div class="ov-dates">${recentPeople.map(p => `<div class="ov-date" onclick="openHouseTree('${p.child_house_id}')"><div class="pava cel-mini" ${p.photo_url ? `data-img="${esc(p.photo_url)}"` : ''}>${esc(initials(p.full_name))}</div><span><b>${p.is_deceased ? '🕯️ ' : ''}${esc(p.full_name)}</b><small>${esc(house(p.child_house_id)?.name || '')}${p.created_at ? ' · ' + timeAgo(p.created_at) : ''}</small></span></div>`).join('') || '<div class="empty">No one recorded yet.</div>'}</div>
+      <button class="btn btn-ghost sm" style="margin-top:12px" onclick="go('lineage')">Open the family tree →</button></div>
+    ${quickShareCardClan()}
+  </div>`;
+  countUpAll(el); hydrateImages(el);
+}
+const today_iso = () => new Date().toISOString();
+function quickShareCardClan() {
+  const items = [['tree', '🌳', 'Family tree'], ['dates', '🎂', 'Birthdays'], ['events', '📚', 'All events'], ['mine', '🧾', 'My payments']];
+  return `<div class="card spot pad c12 reveal"><div class="section-title"><span>Share with the family</span><em>WhatsApp</em></div>
+    <div class="qs-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">${items.map(([id, ic, t]) => `<button class="qs" onclick="openWhatsApp(summaryText('${id}'))"><i>${ic}</i><b>${t}</b><small>Send on WhatsApp</small></button>`).join('')}</div></div>`;
 }

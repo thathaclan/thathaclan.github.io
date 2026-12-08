@@ -96,14 +96,35 @@ function updShowCountdown({ version, seconds }) {
   o.querySelector('[data-now]').onclick = () => { clearInterval(t); clearInterval(watch); updInstall(); };
 }
 
+// "App updated" message — shown once after the desktop app or the website moves to a new version
+function whatsNewModal(version, notes) {
+  const list = (notes || []).filter(Boolean);
+  const m = openModal(`<div class="wn">
+      <div class="wn-badge"><img src="t-icon.png" alt=""/><i>✨</i></div>
+      <div class="eyebrow">Version ${esc(version || '')}</div>
+      <h3>App updated with the latest</h3>
+      <p class="t-muted">${list.length ? 'Here is what is new for the family.' : 'You have the newest version — with fixes and improvements to keep everything running smoothly.'} Everything you had is still here.</p>
+      ${list.length ? `<ul class="wn-list">${list.map(n => `<li><span>✦</span>${esc(n)}</li>`).join('')}</ul>` : ''}
+      <div class="modal-actions"><button class="btn btn-gold shine" data-x>Let's go</button></div>
+    </div>`);
+  m.querySelectorAll('[data-x]').forEach(b => b.onclick = () => closeModal(m));
+  if (typeof Burst !== 'undefined') setTimeout(() => Burst.at(innerWidth / 2, innerHeight / 3, 26), 300);
+  return m;
+}
 function updShowWhatsNew(s) {
   const notes = s.latest && s.latest.version === s.current ? s.latest.notes : null;
-  openModal(`<div class="modal-head"><h3>Updated to version ${esc(s.current)}</h3><button class="x" data-x>✕</button></div>
-    <p style="margin:6px 0 10px">The app updated itself from version ${esc(s.updatedFrom)}. Everything you had is still here.</p>
-    ${notes?.length ? `<div class="upd-notes"><b>What's new</b><ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
-    <div class="modal-actions"><button class="btn btn-gold" data-x>Great</button></div>`);
-  document.querySelectorAll('#modal-root [data-x]').forEach(b => b.onclick = () => closeModal());
+  whatsNewModal(s.current, notes);
   window.desktop.updates.ackUpdated();
+}
+// Website: after a new release has loaded, say so once and list the new features
+async function webWhatsNew() {
+  if (hasDesktop || !/^https?:/.test(location.protocol) || !S.me) return;
+  try {
+    const r = await fetch('desktop/latest.json', { cache: 'no-store' }); if (!r.ok) return;
+    const j = await r.json(); const seen = localStorage.getItem('thatha_web_ver');
+    localStorage.setItem('thatha_web_ver', j.version);
+    if (seen && seen !== j.version) whatsNewModal(j.version, j.notes);
+  } catch (_) {}
 }
 
 if (hasUpdater()) {

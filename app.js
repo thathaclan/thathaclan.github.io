@@ -394,7 +394,6 @@ function renderView() {
   if (!fn) return;
   const el = $('#view-' + S.view);
   try { fn(el); } catch (e) { console.error(e); el.innerHTML = `<div class="banner warn">Something went wrong showing this page: ${esc(e.message)}</div>`; }
-  if (!el.querySelector(':scope > .view-pager')) el.insertAdjacentHTML('beforeend', pagerHTML());
   hydrateImages(el);
   navRecord(); renderNavBits();
 }
@@ -468,16 +467,6 @@ function renderNavBits() {
   const c = $('#tb-crumb'); if (c) c.innerHTML = crumbHTML();
   const mc = $('#mcrumb'); if (mc) mc.innerHTML = navButtonsHTML() + `<div class="mc-path">${crumbHTML()}</div>`;
 }
-function pagerHTML() {
-  const order = navVisible().filter(n => n.id), i = order.findIndex(n => n.id === S.view);
-  if (i < 0) return '';
-  const prev = order[i - 1], next = order[i + 1] || (S.view !== 'dashboard' ? { id: 'dashboard', label: 'Dashboard' } : null);
-  return `<nav class="view-pager" aria-label="Sections">
-    ${prev ? `<button class="vp prev" onclick="go('${prev.id}')"><i class="vp-ic"><svg viewBox="0 0 24 24">${NB_ICON.back}</svg></i><span><small>Previous</small>${esc(prev.label)}</span></button>` : '<i></i>'}
-    ${S.view !== 'dashboard' ? `<button class="vp home" onclick="navHome()"><i class="vp-ic"><svg viewBox="0 0 24 24">${NB_ICON.home}</svg></i><span><small>Back to</small>Home</span></button>` : '<i></i>'}
-    ${next ? `<button class="vp next" onclick="go('${next.id}')"><span><small>Next</small>${esc(next.label)}</span><i class="vp-ic"><svg viewBox="0 0 24 24">${NB_ICON.fwd}</svg></i></button>` : '<i></i>'}
-  </nav>`;
-}
 function toggleDrawer(force) { document.body.classList.toggle('drawer-open', force === undefined ? !document.body.classList.contains('drawer-open') : force); }
 
 // ---------------- Themes ----------------
@@ -526,13 +515,14 @@ function setTheme(t, persist = true) {
   if (S.me?.status === 'approved') go(S.view === 'dashboard' && prefs().start ? prefs().start : S.view);
 
   hideSplash();
+  setTimeout(() => { if (typeof webWhatsNew === 'function') webWhatsNew(); }, 2500);
   if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     const hadSw = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register('sw.js').then(r => r.update?.()).catch(() => {});
     // A new version finished installing: offer a one-tap reload (never interrupts a form).
     navigator.serviceWorker.addEventListener('controllerchange', () => { 
       if (!hadSw || $('#sw-ready')) return;
-      document.body.insertAdjacentHTML('beforeend', `<button id="sw-ready" class="sw-ready" onclick="location.reload()">✨ A newer version is ready — tap to refresh</button>`);
+      document.body.insertAdjacentHTML('beforeend', `<button id="sw-ready" class="sw-ready" onclick="location.reload()">✨ App updated with the latest — tap to see what's new</button>`);
     });
   }
 })();

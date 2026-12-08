@@ -317,7 +317,7 @@ async function verifySeal(id) {
   try { const ok = await S.api.verifySeal(id); toast(ok ? '✓ Fingerprint verified — the sealed record is intact.' : '✕ Fingerprint mismatch — investigate immediately.', !ok); }
   catch (e) { toast(e.message, true); }
 }
-function setEvent(id) { S.ev = id; try { localStorage.setItem('thatha_event', id); } catch (_) {} renderView(); renderChrome(); }
+function setEvent(id) { S.ev = id; S.evChosen = true; try { localStorage.setItem('thatha_event', id); } catch (_) {} renderView(); renderChrome(); }
 
 // ---------------- Profile picture & personal preferences ----------------
 function avatarHTML(p, cls = '', attrs = '') {

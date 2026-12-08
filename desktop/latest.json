@@ -1,21 +1,17 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.4.8",
-  "released": "2026-12-08T20:21:19.001Z",
+  "version": "2.4.9",
+  "released": "2026-12-08T20:39:36.686Z",
   "notes": [
-    "New Birthdays & Remembrance page: today's birthdays and days of remembrance, what's coming up, a 12-month family calendar, \"In loving memory\" and a list of missing dates to fill in",
-    "Remember loved ones on their birthday, the day they passed away and the day they were laid to rest (new burial date in the family tree)",
-    "Birthday walls for wishes; remembrance walls where everyone can light a candle and share a memory or prayer",
-    "Invite the family on WhatsApp with one tap, send a personal wish, or save a beautiful birthday or remembrance card picture to share",
-    "A morning e-mail to the family on days we celebrate or remember (can be switched off in Settings → Notifications); today's occasions also appear in the bell",
-    "Dashboard: a new at-a-glance picture of the event — progress ring, days left, houses, countries and every Grand House",
-    "Members & Approvals: a dedicated Approvals tab with everyone waiting, what you need to decide, \"Approve all\" and a WhatsApp list",
-    "Reports Overview: the per-month chart is replaced by an event-by-event comparison"
+    "Cleaner pages: the large Previous / Home / Next buttons at the bottom are gone — the Home and Next buttons stay at the top",
+    "After every update you now see \"App updated with the latest\" with a short list of what is new (on the desktop app and on the website)",
+    "When no collection is open, the dashboard shows the family: members and houses joined, the family tree, where the family lives, today's birthdays and remembrance, past events, your house, newest members and quick WhatsApp shares",
+    "On phones, the launch screen shows the T on its own — no box behind it (remove and re-add the home-screen shortcut to see it)"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.4.8.exe",
-    "sha256": "7d385296575c20c46bd93d0b0591a218686499cd56a62a2c89370d57d16846ba",
-    "size": 1108121,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.4.9.exe",
+    "sha256": "047e90c97c7444a45fdb48204c09cb54782ed0063be896fa26e3eae58d1e103c",
+    "size": 1114252,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },
