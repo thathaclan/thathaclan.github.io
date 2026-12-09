@@ -79,14 +79,14 @@ function pointsCard(id) {
 
 // ---------------- Family Champions page ----------------
 VIEW_RENDER.champions = (el) => {
-  const scores = (D().scores || []).filter(s => member(s.member_id));
+  const scores = (D().scores || []).filter(s => rankable(s.member_id));
   const by = (f, n = 10) => [...scores].sort(f).slice(0, n);
   const top = by((a, b) => b.points - a.points), rated = by((a, b) => (b.star_givers >= 3) - (a.star_givers >= 3) || (Number(b.rating) || 0) - (Number(a.rating) || 0) || b.star_givers - a.star_givers, 8).filter(s => s.rating != null);
   const monthAgo = Date.now() - 30 * 864e5, recentStars = {};
-  (D().stars || []).filter(s => new Date(s.created_at) > monthAgo).forEach(s => recentStars[s.receiver_id] = (recentStars[s.receiver_id] || 0) + s.stars);
+  (D().stars || []).filter(s => new Date(s.created_at) > monthAgo && rankable(s.receiver_id)).forEach(s => recentStars[s.receiver_id] = (recentStars[s.receiver_id] || 0) + s.stars);
   const starsMonth = Object.entries(recentStars).sort((a, b) => b[1] - a[1]).slice(0, 8);
   const connected = by((a, b) => b.close_family - a.close_family, 8).filter(s => s.close_family);
-  const recentGoals = (D().achievements || []).filter(a => member(a.member_id)).slice(0, 12);
+  const recentGoals = (D().achievements || []).filter(a => rankable(a.member_id)).slice(0, 12);
   const me = scoreOf(meId()), rank = [...scores].sort((a, b) => b.points - a.points).findIndex(s => s.member_id === meId()) + 1;
   const row = (s, i, val) => `<div class="ch-row" onclick="openProfile('${s.member_id}')"><i>${['🥇', '🥈', '🥉'][i] || i + 1}</i>${memberAvatar(s.member_id, 'sm')}<span><b>${esc(memberName(s.member_id))}</b><small>${levelOf(s.points).icon} ${levelOf(s.points).name} · ${ratingHTML(s.member_id)}</small></span><em>${val}</em>${s.member_id !== meId() ? `<button class="btn btn-ghost xs" onclick="event.stopPropagation();giveStars('${s.member_id}')">⭐</button>` : ''}</div>`;
   el.innerHTML = `
@@ -95,7 +95,7 @@ VIEW_RENDER.champions = (el) => {
     <div class="head-actions"><button class="btn btn-gold shine" onclick="pickSomeoneToStar()">⭐ Appreciate someone</button></div></div>
   <div class="grid-auto">
     <div class="card spot pad c12 ch-me">
-      <div class="ch-me-who">${memberAvatar(meId(), 'lg')}<div><div class="eyebrow">Your standing</div><h3>${esc(S.me.full_name)}</h3>${ratingHTML(meId(), true)}<small>${rank ? `#${rank} of ${scores.length} in the family` : ''}</small></div></div>
+      <div class="ch-me-who">${memberAvatar(meId(), 'lg')}<div><div class="eyebrow">Your standing</div><h3>${esc(S.me.full_name)}</h3>${ratingHTML(meId(), true)}<small>${!rankable(meId()) ? 'Not ranked: the super administrator stays out of family rankings' : rank ? `#${rank} of ${scores.length} in the family` : ''}</small></div></div>
       ${pointsCard(meId())}
       <div class="ch-me-stats"><span><b>${me.stars_received}</b>stars received</span><span><b>${me.close_family}</b>close family</span><span><b>${goalsOf(meId()).size}</b>of ${GOAL_LIST.length} goals</span></div>
     </div>

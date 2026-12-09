@@ -1,18 +1,14 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.7.1",
-  "released": "2026-12-08T23:48:23.934Z",
+  "version": "2.7.2",
+  "released": "2026-12-09T16:09:14.057Z",
   "notes": [
-    "Every button, tab and menu was tested by clicking it, on computer and phone, for administrators and members",
-    "Ledger: the lineage buttons at the top now open that lineage (even when it was folded away or filtered out) and scroll straight to it",
-    "Sending an empty message, comment or post now tells you what is missing and puts the cursor in the box, instead of doing nothing",
-    "Tap any badge on a profile or name to see what it means",
-    "Update messages always list what is new"
+    "The super administrator is no longer ranked: never Star of the Family or Highest rated, and not on the Champions leaderboards, the most stars this month, most connected or recent goals lists"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.7.1.exe",
-    "sha256": "11619d3231867e7091b454db0bae5f0c5e4fd5d57804c1d6a3eb7ac80f32114c",
-    "size": 1149617,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.7.2.exe",
+    "sha256": "8d9a998f94e8957d274a5202e1e3941c29354a97f0858dd511a5bd71750fd0ca",
+    "size": 1149687,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },

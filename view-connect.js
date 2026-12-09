@@ -23,15 +23,17 @@ function presenceOnly(row) {
 })();
 
 // ---------------- Badges & the Star of the Family ----------------
+// The super administrator runs the platform and is never ranked against the family
+const rankable = (id) => { const m = member(id); return !!m && m.role !== 'super_user'; };
 const memoD = (fn) => { let k = null, v; return () => { if (k !== S.data) { k = S.data; v = fn(); } return v; }; };
 const familyStar = memoD(() => {
-  const sc = (D().scores || []).filter(s => member(s.member_id) && s.points > 0);
+  const sc = (D().scores || []).filter(s => rankable(s.member_id) && s.points > 0);
   if (!sc.length) return null;
   return [...sc].sort((a, b) => b.points - a.points || (Number(b.rating) || 0) - (Number(a.rating) || 0))[0];
 });
 const foundingIds = memoD(() => new Set([...D().members].filter(x => x.status === 'approved').sort((a, b) => String(a.approved_at || a.created_at).localeCompare(String(b.approved_at || b.created_at))).slice(0, 25).map(x => x.id)));
 const topRated = memoD(() => {
-  const sc = (D().scores || []).filter(s => member(s.member_id) && s.star_givers >= 3 && s.rating != null);
+  const sc = (D().scores || []).filter(s => rankable(s.member_id) && s.star_givers >= 3 && s.rating != null);
   return sc.sort((a, b) => Number(b.rating) - Number(a.rating) || b.star_givers - a.star_givers)[0] || null;
 });
 function badgesOf(id) {
