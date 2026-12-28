@@ -33,6 +33,7 @@ const SUMMARIES = [
   { id: 'tree', icon: '🌳', title: 'Family tree summary', desc: 'People recorded, living, in loving memory and the largest houses.' },
   { id: 'dates', icon: '🎂', title: 'Birthdays & remembrance', desc: 'Birthdays and days of remembrance in the next 30 days.' },
   { id: 'house', icon: '🏠', title: 'House statement', desc: 'One house: what it has given for every event.', pick: 'house' },
+  { id: 'paycontacts', icon: '💳', title: 'Bank accounts & contacts', desc: 'Every account for collecting money, and the administrator to contact in each country.' },
   { id: 'mine', icon: '🧾', title: 'My contributions', desc: 'Your own payments across all events, with their status.' }
 ];
 
@@ -135,6 +136,7 @@ function summaryText(id, opt = {}) {
       L.push('', `*Total given by the house:* ${fmt(tot)}`);
       return [...L, ...foot].join('\n');
     }
+    case 'paycontacts': return payContactsText();
     case 'mine': {
       const mine = D().contributions.filter(c => c.submitted_by === S.me?.id).sort((a, b) => String(b.paid_on).localeCompare(String(a.paid_on)));
       const L = head(`🧾 Contributions by ${S.me?.full_name || 'me'}`);

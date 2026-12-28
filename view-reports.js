@@ -5,6 +5,7 @@ VIEW_RENDER.reports = (el) => {
   if (S.reportTab === 'adoption') return renderAdoptionView(el);
   if (S.reportTab === 'overview') return renderOverviewView(el);
   if (S.reportTab === 'summaries') return renderSummariesView(el);
+  if (S.reportTab === 'paycontacts') return renderPayContactsView(el);
   const ev = currentEvent();
   if (!ev) { el.innerHTML = `<div class="view-head"><div><h1 class="h-display">Reports by Country</h1></div><div class="head-actions">${reportTabs()}</div></div><div class="empty">No events yet.</div>`; return; }
   const rf = S.reportRegion || 'ALL';
@@ -113,7 +114,7 @@ async function renderStatement() {
     </div><div style="height:6px;background:#072826;"></div>`;
 }
 
-const fileStamp = () => S.reportTab === 'adoption' ? `Thatha-Portal-Adoption-${today()}` : `Thatha-${(S.reportRegion && S.reportRegion !== 'ALL') ? S.reportRegion + '-' : ''}Statement-${today()}`;
+const fileStamp = () => S.reportTab === 'paycontacts' ? `Thatha-Bank-Accounts-and-Contacts-${today()}` : S.reportTab === 'adoption' ? `Thatha-Portal-Adoption-${today()}` : `Thatha-${(S.reportRegion && S.reportRegion !== 'ALL') ? S.reportRegion + '-' : ''}Statement-${today()}`;
 async function sheetCanvas() {
   if (!window.html2canvas) await loadVendor('html2canvas.min.js');
   const sheet = $('#report-sheet'); const z = sheet.style.zoom; sheet.style.zoom = 1;

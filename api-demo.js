@@ -182,6 +182,26 @@ function createDemoApi() {
     if (a.role === 'house_rep') return t.child_house_id === a.child_house_id && t.role === 'member';
     return false;
   };
+  // Mirrors supabase/rename.sql: name corrections carry through to the house, payers and linked member
+  const reEsc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const wordRe = (w, flags) => new RegExp('(^|[^\\p{L}\\p{N}])' + reEsc(w) + '(?=$|[^\\p{L}\\p{N}])', flags);
+  const renameWord = (txt, o, n) => (!txt || !o || o === n) ? txt : txt.replace(wordRe(o, 'giu'), (m, pre) => pre + n);
+  const demoRenamePayers = (hid, o, n) => { const ok = [o, o + ' family', o + ' house', 'the ' + o + ' family'].map(x => x.toLowerCase());
+    db.contributions.filter(c => c.child_house_id === hid && ok.includes(String(c.payer_name || '').trim().toLowerCase()) && eventOf(c.event_id)?.status !== 'sealed').forEach(c => { c.payer_name = renameWord(c.payer_name, o, n); }); };
+  function demoRenamePerson(p, before) {
+    if (!before || before === p.full_name) return;
+    if (p.is_house_founder) {
+      const h = db.houses.find(x => x.id === p.child_house_id);
+      if (h && wordRe(before, 'iu').test(h.name)) { const was = h.name; h.name = renameWord(h.name, before, p.full_name); audit('child_houses.update', 'child_houses', h.id, { name: { from: was, to: h.name } }); }
+      demoRenamePayers(p.child_house_id, before, p.full_name);
+    }
+    db.profiles.filter(m => m.person_id === p.id && String(m.full_name).trim().toLowerCase() === before.trim().toLowerCase()).forEach(m => { m.full_name = p.full_name; });
+  }
+  function demoRenameHouse(hid, beforeName, afterName) {
+    const o = beforeName.replace(/\s*House$/i, '').trim(), n = afterName.replace(/\s*House$/i, '').trim(); if (o === n) return;
+    db.people.filter(x => x.child_house_id === hid && x.is_house_founder && x.full_name.trim().toLowerCase() === o.toLowerCase()).forEach(x => { x.full_name = n; });
+    demoRenamePayers(hid, o, n);
+  }
   const api = {
     mode: 'demo',
     async init() { load(); if (!db) await seed(); window.addEventListener('storage', (e) => { if (e.key === KEY) { load(); listeners.forEach(cb => cb()); } }); },
@@ -347,7 +367,7 @@ function createDemoApi() {
       if (p.death_date && p.birth_date && p.death_date < p.birth_date) fail('Date of death cannot be before date of birth.');
       if (p.burial_date && ((p.death_date && p.burial_date < p.death_date) || (p.birth_date && p.burial_date < p.birth_date))) fail('The burial date cannot be before the date of passing.');
       const row = { ...p, is_deceased: !!(p.is_deceased || p.death_date), updated_at: now(), updated_by: a.id };
-      if (p.id) { const i = db.people.findIndex(x => x.id === p.id); if (i < 0) fail('Person not found.'); db.people[i] = { ...db.people[i], ...row }; audit('people.update', 'people', p.id, { name: row.full_name }); save(); return db.people[i]; }
+      if (p.id) { const i = db.people.findIndex(x => x.id === p.id); if (i < 0) fail('Person not found.'); const before = db.people[i].full_name; db.people[i] = { ...db.people[i], ...row }; demoRenamePerson(db.people[i], before); audit('people.update', 'people', p.id, { name: row.full_name }); save(); return db.people[i]; }
       row.id = uid(); row.created_at = now(); row.created_by = a.id; db.people.push(row);
       demoActivity(a.id, `🌳 added ${row.full_name} to the ${db.houses.find(h => h.id === house)?.name || 'family'} family tree${row.is_deceased ? ' (in loving memory 🕯️)' : ''}.`, 'person:' + row.id);
       audit('people.insert', 'people', row.id, { name: row.full_name, house }); save(); return row;
@@ -549,12 +569,13 @@ function createDemoApi() {
     },
     async saveChildHouse(h) {
       if (!hasRank('clan_admin')) fail('Not authorised.');
-      const i = db.houses.findIndex(x => x.id === h.id);
+      const i = db.houses.findIndex(x => x.id === h.id); const beforeName = i >= 0 ? db.houses[i].name : null;
       if (i >= 0) db.houses[i] = { ...db.houses[i], ...h };
       else {
         db.houses.push({ archived: false, sort: db.houses.filter(x => x.grand_house_id === h.grand_house_id).length + 1, ...h });
         db.people.push({ id: uid(), child_house_id: h.id, parent_id: null, full_name: h.name.replace(/\s*House$/i, ''), is_house_founder: true, is_deceased: false, created_at: now(), updated_at: now() });
       }
+      if (beforeName && h.name && beforeName !== h.name) demoRenameHouse(h.id, beforeName, h.name);
       audit('child_houses.' + (i >= 0 ? 'update' : 'insert'), 'child_houses', h.id, h); save();
     },
     async saveAnnouncement(a) {

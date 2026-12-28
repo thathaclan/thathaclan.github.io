@@ -223,7 +223,7 @@ function personForm(p) {
       is_deceased: !!f.is_deceased, death_date: f.is_deceased ? (f.death_date || null) : null, burial_date: f.is_deceased ? (f.burial_date || null) : null, resting_place: f.is_deceased ? f.resting_place : null, notes: f.notes };
     const btn = m.querySelector('[data-ok]'); btn.disabled = true;
     if (photoRef !== undefined) row.photo_url = photoRef;
-    const ok = await act(async () => { if (pickedPhoto) row.photo_url = await S.api.uploadFile('photos', pickedPhoto); return S.api.savePerson(row); }, isNew ? `${f.full_name} added to the tree.` : 'Saved.');
+    const ok = await act(async () => { if (pickedPhoto) row.photo_url = await S.api.uploadFile('photos', pickedPhoto); return S.api.savePerson(row); }, isNew ? `${f.full_name} added to the tree.` : (p.is_house_founder && f.full_name !== p.full_name ? `Saved. The house and its records now use ${f.full_name}.` : 'Saved.'));
     if (ok) closeModal(m); else btn.disabled = false;
   });
 }

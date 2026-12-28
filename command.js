@@ -15,6 +15,7 @@ function searchIndex() {
   // Actions
   const ev = currentEvent();
   if (ev && ev.status === 'open') add('Actions', 'Record a payment', `For ${ev.title}`, () => paymentForm(), 'ledger', 'pay contribute add new');
+  add('Actions', 'Bank accounts & contacts report', 'Accounts for collecting money and the administrators in each country', () => { S.reportTab = 'paycontacts'; go('reports'); }, 'reports', 'bank account banking details pay payment contacts admin administrator country report');
   add('Actions', 'Adoption report & invitations', 'Who has joined, who is outstanding, WhatsApp invitations', () => { S.reportTab = 'adoption'; go('reports'); }, 'reports', 'adoption joined members invite invitation whatsapp outstanding registration growth');
   if (can.announce?.()) add('Actions', 'Post a family notice', 'Announcement on the dashboard (e-mailed to members)', () => { go('dashboard'); setTimeout(announcementForm, 200); }, 'bell', 'announce message');
   if (can.manageEvents?.()) add('Actions', 'Create a new event', 'Contribution event', () => { go('events'); setTimeout(() => eventForm(), 200); }, 'events', 'new event');

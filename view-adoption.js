@@ -85,7 +85,7 @@ function renderAdoptionView(el) {
 function reportTabs() {
   const t = S.reportTab || 'money';
   const tab = (id, label) => `<button class="${t === id ? 'on' : ''}" onclick="S.reportTab='${id}';renderView()">${label}</button>`;
-  return `<div class="seg">${tab('money', 'Statement')}${tab('overview', 'Overview')}${tab('summaries', 'WhatsApp summaries')}${tab('adoption', 'Adoption &amp; invitations')}</div>`;
+  return `<div class="seg">${tab('money', 'Statement')}${tab('overview', 'Overview')}${tab('summaries', 'WhatsApp summaries')}${tab('adoption', 'Adoption &amp; invitations')}${tab('paycontacts', 'Bank accounts &amp; contacts')}</div>`;
 }
 async function renderAdoptionSheet(st) {
   const sheet = $('#report-sheet'); if (!sheet) return;
