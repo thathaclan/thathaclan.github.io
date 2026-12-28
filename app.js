@@ -33,8 +33,8 @@ const ICONS = {
 };
 const NAV = [
   { sec: 'Clan' },
-  { id: 'dashboard', label: 'Dashboard', min: 1 },
   { id: 'board', label: 'Family Wall', min: 1 },
+  { id: 'dashboard', label: 'Dashboard', min: 1 },
   { id: 'inbox', label: 'Messages', min: 1 },
   { id: 'champions', label: 'Family Champions', min: 1 },
   { id: 'events', label: 'Events & History', min: 1 },
@@ -306,7 +306,7 @@ function renderChrome() {
   $$('.nav-item', nav).forEach(b => b.onclick = () => go(b.dataset.view));
   placeGlider();
   // Bottom nav (phones)
-  const bn = [['dashboard', 'Home'], ['ledger', 'Pay'], ['board', 'Wall'], ['inbox', 'Messages'], ['more', 'More']];
+  const bn = [['board', 'Home'], ['dashboard', 'Dashboard'], ['ledger', 'Pay'], ['inbox', 'Messages'], ['more', 'More']];
   $('#bottomnav').innerHTML = bn.map(([id, l]) => `<button class="${S.view === id ? 'active' : ''}" onclick="${id === 'more' ? 'toggleDrawer(true)' : `go('${id}')`}"><svg viewBox="0 0 24 24">${ICONS[id]}</svg>${l}${badges[id] ? `<em>${badges[id]}</em>` : ''}</button>`).join('');
   // Sidebar vault for the current event
   const m = S.ev ? eventMetrics(S.ev) : null;
@@ -417,7 +417,7 @@ function placeGlider() {
 }
 function go(view, after) {
   closeUserMenu();
-  if (!navVisible().some(n => n.id === view) && !(view === 'profile' && S.me?.status === 'approved')) view = 'dashboard';
+  if (!navVisible().some(n => n.id === view) && !(view === 'profile' && S.me?.status === 'approved')) view = homeView();
   S.view = view; toggleDrawer(false);
   $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
   $('#main').scrollTop = 0;
@@ -470,12 +470,12 @@ window.addEventListener('popstate', (e) => {
   if (dir === 'back' && closeOverlays()) { try { history.pushState({ thatha: navState(), i: NAVH.i }, ''); } catch (_) {} return; }
   NAVH.i = e.state.i ?? 0; navRestore(st);
 });
-function navBack() { if (NAVH.i > 0) history.back(); else go('dashboard'); }
+function navBack() { if (NAVH.i > 0) history.back(); else go(homeView()); }
 function nextSection() { const o = navVisible().filter(n => n.id), i = o.findIndex(n => n.id === S.view); return o[i + 1] || null; }
 // Next goes forward again after Back; otherwise it moves on to the next section of the portal.
 function navForward() { if (NAVH.i < NAVH.max) history.forward(); else { const n = nextSection(); if (n) go(n.id); } }
 const canNext = () => NAVH.i < NAVH.max || !!nextSection();
-function navHome() { if (S.view === 'dashboard' && !S.houseTree) { $('#main').scrollTo({ top: 0, behavior: 'smooth' }); return; } S.houseTree = null; go('dashboard'); }
+function navHome() { const h = homeView(); if (S.view === h && !S.houseTree) { $('#main').scrollTo({ top: 0, behavior: 'smooth' }); return; } S.houseTree = null; go(h); }
 const NB_ICON = { back: '<path d="M15 18l-6-6 6-6"/>', fwd: '<path d="M9 18l6-6-6-6"/>', home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>' };
 function navButtonsHTML() {
   const canB = NAVH.i > 0, canF = canNext(), nx = NAVH.i < NAVH.max ? 'Go forward' : nextSection() ? 'Next: ' + nextSection().label : 'Next';
@@ -492,8 +492,8 @@ function subLabel() {
 }
 function crumbHTML() {
   const parts = [`<a onclick="navHome()">Home</a>`];
-  if (S.view !== 'dashboard') parts.push(S.houseTree && S.view === 'lineage' ? `<a onclick="closeHouseTree()">${esc(TITLES[S.view] || '')}</a>` : `<b>${esc(TITLES[S.view] || '')}</b>`);
-  const sub = subLabel(); if (sub && S.view !== 'dashboard') parts.push(`<b>${esc(sub)}</b>`);
+  if (S.view !== homeView()) parts.push(S.houseTree && S.view === 'lineage' ? `<a onclick="closeHouseTree()">${esc(TITLES[S.view] || '')}</a>` : `<b>${esc(TITLES[S.view] || '')}</b>`);
+  const sub = subLabel(); if (sub && S.view !== homeView()) parts.push(`<b>${esc(sub)}</b>`);
   return parts.join('<span>›</span>');
 }
 function renderNavBits() {
@@ -541,13 +541,13 @@ function setTheme(t, persist = true) {
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); toggleDrawer(false); closeUserMenu(); } });
 
   const quick = await startFromCache();
-  if (quick) { if (S.me) applyPrefs(true); go(S.view === 'dashboard' && prefs().start ? prefs().start : S.view); hideSplash(); }
+  if (quick) { if (S.me) applyPrefs(true); go(homeView()); S.booted = true; hideSplash(); }
   await refresh();
   if (S.me?.theme && S.me.theme !== document.documentElement.dataset.theme) setTheme(S.me.theme, false);
   S.api.subscribe(onRemoteChange);
   fetchLiveRates().then(ok => { if (ok && S.me) renderView(); });
   if (S.me) applyPrefs(true);
-  if (S.me?.status === 'approved') go(S.view === 'dashboard' && prefs().start ? prefs().start : S.view);
+  if (S.me?.status === 'approved') { go(S.booted ? S.view : homeView()); S.booted = true; }
 
   hideSplash();
   setTimeout(() => { if (typeof webWhatsNew === 'function') webWhatsNew(); }, 2500);

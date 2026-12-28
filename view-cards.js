@@ -80,7 +80,7 @@ function renderCardsView(el) {
   <div class="card-gallery">${list.map((c, i) => `<div class="card-tile">
       <div class="card-frame"><div class="card-scale" data-card="${i}">${c.html()}</div></div>
       <div class="card-tile-f"><b>${c.icon} ${esc(c.title)}</b>
-        <div class="flex gap-2">${navigator.canShare && !hasDesktop ? `<button class="btn btn-gold xs" onclick="shareCard(${i})">Share</button><button class="btn btn-ghost xs" onclick="saveCard(${i})">Save</button>` : `<button class="btn btn-gold xs" onclick="saveCard(${i})">Save picture</button>`}<button class="btn btn-ghost xs" onclick="copyOut(S.cardList[${i}].text())">Copy text</button></div></div></div>`).join('')}</div>`;
+        <div class="flex gap-2"><button class="btn btn-wa xs" onclick="cardToWhatsApp(${i})" title="Send this picture on WhatsApp">${WA_ICON} WhatsApp</button>${navigator.canShare && !hasDesktop ? `<button class="btn btn-gold xs" onclick="shareCard(${i})">Share</button><button class="btn btn-ghost xs" onclick="saveCard(${i})">Save</button>` : `<button class="btn btn-gold xs" onclick="saveCard(${i})">Save picture</button>`}<button class="btn btn-ghost xs" onclick="copyOut(S.cardList[${i}].text())">Copy text</button></div></div></div>`).join('')}</div>`;
   logoDataUrl().then(src => el.querySelectorAll('[data-card-logo]').forEach(i => i.src = src));
   fitCards();
 }
@@ -114,4 +114,33 @@ async function shareCard(i) {
     if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file], text: S.cardList[i].text() });
     else saveCard(i);
   } catch (e) { if (e?.name !== 'AbortError') saveCard(i); }
+}
+
+// Straight to WhatsApp with the picture itself
+const WA_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm0 18.2a8.2 8.2 0 01-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1112 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.7 6.7 0 01-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 00-.7.3 3 3 0 00-.9 2.2 5.2 5.2 0 001.1 2.7 11.8 11.8 0 004.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 001.8-1.2 2.2 2.2 0 00.1-1.2c0-.1-.2-.2-.5-.3z"/></svg>';
+async function cardToWhatsApp(i) {
+  const c = S.cardList[i];
+  toast('Preparing the picture for WhatsApp…');
+  const canvas = await cardCanvas(i);
+  const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+  const file = new File([blob], cardName(i), { type: 'image/png' });
+  // Phones: the share sheet sends the picture itself; choose WhatsApp there
+  if (!hasDesktop && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], text: c.text() }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+  }
+  // Computers: copy the picture, open WhatsApp, then paste it into the chat
+  let copied = false;
+  if (hasDesktop && desktop.copyImage) copied = await desktop.copyImage(canvas.toDataURL('image/png'));
+  else if (navigator.clipboard?.write && window.ClipboardItem) { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); copied = true; } catch (_) {} }
+  if (!copied) { await saveCard(i); toast('Picture saved. Attach it in WhatsApp with the 📎 button.'); }
+  if (hasDesktop && desktop.openWhatsApp) await desktop.openWhatsApp(); else window.open('https://web.whatsapp.com/', '_blank', 'noopener');
+  if (copied) cardPasteHint();
+}
+function cardPasteHint() {
+  const mac = /Mac/i.test(navigator.platform);
+  const m = openModal(`<div class="modal-head"><h3>${WA_ICON} Picture ready for WhatsApp</h3><button class="x" data-x>✕</button></div>
+    <p style="margin:0 0 10px">The card is copied. In WhatsApp, open the chat or family group and press <kbd>${mac ? '⌘' : 'Ctrl'}</kbd> + <kbd>V</kbd> to paste it, then send.</p>
+    <p class="t-muted" style="font-size:12.5px;margin:0">On a phone, the WhatsApp button opens the share menu with the picture attached.</p>
+    <div class="modal-actions"><button class="btn btn-gold" data-x>Got it</button></div>`);
+  m.querySelectorAll('[data-x]').forEach(b => b.onclick = () => closeModal(m));
 }

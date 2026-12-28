@@ -4,7 +4,7 @@
 'use strict';
 
 const S = {
-  api: null, me: null, data: null, view: 'dashboard', ev: null, cur: 'ZAR',
+  api: null, me: null, data: null, view: 'board', ev: null, cur: 'ZAR',
   fx: { ...FX_FALLBACK_TO_ZAR }, fxLive: false, urlCache: {}, ledgerFilter: 'all', ledgerSearch: '',
   collapsed: new Set(), houseTree: null, confirmTab: 'queue', membersTab: 'pending', consoleTab: 'houses', reportRegion: 'ALL'
 };
@@ -329,8 +329,8 @@ function avatarHTML(p, cls = '', attrs = '') {
   const alt = p?.avatar_url && p?.alt_url && p.alt_url !== p.avatar_url ? p.alt_url : '';
   return `<div class="avatar ${cls}" ${img ? `data-img="${esc(img)}"` : ''} ${alt ? `data-img-alt="${esc(alt)}"` : ''} ${attrs}>${esc(initials(p?.full_name))}</div>`;
 }
-const PREF_DEFAULTS = { start: 'dashboard', currency: 'ZAR', text: 'normal', density: 'comfortable', motion: true, notify: {} };
-function prefs() { const p = Object.assign({}, PREF_DEFAULTS, S.me?.prefs || {}); p.notify = Object.assign({}, S.me?.prefs?.notify || {}); return p; }
+const PREF_DEFAULTS = { start: 'board', currency: 'ZAR', text: 'normal', density: 'comfortable', motion: true, notify: {} };
+function prefs() { const p = Object.assign({}, PREF_DEFAULTS, S.me?.prefs || {}); p.start = S.me?.prefs?.start2 || PREF_DEFAULTS.start; p.notify = Object.assign({}, S.me?.prefs?.notify || {}); return p; }
 async function savePrefs(patch, msg) {
   const next = Object.assign({}, S.me?.prefs || {}, patch);
   if (patch.notify) next.notify = Object.assign({}, S.me?.prefs?.notify || {}, patch.notify);
@@ -383,3 +383,6 @@ function exemptText(ev) {
   const list = exemptList(ev.id);
   return [`*🕊️ Exempt from ${ev.title}*`, list.length ? `_${list.length} house${list.length === 1 ? '' : 's'}, not expected to contribute_` : '_No houses are exempt._', '', ...list.map(x => `• *${x.h.name}*${x.g ? ' (' + x.g.name + ')' : ''}${x.reason ? ': ' + x.reason : ''}`)].join('\n');
 }
+
+// The page the app opens on: the Family Wall, unless the member chose another start page in Settings
+const homeView = () => prefs().start || 'board';

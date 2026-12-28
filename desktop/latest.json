@@ -1,18 +1,19 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.7.5",
-  "released": "2026-12-28T21:32:06.378Z",
+  "version": "2.7.6",
+  "released": "2026-12-28T22:24:16.023Z",
   "notes": [
-    "New Banking Details page in the menu: every bank account, mobile-money number and cash contact, grouped by country, visible to every member. The Super User and Clan Administrators can change all of them; a Country Administrator can change only their own country's",
-    "A Country Administrator's profile now shows their country's banking details, and they can add or change them right there",
-    "Exempt houses stand out: a highlighted strip on the dashboard and in Contributions lists every exempt house and why, their cards are marked in purple, and they appear on event cards, the statement and the WhatsApp summary",
-    "New Share cards under Reports: ready-made pictures for WhatsApp (event progress, still to pay, thank-you list, exempt houses, by country, how to pay, family dates and family at a glance). Share or save a picture, or copy the text",
-    "Everything updates by itself: changes from any device appear straight away, open lists refresh, the app catches up the moment you return to it, and the website loads a new version on its own when one is released"
+    "The app now opens on the Family Wall. Dashboard is next in the menu, and the Home button takes you to the Wall. You can still choose another start page in Settings",
+    "The Family Wall now works like Facebook: \"What's on your mind?\" with Photo / video, Feeling and Poll, a photo strip at the top, Like (hold or hover for ❤️ 🙏 😂 🎉 😢), Comment and Share on every post, comment bubbles with Reply, and who reacted",
+    "For you and My family tabs; the newest activity comes first, and a post with a new comment moves back up",
+    "\"Family you may know\" appears in the feed, with a Message button",
+    "On a computer, the shortcuts and the list of family members (who is online) sit beside the feed; tap a name to chat",
+    "Share cards have a WhatsApp button: on a phone it sends the picture itself; on a computer it copies the picture and opens WhatsApp so you paste it into the chat"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.7.5.exe",
-    "sha256": "f93ff8740083e88e32ad3908f63690d3d5ba8bd1c6cfb102256f41a33833f96c",
-    "size": 1160114,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.7.6.exe",
+    "sha256": "77afc7185025c5e88c80a2bebfe30aa48930a5b99978fcaa0803866309d95c55",
+    "size": 1165079,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },

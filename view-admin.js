@@ -667,10 +667,10 @@ const SETTINGS_RENDER = {
   },
   preferences() {
     const p = prefs();
-    const starts = [['dashboard', 'Dashboard'], ['events', 'Events & History'], ['lineage', 'Family Tree'], ['ledger', 'Contributions'], ['reports', 'Reports'], ['board', 'Family Wall'], ['inbox', 'Messages'], ['celebrate', 'Birthdays & Remembrance']];
+    const starts = [['board', 'Family Wall'], ['dashboard', 'Dashboard'], ['events', 'Events & History'], ['lineage', 'Family Tree'], ['ledger', 'Contributions'], ['banking', 'Banking Details'], ['reports', 'Reports'], ['inbox', 'Messages'], ['celebrate', 'Birthdays & Remembrance']];
     return `<div class="card pad"><div class="section-title"><span>Start-up</span></div>
       <div class="setting-row"><div><b>Open the portal on</b><small>The page you see after signing in</small></div>
-        <select class="pref-select" onchange="savePrefs({start:this.value},'Start page saved.')">${starts.map(([v, l]) => `<option value="${v}" ${p.start === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <select class="pref-select" onchange="savePrefs({start2:this.value},'Start page saved.')">${starts.map(([v, l]) => `<option value="${v}" ${p.start === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="setting-row"><div><b>Show amounts in</b><small>Your default currency (you can still switch in the side panel)</small></div>
         <div class="seg">${['ZAR', 'USD', 'GBP'].map(c => `<button class="${p.currency === c ? 'on' : ''}" onclick="savePrefs({currency:'${c}'},'Default currency: ${c}');$('#currency-switcher button[data-curr=${c}]')?.click();renderView()">${c}</button>`).join('')}</div></div></div>
     <div class="card pad"><div class="section-title"><span>Privacy</span></div>
