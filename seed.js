@@ -27,7 +27,8 @@ const DEFAULT_REGIONS = [
   { code: 'SA', name: 'South Africa', currency: 'ZAR', flag: '🇿🇦', sort: 1 },
   { code: 'UK', name: 'United Kingdom', currency: 'GBP', flag: '🇬🇧', sort: 2 },
   { code: 'ZW', name: 'Zimbabwe', currency: 'USD', flag: '🇿🇼', sort: 3 },
-  { code: 'OTHER', name: 'Other countries', currency: 'USD', flag: '🌍', sort: 4 }
+  { code: 'AU', name: 'Australia', currency: 'AUD', flag: '🇦🇺', sort: 4 },
+  { code: 'OTHER', name: 'Other countries', currency: 'USD', flag: '🌍', sort: 5 }
 ];
 
 const DEFAULT_GRAND = [

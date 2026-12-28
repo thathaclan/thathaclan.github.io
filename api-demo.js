@@ -171,6 +171,12 @@ function createDemoApi() {
   }
   function load() {
     try { db = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) { db = null; }
+    // Mirrors supabase/regions-au.sql: Australia is its own country
+    if (db && db.regions && !db.regions.some(r => r.code === 'AU')) {
+      db.regions.push({ code: 'AU', name: 'Australia', currency: 'AUD', flag: '🇦🇺', sort: 4 });
+      db.regions.forEach(r => { if (r.code === 'OTHER') r.sort = 5; });
+      (db.profiles || []).forEach(p => { if (p.region_code === 'OTHER' && /australia/i.test(p.country || '')) p.region_code = 'AU'; });
+    }
   }
 
   // ---------------- API ----------------

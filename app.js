@@ -220,7 +220,7 @@ function renderSignIn(a, tab) {
       <label class="field"><span>Confirm password</span><input name="password2" type="password" minlength="8" required autocomplete="new-password"></label>
       <label class="field"><span>Where you live</span><select name="region_code">${regionOptions('SA')}</select></label>
       <label class="field"><span>City / town</span><input name="city"></label>
-      <label class="field full"><span>Country (if "Other")</span><input name="country" placeholder="e.g. Botswana, USA, Australia"></label>
+      <label class="field full"><span>Country (if "Other")</span><input name="country" placeholder="e.g. Botswana, USA, Canada"></label>
       <label class="field full"><span>Your Children House</span><select name="child_house_id" required>${houseOptions('')}</select><small>The house you descend from. An administrator confirms this when approving you.</small></label>
       <label class="field full"><span>How are you connected?</span><input name="relationship_note" placeholder="e.g. Grandchild of Grace, son of Sibusiso"></label>
       <div class="full" id="auth-msg"></div>

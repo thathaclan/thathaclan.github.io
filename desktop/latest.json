@@ -1,15 +1,15 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.7.3",
-  "released": "2026-12-28T16:32:38.115Z",
+  "version": "2.7.4",
+  "released": "2026-12-28T21:08:54.208Z",
   "notes": [
-    "Correcting a house founder's name on the family tree now renames the house everywhere (for example Lucian House becomes Lukha House), along with payments recorded under the family name and the linked member's portal name. Renaming a house in Clan Administration corrects its founder too. Houses already corrected are fixed automatically",
-    "New report: Bank accounts & contacts. Every account published for collecting money, by country and event, with the administrators to get in touch with in each country and family-wide. Save it as a PDF or WhatsApp picture, share it on WhatsApp, or download it for Excel. It also flags countries with no account or no country administrator"
+    "Australia is now its own country, with its own flag, Australian dollars, statement figures, bank accounts and country administrator, instead of being part of \"Other countries\"",
+    "Members already registered under \"Other countries\" who live in Australia were moved to Australia, along with their payments in events that are still open. Sealed events stay exactly as they were sealed"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.7.3.exe",
-    "sha256": "1781a99c13e8ce7477a42716a3db3105897392c4f256fc9702db7d2d55825702",
-    "size": 1153094,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.7.4.exe",
+    "sha256": "5b6f06743514610498337d66816db68f88efc1f82fedc847e1bbc18a627fcd50",
+    "size": 1153588,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },

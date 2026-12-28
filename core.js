@@ -228,7 +228,7 @@ function showTip(html, x, y) {
   t.style.left = Math.min(innerWidth - r.width - 10, x + 14) + 'px';
   t.style.top = Math.max(10, y - r.height - 12) + 'px';
 }
-const FLAG_FILE = { SA: 'za', UK: 'gb', ZW: 'zw' };
+const FLAG_FILE = { SA: 'za', UK: 'gb', ZW: 'zw', AU: 'au' };
 function flag(code, h = 14) { return `<img class="flag-img" src="${FLAG_FILE[code] || 'globe'}.svg" alt="${esc(code)}" style="height:${h}px;width:auto;vertical-align:-2px;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.15);display:inline-block">`; }
 function fmtShort(zar, cur = S.cur) { const v = (Number(zar) || 0) / (S.fx[cur] || 1); return (SYM[cur] || cur + ' ') + Math.round(v).toLocaleString(cur === 'ZAR' ? 'en-ZA' : 'en-US'); }
 const hideTip = () => $('#tooltip').classList.add('hidden');
