@@ -35,7 +35,7 @@ function howToPayCard(ev) {
     <div class="flex gap-2" style="margin-top:14px;flex-wrap:wrap">
       ${can.submit(ev) ? '<button class="btn btn-gold" onclick="paymentForm()">I have paid · record it</button>' : ''}
       ${list.length ? `<button class="btn btn-ok" onclick="openWhatsApp(payText(currentEvent(), payAccountsFor(currentEvent())))">Share on WhatsApp</button>` : ''}
-      ${canManagePay() ? '<button class="btn btn-ghost" onclick="managePayAccounts()">⚙️ Manage payment details</button>' : ''}
+      ${canManagePay() ? '<button class="btn btn-ghost" onclick="managePayAccounts()">⚙️ Manage banking details</button>' : ''}
     </div></div>`;
 }
 // Inside "Record a payment": details for the chosen country
@@ -44,7 +44,9 @@ function payBlock(ev, regionCode) {
   if (!list.length) return '';
   return `<details class="pay-inline" open><summary>💳 Where to pay${regionCode ? ' from ' + esc(region(regionCode).name) : ''} (${list.length})</summary><div class="pay-grid one">${list.map(a => payCardHTML(a, true)).join('')}</div></details>`;
 }
-function managePayAccounts() {
+function managePayAccounts() { return go('banking');
+}
+function managePayAccountsModal() {
   const draw = () => {
     const list = (D().payAccounts || []).slice().sort((a, b) => (a.sort || 0) - (b.sort || 0));
     return `<div class="modal-head"><h3>💳 Payment details</h3><button class="x" data-x>✕</button></div>
@@ -56,8 +58,8 @@ function managePayAccounts() {
   const wire = () => { m.querySelectorAll('[data-x]').forEach(b => b.onclick = () => closeModal(m)); m.querySelector('[data-add]').onclick = () => payAccountForm(); };
   wire();
 }
-function payAccountForm(id) {
-  const a = (D().payAccounts || []).find(x => x.id === id) || { kind: 'bank', active: true, region_code: S.me.role === 'country_admin' ? S.me.admin_region : '', event_id: '' };
+function payAccountForm(id, presetRegion) {
+  const a = (D().payAccounts || []).find(x => x.id === id) || { kind: 'bank', active: true, region_code: S.me.role === 'country_admin' ? S.me.admin_region : (presetRegion || ''), event_id: '', currency: presetRegion ? region(presetRegion).currency : '' };
   const ctry = can.rank() >= 4;
   const m = openModal(`<div class="modal-head"><h3>${id ? 'Edit' : 'Add'} payment details</h3><button class="x" data-x>✕</button></div>
     <div class="form-grid">

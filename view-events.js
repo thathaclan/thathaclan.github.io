@@ -38,6 +38,7 @@ function eventCard(e, m) {
     <h3>${esc(e.title)}</h3>
     <p>${esc(e.purpose || '')}</p>
     ${mem ? `<div class="memory-line">🕯️ In memory of <b>${esc(mem.full_name)}</b></div>` : ''}
+    ${exemptList(e.id).length ? `<div class="exempt-line">🕊️ Exempt: ${exemptList(e.id).map(x => `<b>${esc(x.h.name)}</b>${x.reason ? ' (' + esc(x.reason) + ')' : ''}`).join(', ')}</div>` : ''}
     <div class="ev-stats"><div><b>${fmtShort(m.collected)}</b><span>Confirmed</span></div><div><b>${m.paidHouses}/${m.counting}</b><span>Houses</span></div><div><b>${m.pct}%</b><span>of target</span></div></div>
     <div class="ev-bar"><i style="width:${m.pct}%"></i></div>
     <div class="t-muted" style="font-size:11.5px;margin-top:10px">${fmtDate(e.start_date)}${e.due_date ? ' → due ' + fmtDate(e.due_date) : ''} · pledge ${fmt(e.pledge_per_house)}${m.pend.length ? ` · <b class="t-gold">${m.pend.length} awaiting confirmation</b>` : ''}</div>

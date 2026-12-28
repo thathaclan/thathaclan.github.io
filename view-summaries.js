@@ -130,7 +130,7 @@ function summaryText(id, opt = {}) {
       let tot = 0;
       [...D().events].sort((a, b) => String(b.start_date).localeCompare(String(a.start_date))).forEach(e => {
         const em = eventMetrics(e.id), b = em.byHouse[hid]; if (!b) return; tot += b.confirmed;
-        const icon = { full: '✅', part: '🟡', exempt: '➖', await: '⏳', pending: '▫️' }[b.status];
+        const icon = { full: '✅', part: '🟡', exempt: '🕊️', await: '⏳', pending: '▫️' }[b.status];
         L.push(`${icon} *${e.title}*: ${fmt(b.confirmed)} of ${fmt(em.pledge)}${b.exempt ? ' (exempt)' : ''}${b.pending ? ` · ${fmt(b.pending)} awaiting confirmation` : ''}`);
       });
       L.push('', `*Total given by the house:* ${fmt(tot)}`);

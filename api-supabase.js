@@ -36,7 +36,7 @@ function createSupabaseApi(url, key, siteUrl) {
       listeners.add(cb);
       if (!channel) {
         channel = sb.channel('thatha-live');
-        ['contributions', 'events', 'event_exemptions', 'people', 'profiles', 'announcements', 'grand_houses', 'child_houses', 'tributes', 'messages', 'board_posts', 'board_comments', 'board_reactions', 'media', 'profile_photos', 'stars', 'achievements', 'endorsements', 'poll_votes', 'profile_views', 'payment_accounts']
+        ['regions', 'app_settings', 'contributions', 'events', 'event_exemptions', 'people', 'profiles', 'announcements', 'grand_houses', 'child_houses', 'tributes', 'messages', 'board_posts', 'board_comments', 'board_reactions', 'media', 'profile_photos', 'stars', 'achievements', 'endorsements', 'poll_votes', 'profile_views', 'payment_accounts']
           .forEach(t => channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, notify));
         channel.subscribe((status) => { api.realtimeStatus = status; listeners.forEach(cb2 => cb2({ realtime: status })); });
       }

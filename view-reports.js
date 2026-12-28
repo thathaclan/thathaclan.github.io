@@ -6,6 +6,7 @@ VIEW_RENDER.reports = (el) => {
   if (S.reportTab === 'overview') return renderOverviewView(el);
   if (S.reportTab === 'summaries') return renderSummariesView(el);
   if (S.reportTab === 'paycontacts') return renderPayContactsView(el);
+  if (S.reportTab === 'cards') return renderCardsView(el);
   const ev = currentEvent();
   if (!ev) { el.innerHTML = `<div class="view-head"><div><h1 class="h-display">Reports by Country</h1></div><div class="head-actions">${reportTabs()}</div></div><div class="empty">No events yet.</div>`; return; }
   const rf = S.reportRegion || 'ALL';
@@ -61,7 +62,7 @@ async function renderStatement() {
       const sum = hc.reduce((a, c) => a + Number(c.amount_zar), 0);
       const b = m.byHouse[h.id];
       const st = R ? (sum > 0 ? 'PAID' : '-') : ({ full: 'PAID', part: 'PARTIAL', exempt: 'EXEMPT', await: 'PENDING', pending: 'PENDING' }[b.status]);
-      const col = st === 'PAID' ? '#047857' : st === 'PARTIAL' ? '#B45309' : st === 'EXEMPT' ? '#64748B' : '#9A3412';
+      const col = st === 'PAID' ? '#047857' : st === 'PARTIAL' ? '#B45309' : st === 'EXEMPT' ? '#6D4BC0' : '#9A3412';
       if (R && !hc.length) return '';
       const payers = showPayers && hc.length ? `<div style="font-size:10.5px;color:#52605E;margin-top:2px;">${hc.map(c => `${flag(c.region_code,11)} ${esc(c.payer_name)} · ${esc(c.method || '')} · ${fmtIn(c.amount, c.currency)}`).join('<br>')}</div>` : '';
       return `<tr style="background:${i % 2 ? '#FAF8F3' : '#FFFFFF'};border-bottom:1px solid #E5E7EB;"><td style="padding:7px 12px 7px 24px;vertical-align:top;"><div style="font-weight:700;font-size:12.5px;color:#102220;cursor:pointer" onclick="jumpToHouse('${h.id}')" title="Open ${esc(h.name)} in the ledger">↳ ${esc(h.name)}</div>${payers}</td>
@@ -95,6 +96,9 @@ async function renderStatement() {
           <div><div style="${th}">Pledge per house</div><div style="${mono};font-size:13.5px;font-weight:700;color:#C9830B;">${fmt(m.pledge)}</div></div>
         </div>
       </div>
+      ${!R && exemptList(ev.id).length ? `<div style="margin-top:10px;padding:10px 14px;background:#F3EEFB;border:1px solid #D8CBF0;border-left:4px solid #7C5CC4;border-radius:6px;">
+        <div style="font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:#4C2F8F;">🕊️ Exempt from this event · ${exemptList(ev.id).length} house${exemptList(ev.id).length === 1 ? '' : 's'} (not counted in the target)</div>
+        <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;">${exemptList(ev.id).map(x => `<span style="display:inline-block;padding:3px 9px;border-radius:99px;background:#fff;border:1px solid #D8CBF0;font-size:11px;color:#2E1A5E;"><b>${esc(x.h.name)}</b>${x.g ? ' · ' + esc(x.g.name) : ''}${x.reason ? ' · <i>' + esc(x.reason) + '</i>' : ''}</span>`).join('')}</div></div>` : ''}
       <div style="margin-top:14px;">
         <div style="font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:#072826;margin-bottom:6px;">Contributions by Country</div>
         <table style="width:100%;border-collapse:collapse;font-size:11.5px;color:#102220;"><thead><tr style="background:#F3EFE6;"><th style="padding:6px 10px;text-align:left;${th}">Country</th><th style="padding:6px 10px;${th}">Payments</th><th style="padding:6px 10px;text-align:left;${th}">Original currencies</th><th style="padding:6px 10px;${th}">Share</th><th style="padding:6px 10px;text-align:right;${th}">Total</th></tr></thead><tbody>${regionRows}</tbody>
@@ -142,7 +146,7 @@ function copyWhatsApp() {
   const conf = m.conf.filter(c => rf === 'ALL' || c.region_code === rf);
   const bar = '══════════════════════════', thin = '──────────────────────────';
   const L = [bar, '*THATHA DESCENDANTS*', '_Charles Thatha Ncube Family Treasury_', bar, `*Event:* ${ev.title}${ev.status === 'sealed' ? ' 🔒' : ''}`, `*Date:* ${fmtDate(today())}`, `*Pledge / house:* ${fmt(m.pledge)}`, thin,
-    `*TOTAL CONFIRMED (${S.cur}):* *${fmt(m.collected)}* / ${fmt(m.target)} (${m.pct}%)`, `*Houses settled:* ${m.paidHouses} of ${m.counting}`, thin, '*BY COUNTRY*'];
+    `*TOTAL CONFIRMED (${S.cur}):* *${fmt(m.collected)}* / ${fmt(m.target)} (${m.pct}%)`, `*Houses settled:* ${m.paidHouses} of ${m.counting}`, ...(exemptList(ev.id).length ? [`*🕊️ Exempt:* ${exemptList(ev.id).map(x => x.h.name + (x.reason ? ' (' + x.reason + ')' : '')).join(', ')}`] : []), thin, '*BY COUNTRY*'];
   m.regions.forEach(r => L.push(`${r.flag} ${r.name}: *${fmt(r.total)}* (${r.n} payment${r.n === 1 ? '' : 's'})`));
   L.push(bar);
   if (rf !== 'ALL') L.push(`*${region(rf).flag} ${region(rf).name.toUpperCase()} DETAIL*`, thin);
@@ -150,7 +154,8 @@ function copyWhatsApp() {
     const lines = g.houses.map(h => {
       const hc = conf.filter(c => c.child_house_id === h.id); const s = hc.reduce((a, c) => a + Number(c.amount_zar), 0);
       if (rf !== 'ALL' && !hc.length) return null;
-      const b = m.byHouse[h.id]; const icon = rf !== 'ALL' ? '✅' : { full: '✅', part: '🟡', exempt: '➖', await: '⏳', pending: '⬜' }[b.status];
+      const b = m.byHouse[h.id]; const icon = rf !== 'ALL' ? '✅' : { full: '✅', part: '🟡', exempt: '🕊️', await: '⏳', pending: '⬜' }[b.status];
+      if (b.status === 'exempt') return `${icon} ${h.name}: _exempt${b.reason && b.reason !== 'Exempt' ? ', ' + b.reason : ''}_`;
       return `${icon} ${h.name}: *${fmt(s)}*${hc.length ? ', ' + hc.map(c => `${region(c.region_code).flag}${c.method ? ' ' + c.method : ''}`).join(', ') : ''}`;
     }).filter(Boolean);
     if (!lines.length) return;

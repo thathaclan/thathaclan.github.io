@@ -142,6 +142,7 @@ function profAbout(m, a, hist) {
   const tp = person(m.person_id), mine = m.id === meId();
   return `<div class="grid-auto">
     ${mine ? completenessCard() : ''}
+    ${profileBankingCard(m)}
     <div class="card pad c7"><div class="section-title"><span>About</span></div>
       <p class="prof-bio">${m.bio ? linkify(m.bio) : `<span class="t-muted">${m.id === meId() ? 'Tell the family a little about yourself, press "Edit profile".' : 'No introduction yet.'}</span>`}</p>
       <div class="kv">${[

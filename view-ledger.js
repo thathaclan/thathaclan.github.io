@@ -28,6 +28,7 @@ VIEW_RENDER.ledger = (el) => {
     <div class="head-actions">${eventPicker('Event')}${can.submit(ev) ? '<button class="btn btn-gold shine" onclick="paymentForm()">+ Record payment</button>' : ''}</div>
   </div>
   ${sealedBanner(ev)}
+  ${exemptBanner(ev, { empty: true })}
   <div class="toolbar">
     <div class="seg">${filters.map(([k, l, n]) => `<button class="${F === k ? 'on' : ''}" onclick="S.ledgerFilter='${k}';renderView()">${l}${n != null ? `<em>${n}</em>` : ''}</button>`).join('')}</div>
     <div class="search" style="width:min(320px,100%)"><svg viewBox="0 0 24 24"><path d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/></svg><input type="search" placeholder="Search house, person, payer, reference…" value="${esc(S.ledgerSearch)}" oninput="S.ledgerSearch=this.value;clearTimeout(window._ls);window._ls=setTimeout(()=>{renderView();const i=$('#view-ledger input[type=search]');i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)"></div>
@@ -52,13 +53,13 @@ function houseCard(h, m, ev) {
   const b = m.byHouse[h.id];
   const pays = m.contribs.filter(c => c.child_house_id === h.id).sort((a, x) => new Date(x.created_at) - new Date(a.created_at));
   const pct = m.pledge ? Math.min(100, Math.round(b.confirmed / m.pledge * 100)) : 0;
-  const lbl = { full: ['ok', '✓ Paid in full'], part: ['wait', '◐ Partially paid'], await: ['wait', '● Awaiting confirmation'], pending: ['', 'Outstanding'], exempt: ['ghost', 'Exempt'] }[b.status];
+  const lbl = { full: ['ok', '✓ Paid in full'], part: ['wait', '◐ Partially paid'], await: ['wait', '● Awaiting confirmation'], pending: ['', 'Outstanding'], exempt: ['exempt', '🕊️ Exempt'] }[b.status];
   const open = ev.status !== 'sealed';
   return `<div id="hcard-${h.id}" class="hcard st-${b.status} ${h.id === S.me.child_house_id ? 'mine' : ''}">
     <div class="hc-top">
       <div style="min-width:0"><div class="hc-name">${esc(h.name)}</div>
-        <div class="hc-sub"><span class="chip ${lbl[0]}">${lbl[1]}</span>${h.id === S.me.child_house_id ? '<span class="chip seal">My house</span>' : ''}${b.exempt && b.reason ? `<span>${esc(b.reason)}</span>` : ''}</div></div>
-      <div class="hc-amt"><b>${fmt(b.confirmed)}</b><small>of ${fmt(m.pledge)}</small></div>
+        <div class="hc-sub"><span class="chip ${lbl[0]}">${lbl[1]}</span>${h.id === S.me.child_house_id ? '<span class="chip seal">My house</span>' : ''}${b.exempt && b.reason && b.reason !== 'Exempt' ? `<span class="exempt-why">${esc(b.reason)}</span>` : ''}</div></div>
+      ${b.status === 'exempt' ? `<div class="hc-amt exempt"><b>Exempt</b><small>not expected to pay</small></div>` : `<div class="hc-amt"><b>${fmt(b.confirmed)}</b><small>of ${fmt(m.pledge)}${b.exempt ? ' · exempt' : ''}</small></div>`}
     </div>
     <div class="hc-prog"><i class="${b.status === 'part' ? 'part' : ''}" style="width:${pct}%"></i></div>
     <div class="pay-list">${pays.map(payRow).join('') || '<div class="t-muted" style="font-size:12px">No payments recorded yet.</div>'}</div>

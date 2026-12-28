@@ -364,3 +364,22 @@ function nudgeEmpty(el, msg) {
   el.focus(); el.classList.remove('nudge'); void el.offsetWidth; el.classList.add('nudge');
   setTimeout(() => el.classList.remove('nudge'), 600);
 }
+
+// Houses exempt from an event (for example the bereaved house): always shown clearly, never hidden in small print
+function exemptList(evId) {
+  return D().exemptions.filter(x => x.event_id === evId).map(x => ({ h: house(x.child_house_id), g: grandOf(x.child_house_id), reason: x.reason && x.reason !== 'Exempt' ? x.reason : '' }))
+    .filter(x => x.h).sort((a, b) => (a.g?.sort || 0) - (b.g?.sort || 0) || a.h.name.localeCompare(b.h.name));
+}
+function exemptBanner(ev, opts = {}) {
+  if (!ev) return '';
+  const list = exemptList(ev.id);
+  if (!list.length) return opts.empty && can.manageEvents() && ev.status !== 'sealed' ? `<div class="exempt-band none"><i>🕊️</i><div><b>No houses are exempt from ${esc(ev.title)}</b><small>Exempt a house from its card in Contributions, for example the bereaved house.</small></div></div>` : '';
+  return `<div class="exempt-band ${opts.compact ? 'compact' : ''}"><i>🕊️</i>
+    <div class="exempt-main"><b>${list.length === 1 ? '1 house is' : list.length + ' houses are'} exempt from ${esc(ev.title)}</b><small>Not expected to contribute, and not counted in the target.</small>
+      <div class="exempt-chips">${list.map(x => `<button class="exempt-chip" onclick="S.ledgerFilter='all';S.flashHouse='${x.h.id}';go('ledger')" title="Open in Contributions"><b>${esc(x.h.name)}</b>${x.g ? `<span>${esc(x.g.name)}</span>` : ''}${x.reason ? `<em>${esc(x.reason)}</em>` : ''}</button>`).join('')}</div></div>
+    ${opts.compact ? '' : `<button class="btn btn-ghost sm" onclick="copyOut(exemptText(eventById('${ev.id}')))">Copy</button>`}</div>`;
+}
+function exemptText(ev) {
+  const list = exemptList(ev.id);
+  return [`*🕊️ Exempt from ${ev.title}*`, list.length ? `_${list.length} house${list.length === 1 ? '' : 's'}, not expected to contribute_` : '_No houses are exempt._', '', ...list.map(x => `• *${x.h.name}*${x.g ? ' (' + x.g.name + ')' : ''}${x.reason ? ': ' + x.reason : ''}`)].join('\n');
+}

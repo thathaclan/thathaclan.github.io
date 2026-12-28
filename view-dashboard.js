@@ -45,7 +45,7 @@ VIEW_RENDER.dashboard = (el) => {
         <div><span>Houses contributing</span><b class="mono">${m.counting}${m.exempt ? ` <small class="t-muted">(${m.exempt} exempt)</small>` : ''}</b></div>
         <div><span>Grand Houses complete</span><b class="mono">${m.grandDone}/${D().grand.length}</b></div>
       </div>
-      ${exempt.length ? `<div class="t-muted" style="font-size:11.5px;margin-top:12px">Exempt: ${exempt.map(x => `<span class="chip ghost">${esc(house(x.child_house_id)?.name || '')}${x.reason ? ', ' + esc(x.reason) : ''}</span>`).join(' ')}</div>` : ''}
+      ${exemptBanner(ev, { compact: true })}
     </div>
 
     <div class="c12 grid-auto kpi-row">

@@ -13,6 +13,7 @@ const ICONS = {
   events: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M8 15h3"/>',
   lineage: '<path d="M12 3v5M12 8H5v5M12 8h7v5M5 13v3M19 13v3M12 8v8"/><circle cx="12" cy="3" r="1.6"/><circle cx="5" cy="18" r="2"/><circle cx="12" cy="18" r="2"/><circle cx="19" cy="18" r="2"/>',
   ledger: '<path d="M4 4h16v16H4zM4 9h16M9 9v11"/>',
+  banking: '<path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
   confirm: '<path d="M9 12l2 2 4-4"/><path d="M12 3l7 3v6c0 4.5-3 8-7 9-4-1-7-4.5-7-9V6z"/>',
   reports: '<path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"/>',
   members: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.6.2 4.5 1.9 5.2 4.9"/>',
@@ -40,6 +41,7 @@ const NAV = [
   { id: 'lineage', label: 'Family Tree', min: 1 },
   { id: 'celebrate', label: 'Birthdays & Remembrance', min: 1 },
   { id: 'ledger', label: 'Contributions', min: 1 },
+  { id: 'banking', label: 'Banking Details', min: 1 },
   { id: 'reports', label: 'Reports & Summaries', min: 1 },
   { sec: 'Administration', min: 2 },
   { id: 'confirm', label: 'Confirm Payments', min: 3 },
@@ -48,7 +50,7 @@ const NAV = [
   { sec: 'You' },
   { id: 'settings', label: 'Settings', min: 1 }
 ];
-const TITLES = { champions: 'Family Champions', board: 'Family Wall', inbox: 'Messages', profile: 'Profile', celebrate: 'Birthdays & Remembrance', dashboard: 'Dashboard', events: 'Events & History', lineage: 'Family Tree', ledger: 'Contributions', reports: 'Reports', confirm: 'Confirm Payments', members: 'Members', console: 'Super Console', settings: 'Settings' };
+const TITLES = { banking: 'Banking Details', champions: 'Family Champions', board: 'Family Wall', inbox: 'Messages', profile: 'Profile', celebrate: 'Birthdays & Remembrance', dashboard: 'Dashboard', events: 'Events & History', lineage: 'Family Tree', ledger: 'Contributions', reports: 'Reports', confirm: 'Confirm Payments', members: 'Members', console: 'Super Console', settings: 'Settings' };
 
 // ---------------- Connection ----------------
 // Built-in settings come encoded from config.js and are never shown on screen.
@@ -115,8 +117,8 @@ async function refresh() {
       if (S.me) { const fresh = S.data.members.find(m => m.id === S.me.id); if (fresh && fresh.email !== undefined) S.me = { ...S.me, ...fresh }; }
       pickEvent();
       if (!S.me || S.me.status !== 'approved') { clearDataCache(); showAuth(); }
-      else { showShell(); renderChrome(); renderView(); }
-      setSync('ok');
+      else { showShell(); renderChrome(); renderView(); redrawModals(); }
+      setSync('ok'); S.lastSync = Date.now();
     } catch (e) { console.error(e); setSync('off'); toast('Could not reach the database: ' + e.message, true); }
     finally { refreshing = null; }
   })();
@@ -131,14 +133,34 @@ function pickEvent() {
 }
 // Live changes from other devices arrive in bursts; gather them and refresh once.
 let remoteT = null;
-function onRemoteChange() {
+// Only someone typing holds an update back; everything else on screen updates straight away.
+const isTyping = () => { const a = document.activeElement; return !!a && (/INPUT|TEXTAREA|SELECT/.test(a.tagName) || a.isContentEditable) && !(a.type === 'checkbox' || a.type === 'radio' || a.type === 'button'); };
+function onRemoteChange(info) {
+  if (info && info.realtime) { if (info.realtime === 'SUBSCRIBED' && S.lastSync && Date.now() - S.lastSync > 3000) refresh(); return; }
   clearTimeout(remoteT);
-  remoteT = setTimeout(() => {
-    const busy = $('#modal-root .modal') || (document.activeElement && document.activeElement.closest('#main') && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
-    if (busy) { dirty = true; return; }
-    refresh();
-  }, 600);
+  remoteT = setTimeout(() => { if (isTyping()) { dirty = true; return; } refresh(); }, 400);
 }
+// Windows that show live lists register a redraw; it runs after each refresh unless someone is typing in them
+function redrawModals() {
+  document.querySelectorAll('#modal-root .modal').forEach(m => {
+    if (typeof m._redraw !== 'function' || m.contains(document.activeElement) && isTyping()) return;
+    try { m._redraw(); } catch (e) { console.warn(e); }
+  });
+}
+// Catch up whenever the app comes back into view or online, and check regularly in case live updates drop out
+let lastWake = 0;
+function wakeRefresh() {
+  if (!S.me || S.me.status !== 'approved' || document.hidden || Date.now() - lastWake < 4000) return;
+  lastWake = Date.now(); if (isTyping()) { dirty = true; return; } refresh();
+}
+document.addEventListener('visibilitychange', wakeRefresh);
+addEventListener('focus', wakeRefresh);
+addEventListener('online', wakeRefresh);
+setInterval(() => {
+  if (!S.me || S.me.status !== 'approved' || document.hidden) return;
+  const live = S.api?.realtimeStatus === 'SUBSCRIBED' || S.api?.mode === 'demo';
+  if (Date.now() - (S.lastSync || 0) > (live ? 120000 : 15000)) { if (isTyping()) dirty = true; else refresh(); }
+}, 5000);
 // A copy of the last loaded data is kept on this device so the app opens instantly,
 // then quietly updates from the database. It is removed when you log out.
 const DATA_STORE = 'thatha_data_v1';
@@ -161,7 +183,7 @@ async function startFromCache() {
     return true;
   } catch (_) { return false; }
 }
-setInterval(() => { if (dirty && !$('#modal-root .modal') && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) { dirty = false; refresh(); } }, 2500);
+setInterval(() => { if (dirty && !isTyping()) { dirty = false; refresh(); } }, 1500);
 function setSync(state) {
   const dot = $('#sync-dot'), txt = $('#sync-text');
   if (!dot) return;
@@ -531,11 +553,18 @@ function setTheme(t, persist = true) {
   setTimeout(() => { if (typeof webWhatsNew === 'function') webWhatsNew(); }, 2500);
   if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     const hadSw = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.register('sw.js').then(r => r.update?.()).catch(() => {});
-    // A new version finished installing: offer a one-tap reload (never interrupts a form).
-    navigator.serviceWorker.addEventListener('controllerchange', () => { 
-      if (!hadSw || $('#sw-ready')) return;
-      document.body.insertAdjacentHTML('beforeend', `<button id="sw-ready" class="sw-ready" onclick="location.reload()">✨ App updated with the latest, tap to see what's new</button>`);
+    navigator.serviceWorker.register('sw.js').then(r => {
+      r.update?.();
+      // Look for a new release every few minutes and whenever the app is opened again
+      setInterval(() => r.update?.().catch(() => {}), 5 * 60000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update?.().catch(() => {}); });
+    }).catch(() => {});
+    // A new version finished installing: reload by itself as soon as nobody is typing or has a window open
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadSw || window._swReloading) return;
+      window._swReloading = true;
+      document.body.insertAdjacentHTML('beforeend', `<button id="sw-ready" class="sw-ready" onclick="location.reload()">✨ App updated with the latest, refreshing…</button>`);
+      const t = setInterval(() => { if (!isTyping() && !$('#modal-root .modal')) { clearInterval(t); location.reload(); } }, 1500);
     });
   }
 })();

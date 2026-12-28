@@ -1,15 +1,18 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.7.4",
-  "released": "2026-12-28T21:08:54.208Z",
+  "version": "2.7.5",
+  "released": "2026-12-28T21:32:06.378Z",
   "notes": [
-    "Australia is now its own country, with its own flag, Australian dollars, statement figures, bank accounts and country administrator, instead of being part of \"Other countries\"",
-    "Members already registered under \"Other countries\" who live in Australia were moved to Australia, along with their payments in events that are still open. Sealed events stay exactly as they were sealed"
+    "New Banking Details page in the menu: every bank account, mobile-money number and cash contact, grouped by country, visible to every member. The Super User and Clan Administrators can change all of them; a Country Administrator can change only their own country's",
+    "A Country Administrator's profile now shows their country's banking details, and they can add or change them right there",
+    "Exempt houses stand out: a highlighted strip on the dashboard and in Contributions lists every exempt house and why, their cards are marked in purple, and they appear on event cards, the statement and the WhatsApp summary",
+    "New Share cards under Reports: ready-made pictures for WhatsApp (event progress, still to pay, thank-you list, exempt houses, by country, how to pay, family dates and family at a glance). Share or save a picture, or copy the text",
+    "Everything updates by itself: changes from any device appear straight away, open lists refresh, the app catches up the moment you return to it, and the website loads a new version on its own when one is released"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.7.4.exe",
-    "sha256": "5b6f06743514610498337d66816db68f88efc1f82fedc847e1bbc18a627fcd50",
-    "size": 1153588,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.7.5.exe",
+    "sha256": "f93ff8740083e88e32ad3908f63690d3d5ba8bd1c6cfb102256f41a33833f96c",
+    "size": 1160114,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },
