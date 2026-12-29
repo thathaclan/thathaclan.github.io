@@ -36,12 +36,10 @@ VIEW_RENDER.banking = (el) => {
     <label class="field inline"><span>Event</span><select onchange="S.bankEvent=this.value;renderView()"><option value="ALL">Every event</option>${evs.map(e => `<option value="${e.id}" ${S.bankEvent === e.id ? 'selected' : ''}>${esc(e.title)}</option>`).join('')}</select></label>
   </div>
   ${can.submit(currentEvent()) ? `<div class="banner info bank-next"><span>Paid already? Record it with your proof so your administrator can confirm it.</span><button class="btn btn-gold sm" onclick="paymentForm()">I have paid · record it</button></div>` : ''}
-  ${groups.map(g => (g.items.length || g.code) ? `<section class="bank-group">
-    <div class="bank-group-h"><h3>${g.flagHtml} ${esc(g.name)}${g.currency ? ` <small>${esc(g.currency)}</small>` : ''}</h3>
-      ${g.code ? `<div class="bank-admins">${countryAdminsOf(g.code).map(m => `<button class="chip ghost" onclick="openProfile('${m.id}')">👤 ${esc(m.full_name)}</button>`).join('') || '<span class="t-muted">No country administrator yet</span>'}</div>` : ''}
-      ${(g.code ? (can.rank() >= 4 || g.code === mineCode) : can.rank() >= 4) ? `<button class="btn btn-ghost sm" onclick="payAccountForm(null,'${g.code}')">＋ Add for ${esc(g.code ? g.name : 'every country')}</button>` : ''}</div>
-    ${g.items.length ? `<div class="pay-grid">${g.items.map(a => payCardHTML(a)).join('')}</div>` : `<div class="empty sm">No banking details for ${esc(g.name)} yet${(bankingGroups()[0].items.some(a => a.active)) ? ', use an account for every country above' : ''}.</div>`}
-  </section>` : '').join('')}
+  ${groups.some(g => g.items.length) ? `<div class="pay-grid bank-cards">${groups.flatMap(g => g.items).map(a => payCardHTML(a)).join('')}</div>` : ''}
+  ${groups.some(g => g.code) ? `<div class="card pad bank-people"><div class="section-title"><span>Who to contact</span><em>country administrators</em></div>
+    <div class="bank-people-g">${groups.filter(g => g.code).map(g => `<div><b>${g.flagHtml} ${esc(g.name)}</b>${countryAdminsOf(g.code).map(m => `<button class="chip ghost" onclick="openProfile('${m.id}')">👤 ${esc(m.full_name)}</button>`).join('') || '<small class="t-muted">No country administrator yet</small>'}
+      ${g.items.length ? '' : '<small class="t-muted">No banking details yet</small>'}${can.rank() >= 4 || g.code === mineCode ? `<button class="btn btn-ghost xs" onclick="payAccountForm(null,'${g.code}')">＋ Add</button>` : ''}</div>`).join('')}</div></div>` : ''}
   ${!total && !payCanAdd() ? '<div class="empty">The administrators have not published banking details yet.</div>' : ''}`;
 };
 

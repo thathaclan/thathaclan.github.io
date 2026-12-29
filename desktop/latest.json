@@ -1,19 +1,17 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.7.6",
-  "released": "2026-12-28T22:24:16.023Z",
+  "version": "2.7.7",
+  "released": "2026-12-29T17:26:21.015Z",
   "notes": [
-    "The app now opens on the Family Wall. Dashboard is next in the menu, and the Home button takes you to the Wall. You can still choose another start page in Settings",
-    "The Family Wall now works like Facebook: \"What's on your mind?\" with Photo / video, Feeling and Poll, a photo strip at the top, Like (hold or hover for ❤️ 🙏 😂 🎉 😢), Comment and Share on every post, comment bubbles with Reply, and who reacted",
-    "For you and My family tabs; the newest activity comes first, and a post with a new comment moves back up",
-    "\"Family you may know\" appears in the feed, with a Message button",
-    "On a computer, the shortcuts and the list of family members (who is online) sit beside the feed; tap a name to chat",
-    "Share cards have a WhatsApp button: on a phone it sends the picture itself; on a computer it copies the picture and opens WhatsApp so you paste it into the chat"
+    "Country administrators now have the Super Console, for the family tree: open any house to add family members and correct spelling. Only Clan Administrators and the Super User can remove people from other houses or change the houses themselves",
+    "The Family Wall no longer repeats the menu beside the feed. Its colourful icons are now in the main menu on the left",
+    "Banking Details: the accounts sit side by side as cards, and each one can be sent on WhatsApp as a picture, saved, or copied as text. Country administrators are listed together underneath",
+    "New: totals of the seven Grand Houses side by side in columns, on the Dashboard and in Contributions, for every member to see"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.7.6.exe",
-    "sha256": "77afc7185025c5e88c80a2bebfe30aa48930a5b99978fcaa0803866309d95c55",
-    "size": 1165079,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.7.7.exe",
+    "sha256": "3b240fd9afd0f23d159dd31f54da9cc783e47bfbc217dce9fc52f6e871f4b2a6",
+    "size": 1165718,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },

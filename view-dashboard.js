@@ -27,6 +27,7 @@ VIEW_RENDER.dashboard = (el) => {
   ${sealedBanner(ev)}
   <div class="grid-auto">
     ${eventInfographic(ev, m)}
+    ${grandColumns(m)}
     ${howToPayCard(ev)}
     ${starSpotlight()}
     <div class="card spot pad c12 reveal" style="overflow:hidden">
@@ -65,16 +66,6 @@ VIEW_RENDER.dashboard = (el) => {
       <div class="legend" style="margin-top:8px">${m.regions.map((r, i) => `<i style="background:${['#F4A91E', '#60A5FA', '#34D399', '#A78BFA'][i % 4]}"></i>${esc(r.name)} <b>${m.collected ? Math.round(r.total / m.collected * 100) : 0}%</b>`).join('')}</div>
     </div>
 
-    <div class="card spot pad c12 reveal">
-      <div class="section-title"><span>Contributions by Founding Grand House</span><em>click to open the ledger</em></div>
-      <div style="margin-top:14px" class="space-y-3">${m.grands.map(g => `
-        <div class="lbar" onclick="jumpToLineage('${g.id}')">
-          <div class="lbar-top"><div class="lbar-name"><span class="dot" style="background:${g.accent};color:${g.accent}"></span><b>${esc(g.name)}</b><small>${g.paid}/${g.counting} houses · ${g.pct}%</small></div>
-          <div class="lbar-amt">${fmt(g.collected)} <span class="hide-sm">/ ${fmt(g.target)}</span></div></div>
-          <div class="lbar-track"><div class="lbar-fill" data-w="${g.pct}" style="background:linear-gradient(90deg, ${g.accent}99, ${g.accent});box-shadow:0 0 12px ${g.accent}88"></div></div>
-        </div>`).join('')}</div>
-    </div>
-
     <div class="card spot pad c4 reveal">
       <div class="section-title"><span>Branch Composition</span><em>share of houses</em></div>
       <div class="comp-wrap"><svg id="comp-ring" viewBox="0 0 220 220">${compRing(m)}</svg><div class="gauge-center"><b id="comp-num">${m.totalHouses}</b><span id="comp-lbl">Houses</span></div></div>
@@ -100,6 +91,18 @@ VIEW_RENDER.dashboard = (el) => {
     t.onmouseleave = hideTip; t.onclick = () => { hideTip(); jumpToHouse(t.dataset.h); };
   });
 };
+
+// Totals of the Grand Houses side by side, for every member. With an event: that event; without: everything given so far
+function grandColumns(m) {
+  const list = m ? m.grands : D().grand.map(g => ({ ...g, collected: confirmedAll().filter(c => grandOf(c.child_house_id)?.id === g.id).reduce((a, c) => a + Number(c.amount_zar), 0) }));
+  const total = list.reduce((a, g) => a + g.collected, 0);
+  return `<section class="card pad c12 gt-card">
+    <div class="section-title"><span>Totals of the ${list.length} Grand Houses</span><em>${m ? esc(m.ev.title) : 'all events so far'} · confirmed payments</em></div>
+    <div class="gt-cols" style="--n:${list.length}">${list.map(g => `<button class="gt-col" style="--acc:${g.accent}" onclick="${m ? `S.view==='ledger'?ledgerJump('${g.id}'):jumpToLineage('${g.id}')` : `go('lineage')`}">
+      <span class="gt-name">${esc(g.name)}</span><b>${fmt(g.collected)}</b>
+      ${m ? `<small>of ${fmt(g.target)}</small><i class="gt-bar"><i style="width:${g.pct}%"></i></i><small>${g.pct}% · ${g.paid} of ${g.counting} houses paid</small>` : ''}</button>`).join('')}</div>
+    <div class="gt-total"><span>All ${list.length} Grand Houses together</span><b>${fmt(total)}</b></div></section>`;
+}
 
 function kpi(icon, label, value, sub, onclick) {
   const ic = { confirm: ICONS.confirm, members: ICONS.members, ok: '<path d="M20 6L9 17l-5-5"/>', today: '<path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/>' }[icon];
@@ -345,6 +348,7 @@ function clanDashboard(el) {
         return `<div class="ig-g" onclick="jumpToLineage('${g.id}')" title="${esc(g.name)}: ${n} of ${gh.length} houses have registered members"><div class="ig-gring" style="--p:${pct};--c:${g.accent || '#F4A91E'}"><b>${pct}%</b></div><span>${esc(g.name)}</span><small>${n}/${gh.length} houses</small></div>`; }).join('')}</div>
     </div>
 
+    ${grandColumns(null)}
     ${starSpotlight()}
     ${today.length ? `<div class="c12 cel-today reveal">${today.map(d => todayCard(d)).join('')}</div>` : ''}
     ${familyDatesCard()}

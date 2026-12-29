@@ -18,8 +18,19 @@ function payCardHTML(a, compact) {
     <div class="pay-acc-h"><i>${k[0]}</i><div><b>${esc(a.label)}</b><small>${k[1]}${a.region_code ? ' · ' + esc(region(a.region_code).name) : ' · All countries'}${a.event_id ? ' · ' + esc(eventById(a.event_id)?.title || 'this event') : ''}${a.active ? '' : ' · hidden'}</small></div>
       ${payCanEdit(a) && !compact ? `<button class="btn btn-ghost xs" onclick="payAccountForm('${a.id}')">Edit</button>` : ''}</div>
     <dl class="pay-dl">${payFields(a).map(([l, v]) => `<dt>${l}</dt><dd><span>${esc(v)}</span>${/number|code|swift|reference|phone/i.test(l) ? `<button class="copy" title="Copy" onclick="copyOut(${esc(JSON.stringify(String(v)))}, '${l} copied.')">⧉</button>` : ''}</dd>`).join('')}</dl>
-    ${a.instructions ? `<p class="pay-note">${linkify(a.instructions)}</p>` : ''}
+    ${!a.instructions ? '' : a.instructions.length > 160 ? `<details class="pay-more"><summary>Instructions</summary><p class="pay-note">${linkify(a.instructions)}</p></details>` : `<p class="pay-note">${linkify(a.instructions)}</p>`}
+    ${a.active && !compact ? `<div class="pay-share"><button class="btn btn-wa xs" onclick="cardToWhatsApp(payShareCard('${a.id}'))" title="Send this card as a picture on WhatsApp">${WA_ICON} WhatsApp</button>${navigator.canShare && !hasDesktop ? `<button class="btn btn-gold xs" onclick="shareCard(payShareCard('${a.id}'))">Share</button>` : ''}<button class="btn btn-ghost xs" onclick="saveCard(payShareCard('${a.id}'))">Save picture</button><button class="btn btn-ghost xs" onclick="copyOut(payShareCard('${a.id}').text())">Copy text</button></div>` : ''}
   </div>`;
+}
+// One account as a picture card to share; it grows with the instructions so nothing is cut off
+function payShareCard(id) {
+  const a = D().payAccounts.find(x => x.id === id), ev = a.event_id ? eventById(a.event_id) : null, k = PAY_KINDS[a.kind] || PAY_KINDS.other;
+  return { id: 'banking-' + String(a.label).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), title: a.label, text: () => payText(ev, [a]),
+    html: () => cardShell('Banking details', a.label, `
+      <div style="display:flex;align-items:center;gap:8px;${cs.mute}margin-bottom:12px;">${a.region_code ? cardFlag(a.region_code) : ''}<span>${k[1]} · ${a.region_code ? esc(region(a.region_code).name) : 'All countries'}${ev ? ' · ' + esc(ev.title) : ''}</span></div>
+      ${payFields(a).map(([l, v]) => `<div style="padding:9px 0;border-bottom:1px solid rgba(255,255,255,.1);"><div style="${cs.tiny}">${esc(l)}</div><div style="font-weight:800;font-size:18px;line-height:1.35;word-break:break-word;${/number|code|swift|phone/i.test(l) ? "font-family:'JetBrains Mono',monospace;color:#F4C66A;" : ''}">${esc(v)}</div></div>`).join('')}
+      ${a.instructions ? `<div style="margin-top:14px;font-size:13px;line-height:1.5;">${esc(a.instructions).replace(/\n/g, '<br>')}</div>` : ''}
+      <div style="margin-top:14px;${cs.mute}">After paying, record it on the portal with your proof of payment.</div>`, true) };
 }
 function payText(ev, list) {
   return [`*💳 How to pay${ev ? ' · ' + ev.title : ''}*`, `_Thatha Descendants · published by the administrators_`, '',

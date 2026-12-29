@@ -28,6 +28,7 @@ VIEW_RENDER.ledger = (el) => {
     <div class="head-actions">${eventPicker('Event')}${can.submit(ev) ? '<button class="btn btn-gold shine" onclick="paymentForm()">+ Record payment</button>' : ''}</div>
   </div>
   ${sealedBanner(ev)}
+  ${grandColumns(m)}
   ${exemptBanner(ev, { empty: true })}
   <div class="toolbar">
     <div class="seg">${filters.map(([k, l, n]) => `<button class="${F === k ? 'on' : ''}" onclick="S.ledgerFilter='${k}';renderView()">${l}${n != null ? `<em>${n}</em>` : ''}</button>`).join('')}</div>

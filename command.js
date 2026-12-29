@@ -10,7 +10,7 @@ function searchIndex() {
   const out = [], d = D();
   const add = (group, title, sub, run, icon, words = '', obj = null) => out.push({ group, title, sub, run, icon, extra: obj, hay: (title + ' ' + sub + ' ' + words).toLowerCase() });
   // Pages & settings
-  navVisible().filter(n => n.id).forEach(n => add('Pages', n.id === 'console' && !can.super() ? n.label4 : n.label, 'Go to page', () => go(n.id), n.id));
+  navVisible().filter(n => n.id).forEach(n => add('Pages', navLabel(n), 'Go to page', () => go(n.id), n.id));
   SETTINGS_TABS.forEach(([k, l, ic, d2]) => add('Settings', l, d2, () => openSettings(k), ic, 'settings profile account'));
   // Actions
   const ev = currentEvent();

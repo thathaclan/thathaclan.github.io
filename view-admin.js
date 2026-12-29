@@ -392,23 +392,26 @@ const MM_WIRE = {
 
 // ---------------- Super console ----------------
 VIEW_RENDER.console = (el) => {
-  const tabs = [['houses', 'Houses & Lineages'], ['audit', 'Audit Trail'], ['data', 'Data & Backups']];
+  // Country administrators see the same houses, to add family members and correct spelling in the tree; nothing else
+  const tabs = [['houses', 'Houses & Lineages']];
+  if (can.clan()) tabs.push(['audit', 'Audit Trail'], ['data', 'Data & Backups']);
   if (can.super()) tabs.push(['settings', 'Settings & Connection']);
   const tab = tabs.some(t => t[0] === S.consoleTab) ? S.consoleTab : 'houses';
   el.innerHTML = `
   <div class="view-head">
-    <div><div class="eyebrow">${can.super() ? '⚡ Super User · Vuselelo Dube engineering access' : 'Clan Administrator'}</div><h1 class="h-display">${can.super() ? 'Super Console' : 'Clan Administration'}</h1>
-      <p class="sub">${can.super() ? 'Full control: lineage structure, roles at every level, unsealing (with a logged reason), connection settings and data. Every change is written to the permanent audit trail.' : 'Manage the lineage structure and review the audit trail.'}</p></div>
+    <div><div class="eyebrow">${can.super() ? '⚡ Super User · Vuselelo Dube engineering access' : can.clan() ? 'Clan Administrator' : 'Country Administrator'}</div><h1 class="h-display">${can.super() || !can.clan() ? 'Super Console' : 'Clan Administration'}</h1>
+      <p class="sub">${can.super() ? 'Full control: lineage structure, roles at every level, unsealing (with a logged reason), connection settings and data. Every change is written to the permanent audit trail.' : can.clan() ? 'Manage the lineage structure and review the audit trail.' : 'Open a house to add family members or correct spelling. Correcting a house founder also corrects the house name everywhere.'}</p></div>
   </div>
   <div class="toolbar"><div class="seg">${tabs.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="S.consoleTab='${k}';renderView()">${l}</button>`).join('')}</div></div>
   <div id="console-body"></div>`;
   ({ houses: consoleHouses, audit: consoleAudit, data: consoleData, settings: consoleSettings })[tab]($('#console-body', el));
 };
 function consoleHouses(el) {
-  el.innerHTML = `<div class="head-actions" style="margin-bottom:14px"><button class="btn btn-gold sm" onclick="grandForm()">+ Grand House</button><button class="btn btn-ghost sm" onclick="childForm()">+ Children House</button></div>
+  const clan = can.clan();
+  el.innerHTML = `${clan ? '<div class="head-actions" style="margin-bottom:14px"><button class="btn btn-gold sm" onclick="grandForm()">+ Grand House</button><button class="btn btn-ghost sm" onclick="childForm()">+ Children House</button></div>' : ''}
   <div class="events-grid">${D().grand.map(g => `<div class="ev" style="--acc:${g.accent}">
-    <div style="display:flex;align-items:center;gap:10px"><span class="dot" style="background:${g.accent};color:${g.accent};width:14px;height:14px"></span><h3 style="margin:0;flex:1">${esc(g.name)}</h3><button class="btn btn-ghost xs" onclick="grandForm('${g.id}')">Edit</button></div>
-    <div class="pay-list" style="margin-top:12px">${D().houses.filter(h => h.grand_house_id === g.id).sort((a, b) => a.sort - b.sort).map(h => `<div class="pay" style="grid-template-columns:1fr auto" onclick="childForm('${h.id}')"><div><div class="who">${esc(h.name)}${h.archived ? ' <span class="chip bad">archived</span>' : ''}</div><div class="meta">${D().people.filter(p => p.child_house_id === h.id).length} people · ${D().members.filter(x => x.child_house_id === h.id).length} members · id ${esc(h.id)}</div></div><span class="t-gold">Edit</span></div>`).join('')}</div>
+    <div style="display:flex;align-items:center;gap:10px"><span class="dot" style="background:${g.accent};color:${g.accent};width:14px;height:14px"></span><h3 style="margin:0;flex:1">${esc(g.name)}</h3>${clan ? `<button class="btn btn-ghost xs" onclick="grandForm('${g.id}')">Edit</button>` : ''}</div>
+    <div class="pay-list" style="margin-top:12px">${D().houses.filter(h => h.grand_house_id === g.id && (clan || !h.archived)).sort((a, b) => a.sort - b.sort).map(h => `<div class="pay" style="grid-template-columns:1fr auto" onclick="${clan ? 'childForm' : 'openHouseTree'}('${h.id}')"><div><div class="who">${esc(h.name)}${h.archived ? ' <span class="chip bad">archived</span>' : ''}</div><div class="meta">${D().people.filter(p => p.child_house_id === h.id).length} people · ${D().members.filter(x => x.child_house_id === h.id).length} members · id ${esc(h.id)}</div></div><span class="t-gold">${clan ? 'Edit' : 'Open'}</span></div>`).join('')}</div>
   </div>`).join('')}</div>`;
 }
 function grandForm(id) {

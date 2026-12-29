@@ -58,8 +58,8 @@ function cardList(rows, color) {
 }
 const cardFlag = (code) => FLAG_FILE[code] ? `<img src="${FLAG_FILE[code]}.svg" width="24" height="16" style="width:24px;height:16px;border-radius:2px;display:inline-block;">` : '<span style="font-size:15px;">🌍</span>';
 const cardEmpty = (i, t) => `<div style="text-align:center;padding:50px 20px;"><div style="font-size:46px;">${i}</div><div style="font-size:15px;font-weight:700;margin-top:12px;">${esc(t)}</div></div>`;
-function cardShell(kicker, title, body) {
-  return `<div class="share-card" style="width:${CARD_W}px;height:${CARD_H}px;overflow:hidden;box-sizing:border-box;padding:28px 30px 22px;background:radial-gradient(circle at 85% 0%,rgba(244,169,30,.22),transparent 45%),linear-gradient(160deg,#0B3B36,#03120F);color:#fff;font-family:Outfit,system-ui,sans-serif;display:flex;flex-direction:column;border-radius:0;">
+function cardShell(kicker, title, body, grow) {
+  return `<div class="share-card" style="width:${CARD_W}px;${grow ? 'min-height:420px' : `height:${CARD_H}px;overflow:hidden`};box-sizing:border-box;padding:28px 30px 22px;background:radial-gradient(circle at 85% 0%,rgba(244,169,30,.22),transparent 45%),linear-gradient(160deg,#0B3B36,#03120F);color:#fff;font-family:Outfit,system-ui,sans-serif;display:flex;flex-direction:column;border-radius:0;">
     <div style="display:flex;align-items:center;gap:12px;"><img data-card-logo style="height:40px;width:auto;"/><div><div style="font-family:Cinzel,serif;font-weight:800;font-size:12.5px;letter-spacing:.08em;color:#F4C66A;">THATHA DESCENDANTS</div><div style="${cs.tiny}">Charles Thatha Ncube family</div></div></div>
     <div style="margin-top:18px;${cs.label}">${esc(kicker)}</div>
     <div style="font-family:Cinzel,serif;font-size:${title.length > 34 ? 20 : 24}px;font-weight:800;line-height:1.15;margin-bottom:14px;">${esc(title)}</div>
@@ -89,7 +89,7 @@ addEventListener('resize', () => { if (S.view === 'reports' && S.reportTab === '
 async function cardCanvas(i) {
   if (!window.html2canvas) await loadVendor('html2canvas.min.js');
   const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-10000px;top:0;';
-  host.innerHTML = S.cardList[i].html(); document.body.appendChild(host);
+  host.innerHTML = cardAt(i).html(); document.body.appendChild(host);
   const src = await logoDataUrl(); host.querySelectorAll('[data-card-logo]').forEach(im => im.src = src);
   await Promise.all([...host.querySelectorAll('img')].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
   // Pictures of flags are drawn into plain images first, so the saved card shows them whole
@@ -99,7 +99,9 @@ async function cardCanvas(i) {
   }));
   try { return await html2canvas(host.firstElementChild, { scale: 2, backgroundColor: '#03120F' }); } finally { host.remove(); }
 }
-const cardName = (i) => `Thatha-${S.cardList[i].id}-${today()}.png`;
+// A card is named by its place in the gallery, or passed in directly (banking details)
+const cardAt = (i) => typeof i === 'object' ? i : S.cardList[i];
+const cardName = (i) => `Thatha-${cardAt(i).id}-${today()}.png`;
 async function saveCard(i) {
   toast('Preparing picture…');
   const url = (await cardCanvas(i)).toDataURL('image/png');
@@ -111,7 +113,7 @@ async function shareCard(i) {
   try {
     const blob = await new Promise(r => cardCanvas(i).then(c => c.toBlob(r, 'image/png')));
     const file = new File([blob], cardName(i), { type: 'image/png' });
-    if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file], text: S.cardList[i].text() });
+    if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file], text: cardAt(i).text() });
     else saveCard(i);
   } catch (e) { if (e?.name !== 'AbortError') saveCard(i); }
 }
@@ -119,7 +121,7 @@ async function shareCard(i) {
 // Straight to WhatsApp with the picture itself
 const WA_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm0 18.2a8.2 8.2 0 01-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1112 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.7 6.7 0 01-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 00-.7.3 3 3 0 00-.9 2.2 5.2 5.2 0 001.1 2.7 11.8 11.8 0 004.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 001.8-1.2 2.2 2.2 0 00.1-1.2c0-.1-.2-.2-.5-.3z"/></svg>';
 async function cardToWhatsApp(i) {
-  const c = S.cardList[i];
+  const c = cardAt(i);
   toast('Preparing the picture for WhatsApp…');
   const canvas = await cardCanvas(i);
   const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));

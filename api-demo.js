@@ -368,7 +368,7 @@ function createDemoApi() {
     async savePerson(p) {
       const a = approved(); if (!a) fail('Not authorised.');
       const house = p.child_house_id;
-      if (!(hasRank('clan_admin') || house === a.child_house_id)) fail('You can only edit the family tree of your own house.');
+      if (!(hasRank('country_admin') || house === a.child_house_id)) fail('You can only edit the family tree of your own house.');
       if (p.parent_id) { const par = db.people.find(x => x.id === p.parent_id); if (!par || par.child_house_id !== house) fail('A parent must belong to the same Children House.'); if (par.id === p.id) fail('A person cannot be their own parent.'); }
       if (p.death_date && p.birth_date && p.death_date < p.birth_date) fail('Date of death cannot be before date of birth.');
       if (p.burial_date && ((p.death_date && p.burial_date < p.death_date) || (p.birth_date && p.burial_date < p.birth_date))) fail('The burial date cannot be before the date of passing.');

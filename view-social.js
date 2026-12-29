@@ -452,16 +452,8 @@ VIEW_RENDER.board = (el) => {
   const online = approved.filter(m => isOnline(m.id)), contacts = [...online, ...approved.filter(m => !isOnline(m.id)).sort((a, b) => String(lastSeenOf(b.id) || '').localeCompare(String(lastSeenOf(a.id) || '')))].slice(0, 14);
   const photos = (D().media || []).filter(x => x.kind === 'photo').slice(0, 10);
   const today = familyDates(0), soon = familyDates(7).filter(d => d.inDays > 0).slice(0, 4);
-  const un = unreadMessages();
-  const sc = (icon, label, run, badge) => `<button class="fb-sc" onclick="${run}"><i>${icon}</i><span>${label}</span>${badge ? `<em>${badge}</em>` : ''}</button>`;
   el.innerHTML = `
   <div class="fb-wall">
-    <aside class="fb-left">
-      <button class="fb-sc me" onclick="openProfile()">${memberAvatar(meId(), 'sm')}<span>${esc(memberName(meId()))}</span></button>
-      ${sc('💬', 'Messages', 'openInbox()', un)}${sc('📊', 'Dashboard', "go('dashboard')")}${sc('🏆', 'Family Champions', "go('champions')")}${sc('🎂', 'Birthdays &amp; Remembrance', "go('celebrate')")}
-      ${sc('🌳', 'Family Tree', "go('lineage')")}${sc('📅', 'Events', "go('events')")}${sc('🏦', 'Banking Details', "go('banking')")}${sc('🖼️', 'Share cards', "S.reportTab='cards';go('reports')")}
-      ${sc('✉️', 'Message the administrators', 'messageAdmins()')}
-    </aside>
     <div class="fb-feed">
       ${photos.length ? `<div class="fb-stories">${photos.map(x => `<button class="fb-story" onclick="openProfile('${x.owner_id}');S.profTab='gallery'"><span class="fb-story-img" data-img="${esc(x.ref)}"></span>${memberAvatar(x.owner_id, 'xs')}<b>${esc(firstOf(x.owner_id))}</b></button>`).join('')}</div>` : ''}
       <div class="card composer fb-cmp">

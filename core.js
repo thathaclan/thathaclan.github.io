@@ -82,7 +82,7 @@ const can = {
   reviewScope: (c) => { const r = S.me?.role; return r === 'super_user' || r === 'clan_admin' || (r === 'country_admin' && S.me.admin_region === c.region_code); },
   editContribution: (c) => eventById(c.event_id)?.status !== 'sealed' && c.status === 'submitted' && (c.submitted_by === S.me?.id || can.clan()),
   withdraw: (c) => eventById(c.event_id)?.status !== 'sealed' && ((c.submitted_by === S.me?.id && c.status === 'submitted') || can.clan()),
-  editTree: (houseId) => can.clan() || (can.rank() >= 1 && S.me.child_house_id === houseId),
+  editTree: (houseId) => can.countryAdmin() || (can.rank() >= 1 && S.me.child_house_id === houseId),
   deletePerson: (p) => can.clan() || (can.rep() && S.me.child_house_id === p.child_house_id && !p.is_house_founder),
   manageMember: (t) => {
     if (!S.me || S.me.status !== 'approved' || !t) return false;

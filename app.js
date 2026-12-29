@@ -31,6 +31,8 @@ const ICONS = {
   help: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
 };
+// The colourful icons of the left menu
+const NAV_ICONS = { board: '🏠', dashboard: '📊', inbox: '💬', champions: '🏆', events: '📅', lineage: '🌳', celebrate: '🎂', ledger: '💰', banking: '🏦', reports: '📈', confirm: '✅', members: '👥', console: '⚡', settings: '⚙️' };
 const NAV = [
   { sec: 'Clan' },
   { id: 'board', label: 'Family Wall', min: 1 },
@@ -46,7 +48,7 @@ const NAV = [
   { sec: 'Administration', min: 2 },
   { id: 'confirm', label: 'Confirm Payments', min: 3 },
   { id: 'members', label: 'Members & Approvals', min: 2 },
-  { id: 'console', label: 'Super Console', min: 4, label4: 'Clan Administration' },
+  { id: 'console', label: 'Super Console', min: 3, label4: 'Clan Administration' },
   { sec: 'You' },
   { id: 'settings', label: 'Settings', min: 1 }
 ];
@@ -286,6 +288,7 @@ function renderPending(a) {
 }
 
 // ---------------- Navigation & chrome ----------------
+const navLabel = (n) => n.id === 'console' && can.rank() === 4 ? n.label4 : n.label;
 function navVisible() { return NAV.filter(n => (n.min || 0) <= can.rank()); }
 function renderChrome() {
   const me = S.me;
@@ -302,7 +305,7 @@ function renderChrome() {
   const badges = { confirm: queue, members: approvals, inbox: typeof unreadMessages === 'function' ? unreadMessages() : 0 };
   const nav = $('#nav');
   nav.innerHTML = '<div id="nav-glider"></div>' + navVisible().map(n => n.sec ? `<div class="nav-sec">${n.sec}</div>` :
-    `<button class="nav-item ${S.view === n.id ? 'active' : ''}" data-view="${n.id}" title="${esc(n.label)}"><svg viewBox="0 0 24 24">${ICONS[n.id]}</svg><span>${esc(n.id === 'console' && !can.super() ? n.label4 : n.label)}</span>${badges[n.id] ? `<em class="alert">${badges[n.id]}</em>` : ''}</button>`).join('');
+    `<button class="nav-item ${S.view === n.id ? 'active' : ''}" data-view="${n.id}" title="${esc(n.label)}"><i class="nav-ico" aria-hidden="true">${NAV_ICONS[n.id]}</i><span>${esc(navLabel(n))}</span>${badges[n.id] ? `<em class="alert">${badges[n.id]}</em>` : ''}</button>`).join('');
   $$('.nav-item', nav).forEach(b => b.onclick = () => go(b.dataset.view));
   placeGlider();
   // Bottom nav (phones)
@@ -370,7 +373,7 @@ function renderUserMenu() {
     <div class="um-themes">${THEMES.map(([k, l, c]) => `<button title="${l}" class="${theme === k ? 'on' : ''}" onclick="setTheme('${k}')"><i class="${c}"></i></button>`).join('')}</div>
     <div class="um-sec">
       ${can.rank() >= 2 ? item('members', 'Members &amp; approvals', "go('members')") : ''}
-      ${can.clan() ? item('console', can.super() ? 'Super Console' : 'Clan Administration', "go('console')") : ''}
+      ${can.countryAdmin() ? item('console', can.rank() === 4 ? 'Clan Administration' : 'Super Console', "go('console')") : ''}
       ${item('help', 'Help &amp; about', 'showHelp()')}
     </div>
     <div class="um-sec">
