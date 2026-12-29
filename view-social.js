@@ -482,7 +482,7 @@ VIEW_RENDER.board = (el) => {
       ${familyStar() ? `<div class="fb-box"><h4>👑 Star of the Family</h4><button class="fb-row" onclick="openProfile('${familyStar().member_id}')">${memberAvatar(familyStar().member_id, 'sm')}<span><b>${esc(memberName(familyStar().member_id))}</b><small>${familyStar().points.toLocaleString('en-ZA')} points</small></span></button></div>` : ''}
       <div class="fb-box"><h4>Family members<em>${online.length ? online.length + ' online' : ''}</em></h4>
         ${contacts.map(m => `<button class="fb-row contact" onclick="openChat('${m.id}')">${avatarP(m.id, 'sm')}<span><b>${esc(m.full_name)}</b><small>${esc(lastSeenText(m.id))}</small></span></button>`).join('') || '<div class="t-muted" style="font-size:12.5px">Family members will appear here.</div>'}
-        <button class="link-btn" onclick="openInbox()" style="margin-top:6px">All messages →</button></div>
+        <button class="link-btn" onclick="openInbox()" style="margin-top:6px">All messages →</button><button class="link-btn" onclick="messageAdmins()" style="margin-top:6px">✉️ Message the administrators</button></div>
     </aside>
   </div>`;
   hydrateImages(el); wirePosts(el); renderPollEditor(); renderFeeling();

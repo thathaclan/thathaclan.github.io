@@ -44,7 +44,7 @@ VIEW_RENDER.ledger = (el) => {
         <div class="lin-right"><div class="lin-prog"><div><i style="width:${g.pct}%"></i></div><span>${g.paid}/${g.counting} houses paid · ${g.pct}%</span></div>
           <div class="lin-sub"><span>Branch subtotal</span><b>${fmt(g.collected)}</b></div></div>
       </div>
-      <div class="lin-body">${hs.map(h => houseCard(h, m, ev)).join('') || '<div class="empty" style="grid-column:1/-1">No houses match the current filter.</div>'}</div>
+      <div class="lin-body">${hs.map(h => houseCard(h, m, ev)).join('') || '<div class="empty" style="grid-column:1/-1">No houses match the current filter.</div>'}${can.editHouses() ? `<button class="btn btn-ghost sm house-add" style="grid-column:1/-1" onclick="childForm(null,'${g.id}')">+ Add house to ${esc(g.name)}</button>` : ''}</div>
     </div>`;
   }).join('') || '<div class="empty">Nothing matches your search.</div>'}</div>`;
   if (S.flashHouse) { const c = document.getElementById('hcard-' + S.flashHouse); if (c) { c.classList.add('flash'); setTimeout(() => c.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); } S.flashHouse = null; }
@@ -67,6 +67,7 @@ function houseCard(h, m, ev) {
     <div class="hc-actions">
       ${open && can.submit(ev) ? `<button class="btn btn-gold sm" onclick="paymentForm({child_house_id:'${h.id}'})">+ Payment</button>` : ''}
       <button class="btn btn-ghost sm" onclick="openHouseTree('${h.id}')">Family tree</button>
+      ${can.editTree(h.id) ? `<button class="btn btn-ghost sm" onclick="addPerson('${h.id}')">+ Person</button>` : ''}${can.editHouses() ? `<button class="btn btn-ghost sm" onclick="childForm('${h.id}')">Edit house</button>` : ''}
       ${open && can.manageEvents() ? `<button class="btn btn-ghost sm" onclick="toggleExempt('${ev.id}','${h.id}',${b.exempt})">${b.exempt ? 'Remove exemption' : 'Exempt'}</button>` : ''}
     </div>
   </div>`;

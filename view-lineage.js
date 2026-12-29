@@ -5,14 +5,14 @@ VIEW_RENDER.lineage = (el) => {
   if (S.houseTree && house(S.houseTree)) return renderHouseTree(el, S.houseTree);
   S.houseTree = null;
   const ev = currentEvent();
-  const m = ev ? eventMetrics(ev.id) : null;
+  const m = ev ? eventMetrics(ev.id) : null, admin = can.editHouses();
   const people = D().people;
   const deceased = people.filter(p => p.is_deceased).length;
   el.innerHTML = `
   <div class="view-head">
     <div><div class="eyebrow">Lineage Architecture</div><h1 class="h-display">The Charles Thatha Ncube Family Tree</h1>
       <p class="sub">Seven Founding Grand Houses from Julia to Nyasha and every Children House beneath them. Click a Grand House to see its houses, or a Children House to open its family tree and add people.</p></div>
-    <div class="head-actions">${eventPicker('Status for')}<button class="btn btn-ghost sm" onclick="treeCSV()">Family tree CSV</button></div>
+    <div class="head-actions">${admin ? '<button class="btn btn-gold sm" onclick="addPerson()">+ Add person</button><button class="btn btn-ghost sm" onclick="childForm()">+ Add house</button>' : S.me.child_house_id ? '<button class="btn btn-gold sm" onclick="addPerson(S.me.child_house_id)">+ Add person to my house</button>' : ''}${eventPicker('Status for')}<button class="btn btn-ghost sm" onclick="treeCSV()">Family tree CSV</button></div>
   </div>
   <div class="ft-stats" style="margin-bottom:18px">
     <div class="ft-stat"><b>${D().grand.length}</b><span>Grand Houses</span></div>
@@ -44,7 +44,7 @@ VIEW_RENDER.lineage = (el) => {
           const dead = hp.filter(p => p.is_deceased).length;
           return `<div class="kid ${['full', 'part', 'exempt'].includes(st) ? st : ''}" data-h="${h.id}" style="animation-delay:${200 + i * 35 + k * 15}ms" onclick="openHouseTree('${h.id}')" title="Open ${esc(h.name)} family tree">
             <i class="kd"></i><span>${esc(h.name.replace(/\s*House$/i, ''))}</span><em>${hp.length > 1 ? hp.length : ''}${dead ? '🕯️' : ''}</em></div>`;
-        }).join('')}</div>
+        }).join('')}${admin ? `<button class="kid-add" onclick="childForm(null,'${g.id}')">+ Add house</button>` : ''}</div>
       </div>`;
     }).join('')}</div>
   </div>`;
@@ -97,14 +97,30 @@ function focusBranch(id) {
   $$('g.branch', svg).forEach(g => g.classList.toggle('hot', g.dataset.branch === id));
   $$('.gnode-col').forEach(c => c.classList.toggle('hot', c.dataset.col === id));
 }
+// The same quick buttons under every house, wherever houses are listed
+function houseActs(hid) {
+  const b = (label, run, cls = 'btn-ghost') => `<button class="btn ${cls} xs" onclick="event.stopPropagation();${run}">${label}</button>`;
+  return `<div class="house-acts">${can.editTree(hid) ? b('+ Add person', `addPerson('${hid}')`, 'btn-gold') : ''}${b('Open tree', `openHouseTree('${hid}')`)}${can.editHouses() ? b('Edit', `childForm('${hid}')`) : ''}</div>`;
+}
+// Add someone to a house (asked first when not given); they start as a child of the house founder, which can be changed
+function addPerson(hid) {
+  if (hid) return personForm({ child_house_id: hid, parent_id: D().people.find(p => p.child_house_id === hid && p.is_house_founder)?.id || null });
+  const m = openModal(`<h3>Add a family member</h3><p class="mdesc">Which house do they belong to?</p>
+    <div class="form-grid" style="margin-top:14px"><label class="field full"><span>Children House</span><select name="hid">${houseOptions('', { emptyLabel: 'Select house…' })}</select></label></div>
+    <div class="modal-actions"><button class="btn btn-ghost" data-x>Cancel</button><button class="btn btn-gold" data-ok>Continue</button></div>`);
+  m.querySelector('[data-x]').onclick = () => closeModal(m);
+  m.querySelector('[data-ok]').onclick = () => { const v = m.querySelector('[name=hid]').value; if (!v) return toast('Choose the house.', true); closeModal(m); addPerson(v); };
+}
 // A Grand House on the tree: its Children Houses, each one opens its family tree
 function grandHouseModal(gid) {
   const g = D().grand.find(x => x.id === gid); if (!g) return;
   const m = openModal(`<h3>${esc(g.name)} Grand House</h3><p class="mdesc">Choose a house to open its family tree. You can add people there if you belong to that house or are an administrator.</p>
     <div class="pay-list" style="margin-top:12px">${housesOf(gid).map(h => { const n = D().people.filter(p => p.child_house_id === h.id).length;
-      return `<div class="pay" style="grid-template-columns:1fr auto" data-house="${h.id}"><div><div class="who">${esc(h.name)}</div><div class="meta">${n} ${n === 1 ? 'person' : 'people'} in the tree</div></div><span class="t-gold">Open tree</span></div>`; }).join('') || '<div class="empty">No houses here yet.</div>'}</div>
-    <div class="modal-actions"><button class="btn btn-ghost" data-x>Close</button></div>`);
+      return `<div class="pay house-row" data-house="${h.id}"><div><div class="who">${esc(h.name)}</div><div class="meta">${n} ${n === 1 ? 'person' : 'people'} in the tree</div></div>${can.editTree(h.id) ? houseActs(h.id) : '<span class="t-gold">Open tree</span>'}</div>`; }).join('') || '<div class="empty">No houses here yet.</div>'}</div>
+    <div class="modal-actions">${can.editHouses() ? '<button class="btn btn-gold" data-addh style="margin-right:auto">+ Add house</button>' : ''}<button class="btn btn-ghost" data-x>Close</button></div>`);
   m.querySelector('[data-x]').onclick = () => closeModal(m);
+  m.querySelector('[data-addh]')?.addEventListener('click', () => { closeModal(m); childForm(null, gid); });
+  m.querySelectorAll('.house-acts button').forEach(b => b.addEventListener('click', () => closeModal(m)));
   m.querySelectorAll('[data-house]').forEach(b => b.onclick = () => { closeModal(m); openHouseTree(b.dataset.house); });
 }
 function openHouseTree(hid) { S.houseTree = hid; if (S.view === 'lineage') { renderView(); $('#main').scrollTop = 0; } else go('lineage'); }
@@ -130,7 +146,8 @@ function renderHouseTree(el, hid) {
       <h1 class="h-display">${esc(h.name)} · Family Tree</h1>
       <p class="sub">${edit ? 'You can add relatives, record births, mark loved ones who have passed away and add dates. Changes are logged.' : 'Only members of this house and administrators can edit this tree.'}</p></div>
     <div class="head-actions">
-      ${edit ? `<button class="btn btn-gold shine" onclick="personForm({child_house_id:'${hid}'})">+ Add person</button>` : ''}
+      ${edit ? `<button class="btn btn-gold shine" onclick="addPerson('${hid}')">+ Add person</button>` : ''}
+      ${can.editHouses() ? `<button class="btn btn-ghost" onclick="childForm('${hid}')">Edit house</button><button class="btn btn-ghost" onclick="childForm(null,'${h.grand_house_id}')">+ Add house</button>` : ''}
       <button class="btn btn-ghost" onclick="jumpToHouse('${hid}')">House contributions</button>
       <button class="btn btn-ghost" onclick="openWhatsApp(summaryText('house',{house:'${hid}'}))">Share statement</button>
     </div>

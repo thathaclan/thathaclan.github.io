@@ -1,14 +1,17 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.7.8",
-  "released": "2026-12-29T18:08:49.764Z",
+  "version": "2.7.9",
+  "released": "2026-12-29T18:17:48.622Z",
   "notes": [
-    "Family Tree: clicking a Grand House now shows its houses, and choosing one opens its family tree where you can add people. It used to jump to Contributions"
+    "Country administrators can now add houses and correct their names, as well as adding and editing people. Moving, archiving or removing a house stays with Clan Administrators",
+    "Add house, Add person, Open tree and Edit buttons are now under every house in the Super Console and in the Grand House windows on the Family Tree, with matching buttons in Contributions and on each house's page",
+    "A new person starts as a child of the house founder; change the parent if needed",
+    "Message the administrators is back on the Family Wall on computers"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.7.8.exe",
-    "sha256": "6759f227dbc4245229c91b9470d9f2f1431db562217fa3f632392b67781b239a",
-    "size": 1165966,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.7.9.exe",
+    "sha256": "745b6b7dfce1cc2135a02f573ad5190125550e71274efe8082ef80379beadfd0",
+    "size": 1166695,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },

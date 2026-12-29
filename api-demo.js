@@ -574,8 +574,10 @@ function createDemoApi() {
       audit('grand_houses.' + (i >= 0 ? 'update' : 'insert'), 'grand_houses', g.id, g); save();
     },
     async saveChildHouse(h) {
-      if (!hasRank('clan_admin')) fail('Not authorised.');
-      const i = db.houses.findIndex(x => x.id === h.id); const beforeName = i >= 0 ? db.houses[i].name : null;
+      if (!hasRank('country_admin')) fail('Not authorised.');
+      const i = db.houses.findIndex(x => x.id === h.id);
+      if (i >= 0 && !hasRank('clan_admin') && (h.grand_house_id !== db.houses[i].grand_house_id || !!h.archived !== !!db.houses[i].archived)) fail('Only a Clan Administrator can move or archive a house.');
+      const beforeName = i >= 0 ? db.houses[i].name : null;
       if (i >= 0) db.houses[i] = { ...db.houses[i], ...h };
       else {
         db.houses.push({ archived: false, sort: db.houses.filter(x => x.grand_house_id === h.grand_house_id).length + 1, ...h });

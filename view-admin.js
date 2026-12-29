@@ -400,7 +400,7 @@ VIEW_RENDER.console = (el) => {
   el.innerHTML = `
   <div class="view-head">
     <div><div class="eyebrow">${can.super() ? '⚡ Super User · Vuselelo Dube engineering access' : can.clan() ? 'Clan Administrator' : 'Country Administrator'}</div><h1 class="h-display">${can.super() || !can.clan() ? 'Super Console' : 'Clan Administration'}</h1>
-      <p class="sub">${can.super() ? 'Full control: lineage structure, roles at every level, unsealing (with a logged reason), connection settings and data. Every change is written to the permanent audit trail.' : can.clan() ? 'Manage the lineage structure and review the audit trail.' : 'Open a house to add family members or correct spelling. Correcting a house founder also corrects the house name everywhere.'}</p></div>
+      <p class="sub">${can.super() ? 'Full control: lineage structure, roles at every level, unsealing (with a logged reason), connection settings and data. Every change is written to the permanent audit trail.' : can.clan() ? 'Manage the lineage structure and review the audit trail.' : 'Add houses and family members, and correct spelling. Correcting a house name also corrects its founder, and the other way round.'}</p></div>
   </div>
   <div class="toolbar"><div class="seg">${tabs.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="S.consoleTab='${k}';renderView()">${l}</button>`).join('')}</div></div>
   <div id="console-body"></div>`;
@@ -408,10 +408,11 @@ VIEW_RENDER.console = (el) => {
 };
 function consoleHouses(el) {
   const clan = can.clan();
-  el.innerHTML = `${clan ? '<div class="head-actions" style="margin-bottom:14px"><button class="btn btn-gold sm" onclick="grandForm()">+ Grand House</button><button class="btn btn-ghost sm" onclick="childForm()">+ Children House</button></div>' : ''}
+  el.innerHTML = `<div class="head-actions" style="margin-bottom:14px">${clan ? '<button class="btn btn-gold sm" onclick="grandForm()">+ Grand House</button>' : ''}<button class="btn btn-ghost sm" onclick="childForm()">+ Children House</button><button class="btn btn-ghost sm" onclick="addPerson()">+ Add person</button></div>
   <div class="events-grid">${D().grand.map(g => `<div class="ev" style="--acc:${g.accent}">
     <div style="display:flex;align-items:center;gap:10px"><span class="dot" style="background:${g.accent};color:${g.accent};width:14px;height:14px"></span><h3 style="margin:0;flex:1">${esc(g.name)}</h3>${clan ? `<button class="btn btn-ghost xs" onclick="grandForm('${g.id}')">Edit</button>` : ''}</div>
-    <div class="pay-list" style="margin-top:12px">${D().houses.filter(h => h.grand_house_id === g.id && (clan || !h.archived)).sort((a, b) => a.sort - b.sort).map(h => `<div class="pay" style="grid-template-columns:1fr auto" onclick="${clan ? 'childForm' : 'openHouseTree'}('${h.id}')"><div><div class="who">${esc(h.name)}${h.archived ? ' <span class="chip bad">archived</span>' : ''}</div><div class="meta">${D().people.filter(p => p.child_house_id === h.id).length} people · ${D().members.filter(x => x.child_house_id === h.id).length} members · id ${esc(h.id)}</div></div><span class="t-gold">${clan ? 'Edit' : 'Open'}</span></div>`).join('')}</div>
+    <div class="pay-list" style="margin-top:12px">${D().houses.filter(h => h.grand_house_id === g.id && (clan || !h.archived)).sort((a, b) => a.sort - b.sort).map(h => `<div class="pay house-row" onclick="childForm('${h.id}')"><div><div class="who">${esc(h.name)}${h.archived ? ' <span class="chip bad">archived</span>' : ''}</div><div class="meta">${D().people.filter(p => p.child_house_id === h.id).length} people · ${D().members.filter(x => x.child_house_id === h.id).length} members${clan ? ` · id ${esc(h.id)}` : ''}</div></div>${houseActs(h.id)}</div>`).join('')}</div>
+    <button class="btn btn-ghost sm house-add" onclick="childForm(null,'${g.id}')">+ Add house to ${esc(g.name)}</button>
   </div>`).join('')}</div>`;
 }
 function grandForm(id) {
@@ -427,17 +428,20 @@ function grandForm(id) {
     if (await act(() => S.api.saveGrandHouse(row), 'Grand House saved.')) closeModal(m);
   };
 }
-function childForm(id) {
-  const h = D().houses.find(x => x.id === id) || { grand_house_id: D().grand[0]?.id, archived: false };
+function childForm(id, presetGrand) {
+  if (!can.editHouses()) return;
+  // Country administrators name and order houses; moving or archiving one stays with Clan Administrators
+  const clan = can.clan(), h = D().houses.find(x => x.id === id) || { grand_house_id: presetGrand || D().grand[0]?.id, archived: false };
   const m = openModal(`<h3>${id ? 'Edit Children House' : 'New Children House'}</h3><div class="form-grid" style="margin-top:14px">
     <label class="field"><span>Name</span><input name="name" value="${esc(h.name || '')}" placeholder="e.g. Sipho House"></label>
-    <label class="field"><span>Grand House</span><select name="grand_house_id">${D().grand.map(g => `<option value="${g.id}" ${g.id === h.grand_house_id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>
+    <label class="field"><span>Grand House</span><select name="grand_house_id" ${id && !clan ? 'disabled' : ''}>${D().grand.map(g => `<option value="${g.id}" ${g.id === h.grand_house_id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>
     <label class="field"><span>Order</span><input name="sort" type="number" value="${esc(h.sort || '')}"></label>
-    ${id ? `<label class="toggle" style="align-self:end;color:var(--text)"><input type="checkbox" name="archived" ${h.archived ? 'checked' : ''}><span></span> Archived (hidden, history kept)</label>` : ''}</div>
+    ${id && clan ? `<label class="toggle" style="align-self:end;color:var(--text)"><input type="checkbox" name="archived" ${h.archived ? 'checked' : ''}><span></span> Archived (hidden, history kept)</label>` : ''}</div>
     <div class="modal-actions"><button class="btn btn-ghost" data-x>Cancel</button><button class="btn btn-gold" data-ok>Save</button></div>`);
   m.querySelector('[data-x]').onclick = () => closeModal(m);
   m.querySelector('[data-ok]').onclick = async () => {
     const f = formData(m); if (!f.name) return toast('Enter a name.', true);
+    if (id && !clan) { f.grand_house_id = h.grand_house_id; f.archived = h.archived; }
     const name = /house$/i.test(f.name) ? f.name : f.name + ' House';
     const row = { id: id || `${f.grand_house_id}-${name.toLowerCase().replace(/\s*house$/, '').replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36).slice(-4)}`, grand_house_id: f.grand_house_id, name, sort: Number(f.sort) || (D().houses.filter(x => x.grand_house_id === f.grand_house_id).length + 1), archived: !!f.archived };
     if (await act(() => S.api.saveChildHouse(row), 'Children House saved.')) closeModal(m);

@@ -15,6 +15,8 @@ function searchIndex() {
   // Actions
   const ev = currentEvent();
   if (ev && ev.status === 'open') add('Actions', 'Record a payment', `For ${ev.title}`, () => paymentForm(), 'ledger', 'pay contribute add new');
+  if (can.editHouses() || S.me.child_house_id) add('Actions', 'Add a family member', 'Add a person to the family tree', () => addPerson(can.editHouses() ? null : S.me.child_house_id), 'lineage', 'add new person child baby born member tree');
+  if (can.editHouses()) add('Actions', 'Add a house', 'New Children House under a Grand House', () => childForm(), 'lineage', 'add new house children family');
   add('Actions', 'Share cards', 'Picture cards with event progress, who still has to pay, exempt houses and more', () => { S.reportTab = 'cards'; go('reports'); }, 'reports', 'share card picture image whatsapp summary infographic poster');
   add('Actions', 'Where to pay', 'Banking details for every country', () => go('banking'), 'banking', 'bank banking account details pay where to pay eft mobile money cash');
   add('Actions', 'Bank accounts & contacts report', 'Accounts for collecting money and the administrators in each country', () => { S.reportTab = 'paycontacts'; go('reports'); }, 'reports', 'bank account banking details pay payment contacts admin administrator country report');
