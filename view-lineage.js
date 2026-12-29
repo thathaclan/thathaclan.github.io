@@ -11,7 +11,7 @@ VIEW_RENDER.lineage = (el) => {
   el.innerHTML = `
   <div class="view-head">
     <div><div class="eyebrow">Lineage Architecture</div><h1 class="h-display">The Charles Thatha Ncube Family Tree</h1>
-      <p class="sub">Seven Founding Grand Houses from Julia to Nyasha and every Children House beneath them. Hover a Grand House to trace its line; click a Children House to open its full family tree.</p></div>
+      <p class="sub">Seven Founding Grand Houses from Julia to Nyasha and every Children House beneath them. Click a Grand House to see its houses, or a Children House to open its family tree and add people.</p></div>
     <div class="head-actions">${eventPicker('Status for')}<button class="btn btn-ghost sm" onclick="treeCSV()">Family tree CSV</button></div>
   </div>
   <div class="ft-stats" style="margin-bottom:18px">
@@ -31,7 +31,7 @@ VIEW_RENDER.lineage = (el) => {
       const gm = m?.grands.find(x => x.id === g.id);
       const C = 2 * Math.PI * 25, pct = gm?.pct || 0;
       return `<div class="gnode-col" data-col="${g.id}">
-        <div class="gnode ${gm?.complete ? 'complete' : ''}" data-node="${g.id}" style="--acc:${g.accent};animation-delay:${80 + i * 45}ms" onclick="jumpToLineage('${g.id}')">
+        <div class="gnode ${gm?.complete ? 'complete' : ''}" data-node="${g.id}" style="--acc:${g.accent};animation-delay:${80 + i * 45}ms" onclick="grandHouseModal('${g.id}')" title="See the houses of ${esc(g.name)}">
           <div class="gring"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="25" fill="none" stroke="var(--track)" stroke-width="5"/>
             <circle class="fg" cx="30" cy="30" r="25" fill="none" stroke="${g.accent}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C - pct / 100 * C).toFixed(1)}" style="filter:drop-shadow(0 0 4px ${g.accent})"/></svg><b>${pct}%</b></div>
           <div class="gname">${esc(g.name)}</div>
@@ -96,6 +96,16 @@ function focusBranch(id) {
   svg.classList.toggle('focus', !!id);
   $$('g.branch', svg).forEach(g => g.classList.toggle('hot', g.dataset.branch === id));
   $$('.gnode-col').forEach(c => c.classList.toggle('hot', c.dataset.col === id));
+}
+// A Grand House on the tree: its Children Houses, each one opens its family tree
+function grandHouseModal(gid) {
+  const g = D().grand.find(x => x.id === gid); if (!g) return;
+  const m = openModal(`<h3>${esc(g.name)} Grand House</h3><p class="mdesc">Choose a house to open its family tree. You can add people there if you belong to that house or are an administrator.</p>
+    <div class="pay-list" style="margin-top:12px">${housesOf(gid).map(h => { const n = D().people.filter(p => p.child_house_id === h.id).length;
+      return `<div class="pay" style="grid-template-columns:1fr auto" data-house="${h.id}"><div><div class="who">${esc(h.name)}</div><div class="meta">${n} ${n === 1 ? 'person' : 'people'} in the tree</div></div><span class="t-gold">Open tree</span></div>`; }).join('') || '<div class="empty">No houses here yet.</div>'}</div>
+    <div class="modal-actions"><button class="btn btn-ghost" data-x>Close</button></div>`);
+  m.querySelector('[data-x]').onclick = () => closeModal(m);
+  m.querySelectorAll('[data-house]').forEach(b => b.onclick = () => { closeModal(m); openHouseTree(b.dataset.house); });
 }
 function openHouseTree(hid) { S.houseTree = hid; if (S.view === 'lineage') { renderView(); $('#main').scrollTop = 0; } else go('lineage'); }
 function closeHouseTree() { S.houseTree = null; renderView(); }

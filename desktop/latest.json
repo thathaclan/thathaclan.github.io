@@ -1,17 +1,14 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.7.7",
-  "released": "2026-12-29T17:26:21.015Z",
+  "version": "2.7.8",
+  "released": "2026-12-29T18:08:49.764Z",
   "notes": [
-    "Country administrators now have the Super Console, for the family tree: open any house to add family members and correct spelling. Only Clan Administrators and the Super User can remove people from other houses or change the houses themselves",
-    "The Family Wall no longer repeats the menu beside the feed. Its colourful icons are now in the main menu on the left",
-    "Banking Details: the accounts sit side by side as cards, and each one can be sent on WhatsApp as a picture, saved, or copied as text. Country administrators are listed together underneath",
-    "New: totals of the seven Grand Houses side by side in columns, on the Dashboard and in Contributions, for every member to see"
+    "Family Tree: clicking a Grand House now shows its houses, and choosing one opens its family tree where you can add people. It used to jump to Contributions"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.7.7.exe",
-    "sha256": "3b240fd9afd0f23d159dd31f54da9cc783e47bfbc217dce9fc52f6e871f4b2a6",
-    "size": 1165718,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.7.8.exe",
+    "sha256": "6759f227dbc4245229c91b9470d9f2f1431db562217fa3f632392b67781b239a",
+    "size": 1165966,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },

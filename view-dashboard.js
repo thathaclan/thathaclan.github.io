@@ -345,7 +345,7 @@ function clanDashboard(el) {
           <div class="ig-keys">${byReg.map((x, i) => `<span><i style="background:${rcol[i % 5]}"></i>${esc(x.r.name)} <b>${x.n}</b></span>`).join('') || '<span class="t-muted">No members yet</span>'}</div></div>
       </div>
       <div class="ig-grands">${D().grand.map(g => { const gh = housesOf(g.id), n = gh.filter(h => houseMem.has(h.id)).length, pct = pctOf(n, gh.length);
-        return `<div class="ig-g" onclick="jumpToLineage('${g.id}')" title="${esc(g.name)}: ${n} of ${gh.length} houses have registered members"><div class="ig-gring" style="--p:${pct};--c:${g.accent || '#F4A91E'}"><b>${pct}%</b></div><span>${esc(g.name)}</span><small>${n}/${gh.length} houses</small></div>`; }).join('')}</div>
+        return `<div class="ig-g" onclick="grandHouseModal('${g.id}')" title="${esc(g.name)}: ${n} of ${gh.length} houses have registered members"><div class="ig-gring" style="--p:${pct};--c:${g.accent || '#F4A91E'}"><b>${pct}%</b></div><span>${esc(g.name)}</span><small>${n}/${gh.length} houses</small></div>`; }).join('')}</div>
     </div>
 
     ${grandColumns(null)}
