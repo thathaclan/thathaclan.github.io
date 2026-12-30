@@ -111,7 +111,7 @@ function todayCard(d) {
   </div>`;
 }
 function personAvatar(p, cls = '') {
-  return `<div class="pava ${cls}" ${p.photo_url ? `data-img="${esc(p.photo_url)}"` : ''}>${esc(initials(p.full_name || '?'))}</div>`;
+  return `<div class="pava ${cls}" ${picAttrs(personPics(p))}>${esc(initials(p.full_name || '?'))}</div>`;
 }
 function findOcc(pid, kind, year) {
   const p = person(pid); if (!p) return null;
@@ -230,8 +230,8 @@ async function celebrationCard(pid, kind, yr) {
   // photo or initials
   const cx = W / 2, cy = 470, r = 210;
   let drew = false;
-  if (p.photo_url) try {
-    const url = await resolveUrl(p.photo_url);
+  for (const ref of personPics(p)) if (!drew) try {
+    const url = await resolveUrl(ref);
     const blob = await (await fetch(url)).blob(); const img = await createImageBitmap(blob);
     g.save(); g.beginPath(); g.arc(cx, cy, r, 0, 7); g.clip(); const s = Math.max(2 * r / img.width, 2 * r / img.height); g.drawImage(img, cx - img.width * s / 2, cy - img.height * s / 2, img.width * s, img.height * s); g.restore(); drew = true;
   } catch (_) {}

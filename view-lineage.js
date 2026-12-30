@@ -168,7 +168,7 @@ function renderHouseTree(el, hid) {
         ${p.resting_place ? `<small>Resting place: ${esc(p.resting_place)}</small>` : ''}</div>`).join('')}</div>` : '<div class="empty">No one recorded as deceased in this house.</div>'}
     </div>
     <div class="card pad c5"><div class="section-title"><span>Registered members of this house</span><em>${regs.length}</em></div>
-      <div style="margin-top:10px" class="space-y-2">${regs.map(x => `<div class="person-cell ${can.rank() >= 2 ? 'clickable' : ''}" ${can.rank() >= 2 ? `onclick="memberModal('${x.id}')"` : ''}>${avatarHTML(x)}<div><b style="font-size:13px">${esc(x.full_name)}</b><div class="t-muted" style="font-size:11px">${flag(x.region_code)} ${esc(x.city || region(x.region_code).name)} · ${esc(ROLES[x.role]?.label)}</div></div></div>`).join('') || '<div class="empty">No registered members yet.</div>'}</div>
+      <div style="margin-top:10px" class="space-y-2">${regs.map(x => `<div class="person-cell ${can.rank() >= 2 ? 'clickable' : ''}" ${can.rank() >= 2 ? `onclick="memberModal('${x.id}')"` : ''}>${memberAvatar(x)}<div><b style="font-size:13px">${esc(x.full_name)}</b><div class="t-muted" style="font-size:11px">${flag(x.region_code)} ${esc(x.city || region(x.region_code).name)} · ${esc(ROLES[x.role]?.label)}</div></div></div>`).join('') || '<div class="empty">No registered members yet.</div>'}</div>
     </div>
   </div>`;
 }
@@ -177,7 +177,7 @@ function personCard(p, edit) {
   const isMe = S.me?.person_id === p.id;
   return `<div class="pcard ${p.is_house_founder ? 'founder' : ''} ${p.is_deceased ? 'deceased' : ''}" onclick="personForm(person('${p.id}'))">
     ${isMe ? '<span class="me-tag">YOU</span>' : ''}${p.is_deceased ? '<span class="rip">🕯️</span>' : ''}
-    <div class="pava" ${(p.photo_url || linkedMember(p)?.avatar_url) ? `data-img="${esc(p.photo_url || linkedMember(p).avatar_url)}"` : ''} ${p.photo_url && linkedMember(p)?.avatar_url ? `data-img-alt="${esc(linkedMember(p).avatar_url)}"` : ''}>${initials(p.full_name)}</div>
+    <div class="pava" ${picAttrs(personPics(p))}>${initials(p.full_name)}</div>
     ${linkedMember(p) && !isMe ? '<span class="reg-dot" title="Registered on the portal"></span>' : ''}
     <div class="pname">${esc(p.full_name)}</div>
     ${yrs ? `<div class="pyears">${yrs}</div>` : ''}
@@ -214,14 +214,14 @@ function personForm(p) {
       <label class="field full"><span>Notes / life story</span><textarea name="notes" rows="3" ${dis}>${esc(p.notes || '')}</textarea></label>
       ${edit ? `<div class="field full"><span>Photo</span>
         <div class="tree-photo">
-          <div class="pava lg" data-tree-pv ${p.photo_url ? `data-img="${esc(p.photo_url)}"` : ''}>${esc(initials(p.full_name || '?'))}</div>
+          <div class="pava lg" data-tree-pv ${picAttrs(p.photo_url ? [p.photo_url] : personPics(p))}>${esc(initials(p.full_name || '?'))}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <label class="btn btn-ghost sm">${p.photo_url ? 'Replace photo' : 'Add a photo'}<input type="file" accept="image/*" hidden data-tree-file></label>
             ${p.photo_url ? '<button type="button" class="btn btn-ghost sm" data-tree-adjust>Adjust</button><button type="button" class="btn btn-ghost sm" data-tree-clear>Remove</button>' : ''}
             ${linkedMember(p)?.avatar_url ? '<button type="button" class="btn btn-ghost sm" data-tree-member>Use their profile picture</button>' : ''}
           </div>
         </div><small>Photos are positioned and cropped to a circle before saving.</small></div>` : ''}
-      ${!isNew && linkedMember(p) ? `<div class="banner info full" style="margin:4px 0 0">${avatarHTML(linkedMember(p), 'sm')} <span><b>${esc(linkedMember(p).full_name)}</b> is registered on the portal as this person${can.rank() >= 2 ? ` · <button type="button" class="linkish" data-open-member>open member</button>` : ''}.</span></div>` : ''}
+      ${!isNew && linkedMember(p) ? `<div class="banner info full" style="margin:4px 0 0">${memberAvatar(linkedMember(p), 'sm')} <span><b>${esc(linkedMember(p).full_name)}</b> is registered on the portal as this person${can.rank() >= 2 ? ` · <button type="button" class="linkish" data-open-member>open member</button>` : ''}.</span></div>` : ''}
     </div>
     <div class="modal-actions">
       ${!isNew && can.deletePerson(p) ? '<button class="btn btn-danger" data-del style="margin-right:auto">Remove</button>' : ''}
@@ -240,7 +240,7 @@ function personForm(p) {
   const edit2 = (src) => photoEditor(src, { title: `Photo of ${p.full_name || 'this person'}`, onSave: (file) => { pickedPhoto = file; photoRef = undefined; showPv(URL.createObjectURL(file)); toast('Photo ready, press Save to keep it.'); } });
   m.querySelector('[data-tree-file]')?.addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) edit2(f); });
   m.querySelector('[data-tree-adjust]')?.addEventListener('click', async () => edit2(await resolveUrl(p.photo_url)));
-  m.querySelector('[data-tree-clear]')?.addEventListener('click', () => { pickedPhoto = null; photoRef = null; showPv(''); });
+  m.querySelector('[data-tree-clear]')?.addEventListener('click', async () => { pickedPhoto = null; photoRef = null; showPv(''); const own = await resolveUrl(personPics({ ...p, photo_url: null })[0]); if (photoRef === null) showPv(own); });
   m.querySelector('[data-tree-member]')?.addEventListener('click', async () => { pickedPhoto = null; photoRef = linkedMember(p).avatar_url; showPv(await resolveUrl(photoRef)); });
   m.querySelector('[data-open-member]')?.addEventListener('click', () => { closeModal(m); memberModal(linkedMember(p).id); });
   m.querySelector('[data-profile]')?.addEventListener('click', () => { closeModal(m); openPersonProfile(p.id); });

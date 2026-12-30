@@ -319,7 +319,7 @@ const MM_RENDER = {
     <div class="modal-actions"><button class="btn btn-gold" data-acc-save>Save access</button></div>${tools}`;
   }
 };
-function personThumb(p) { return avatarHTML({ full_name: p.full_name, avatar_url: p.photo_url || linkedMember(p)?.avatar_url }, 'sm'); }
+function personThumb(p) { return personFace(p, 'sm'); }
 
 const MM_WIRE = {
   overview(m, x) {

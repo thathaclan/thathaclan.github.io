@@ -302,9 +302,12 @@ function renderChrome() {
   setTimeout(() => { if (typeof renderDock === 'function') renderDock(); const sp = $('#star-pill'); if (sp && typeof starSpotlight === 'function') { sp.innerHTML = starSpotlight(true); } }, 0);
   $('#me-name').textContent = me.full_name;
   $('#me-role').outerHTML = `<span id="me-role">${roleBadge(me.role)}</span>`;
-  const av = $('#me-avatar'); av.textContent = initials(me.full_name); av.style.backgroundImage = '';
-  const pic = me.avatar_url || person(me.person_id)?.photo_url;
-  if (pic) { av.dataset.img = pic; hydrateImages(av.parentElement); } else delete av.dataset.img;
+  const av = $('#me-avatar'), pic = myPic();
+  if (!pic || av.dataset.img !== pic || !av.classList.contains('has-pic')) {   // already showing the right picture? leave it
+    av.textContent = initials(me.full_name); av.style.backgroundImage = ''; av.classList.remove('has-pic');
+    delete av.dataset.imgDone; delete av.dataset.img;
+    if (pic) { av.dataset.img = pic; hydrateImages(av.parentElement); }
+  }
   $('#demo-flag').classList.toggle('hidden', S.api.mode !== 'demo');
   const queue = myReviewQueue().length;
   const approvals = D().members.filter(m => m.status === 'pending' && can.manageMember(m)).length;

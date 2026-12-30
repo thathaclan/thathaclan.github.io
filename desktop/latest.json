@@ -1,19 +1,16 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.11.0",
-  "released": "2026-12-30T16:09:17.329Z",
+  "version": "2.11.1",
+  "released": "2026-12-30T16:27:34.809Z",
   "notes": [
-    "Stories: share photos, a video of up to 60 seconds or a few words at the top of the Family Wall. The whole family can see them for 24 hours",
-    "React to a story or reply privately. You can see who viewed yours, and keep the ones you love on your profile",
-    "Reels: a new page of short family videos of up to 90 seconds. Swipe up for the next one, and react, comment, give stars or share as on the Family Wall",
-    "Choose the part of a video to share and its cover picture. Videos are made smaller on your device first, so they open quickly for everyone",
-    "Videos and voice recordings now play on the website and in the desktop app, where they could be blocked before",
-    "Super Console: the import form on Data & Backups no longer runs off the edge of the screen"
+    "Profile pictures now show everywhere. Birthdays, the family tree, new people in the tree, search, invitations, house parents and the \"Who is close\" drawing used to show initials for some people who had already added a picture",
+    "If someone has registered but is not linked to their place in the tree yet, their picture still shows there when the name and the house match exactly",
+    "Your own picture in the side menu no longer turns back into initials"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.11.0.exe",
-    "sha256": "d00d1d088d02462b39bb53fcef012587680d2056f2be2135e92d92fa39ba6c7e",
-    "size": 3684520,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.11.1.exe",
+    "sha256": "4ad3d526cf698b312a5923321468214d05f45e34805bea0f9d9179a3ace220aa",
+    "size": 3685117,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },

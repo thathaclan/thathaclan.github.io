@@ -310,7 +310,7 @@ function renderInvitePanel(st) {
       </div>
       ${admin && st.pending.length ? `<div class="card pad" style="margin-top:14px">
         <div class="section-title"><span>Waiting to be welcomed</span><em>${st.pending.length}</em></div>
-        <div class="adopt-list">${st.pending.map(m => `<div class="adopt-row"><div><b>${esc(m.full_name)}</b><small>${esc(houseLabel(m.child_house_id))} · ${timeAgo(m.created_at)}</small></div>
+        <div class="adopt-list">${st.pending.map(m => `<div class="adopt-row"><div>${memberAvatar(m, 'xs')} <b>${esc(m.full_name)}</b><small>${esc(houseLabel(m.child_house_id))} · ${timeAgo(m.created_at)}</small></div>
           <span style="display:flex;gap:4px"><button class="btn btn-ghost xs" onclick="pickInvite('almost',{name:${esc(JSON.stringify(m.full_name))},first:${esc(JSON.stringify(firstName(m.full_name)))}})">Message</button><button class="btn btn-ok xs" onclick="S.membersTab='pending';go('members')">Review</button></span></div>`).join('')}</div>
       </div>` : ''}
     </div>
@@ -320,7 +320,7 @@ function renderInvitePanel(st) {
     <div class="section-title"><span>Family members not yet joined</span><em>${st.notYet.length} living adults in the family tree</em></div>
     <p class="t-muted" style="font-size:12.5px;margin:-4px 0 12px">Children under 18 and loved ones who have passed away are not listed, they are kept in the tree and need no account. Tap <b>Invite</b> for a personal message you can send.</p>
     ${byHouseNotYet.length ? `<div class="adopt-houses">${byHouseNotYet.map(r => `<details class="adopt-house" ${byHouseNotYet.length <= 4 ? 'open' : ''}><summary><b>${esc(r.h.name)}</b> <span class="t-muted">${esc(r.g?.name || '')}</span><span class="chip ${r.reached ? 'ok' : 'warn'}">${r.notYet.length} to invite</span></summary>
-        <div class="adopt-people">${r.notYet.sort((a, b) => a.full_name.localeCompare(b.full_name)).map(p => `<div class="adopt-row"><div>${avatarHTML({ full_name: p.full_name, avatar_url: p.photo_url }, 'xs')} <b>${esc(p.full_name)}</b>${p.parent_id ? `<small>child of ${esc(person(p.parent_id)?.full_name || '')}</small>` : ''}</div>
+        <div class="adopt-people">${r.notYet.sort((a, b) => a.full_name.localeCompare(b.full_name)).map(p => `<div class="adopt-row"><div>${personFace(p, 'xs')} <b>${esc(p.full_name)}</b>${p.parent_id ? `<small>child of ${esc(person(p.parent_id)?.full_name || '')}</small>` : ''}</div>
           <button class="btn btn-ghost xs" onclick="pickInvite('personal',{name:${esc(JSON.stringify(p.full_name))},first:${esc(JSON.stringify(firstName(p.full_name)))},house:${esc(JSON.stringify(r.h.name))}})">Invite</button></div>`).join('')}</div></details>`).join('')}</div>`
     : '<div class="empty">Everyone recorded in the tree has joined, wonderful! 🤎</div>'}
   </div>
@@ -328,7 +328,7 @@ function renderInvitePanel(st) {
   ${admin && st.maybe.length ? `<div class="card pad" style="margin-top:16px">
     <div class="section-title"><span>May already be registered</span><em>${st.maybe.length} to link</em></div>
     <p class="t-muted" style="font-size:12.5px;margin:-4px 0 12px">These tree cards have the same name as a member in the same house who is not linked to the tree yet. Link them so they are not invited twice.</p>
-    <div class="adopt-list">${st.maybe.map(({ p, m }) => `<div class="adopt-row"><div><b>${esc(p.full_name)}</b><small>${esc(house(p.child_house_id)?.name || '')} · member account: ${esc(m.full_name)}</small></div>
+    <div class="adopt-list">${st.maybe.map(({ p, m }) => `<div class="adopt-row"><div>${memberAvatar(m, 'xs')} <b>${esc(p.full_name)}</b><small>${esc(house(p.child_house_id)?.name || '')} · member account: ${esc(m.full_name)}</small></div>
       <button class="btn btn-ghost xs" onclick="memberModal('${m.id}','tree')">Link in Manage</button></div>`).join('')}</div>
   </div>` : ''}`;
 }

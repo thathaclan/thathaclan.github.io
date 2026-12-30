@@ -34,7 +34,7 @@ const storyFace = (s) => s.kind === 'text' ? `<span class="st-words bg-${s.bg ||
 function storiesBarHTML(photos) {
   const groups = storyGroups();
   return `<div class="fb-stories" aria-label="Stories">
-    <button class="fb-story st-add" onclick="createStory()"><span class="fb-story-img" ${S.me.avatar_url ? `data-img="${esc(S.me.avatar_url)}"` : ''}></span><i>＋</i><b>Add a story</b></button>
+    <button class="fb-story st-add" onclick="createStory()"><span class="fb-story-img" ${myPic() ? `data-img="${esc(myPic())}"` : ''}></span><i>＋</i><b>Add a story</b></button>
     ${groups.map(g => `<button class="fb-story st-live ${g.unseen ? 'new' : 'seen'}" onclick="openStories('${g.id}')" aria-label="Story from ${esc(memberName(g.id))}">${storyFace(g.items.find(s => !storySeen(s)) || g.items[g.items.length - 1])}${memberAvatar(g.id, 'xs')}<b>${g.id === meId() ? 'Your story' : esc(firstOf(g.id))}</b></button>`).join('')}
     ${photos.map(x => `<button class="fb-story" onclick="S.profTab='gallery';openProfile('${x.owner_id}')" aria-label="Gallery photo from ${esc(memberName(x.owner_id))}"><span class="fb-story-img" data-img="${esc(x.ref)}"></span>${memberAvatar(x.owner_id, 'xs')}<b>${esc(firstOf(x.owner_id))}<small>Gallery</small></b></button>`).join('')}</div>`;
 }

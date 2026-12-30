@@ -281,11 +281,19 @@ async function resolveUrl(ref, fresh = false) {
 }
 // Load a picture before showing it; keep the initials if it cannot be shown
 function loadImg(u) { return new Promise(res => { if (!u) return res(false); const i = new Image(); i.onload = () => res(i.naturalWidth > 0); i.onerror = () => res(false); i.src = u; }); }
+const shownPics = new Map();   // pictures already seen on this visit: shown at once, with no flash of initials
+function putPicture(el, u) {
+  if (el.tagName.toLowerCase() === 'image') el.setAttribute('href', u);   // a face drawn inside an SVG
+  else { el.style.backgroundImage = `url("${u}")`; el.textContent = ''; }
+  el.classList.add('has-pic');
+}
 async function showPicture(el, ref) {
+  const seen = shownPics.get(ref);
+  if (seen && Date.now() - seen.at < URL_TTL) { putPicture(el, seen.u); return true; }
   let u = await resolveUrl(ref);
   let ok = await loadImg(u);
   if (!ok && u) { u = await resolveUrl(ref, true); ok = await loadImg(u); }   // expired link? try a fresh one
-  if (ok) { el.style.backgroundImage = `url("${u}")`; el.textContent = ''; el.classList.add('has-pic'); return true; }
+  if (ok) { shownPics.set(ref, { u, at: Date.now() }); putPicture(el, u); return true; }
   S.badPics = S.badPics || new Set(); S.badPics.add(ref);
   return false;
 }
@@ -303,6 +311,9 @@ function hydrateImages(root = document) {
     if (el.dataset.imgAlt && el.dataset.imgAlt !== el.dataset.img) await showPicture(el, el.dataset.imgAlt);
   });
 }
+// Whatever adds a picture to the page, it loads by itself, so nobody is left showing initials by mistake
+new MutationObserver(muts => { for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1 && (n.matches('[data-img]') || n.querySelector('[data-img]'))) hydrateImages(n.parentElement || n); })
+  .observe(document.documentElement, { childList: true, subtree: true });
 function eventOptions(selected) {
   return D().events.slice().sort((a, b) => (b.start_date || '').localeCompare(a.start_date || '')).map(e =>
     `<option value="${e.id}" ${e.id === selected ? 'selected' : ''}>${e.status === 'sealed' ? '🔒 ' : '● '}${esc(e.title)} · ${fmtDate(e.start_date, { month: 'short', year: 'numeric' })}</option>`).join('');
@@ -350,6 +361,21 @@ function linkedMember(p) {
   if (S.me?.person_id === p.id) return S.me;
   return D().members.find(m => m.person_id === p.id && m.status === 'approved') || null;
 }
+// A person in the tree whose account is not linked yet: the one member of the same house with exactly the same name.
+// Only used to show a face, and only when there is no doubt who it is.
+function nameTwinMember(p) {
+  if (!p?.id || !p.child_house_id || p.is_deceased) return null;
+  const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' '), n = norm(p.full_name);
+  const same = (x) => x.child_house_id === p.child_house_id && norm(x.full_name) === n;
+  const ms = D().members.filter(m => m.status === 'approved' && same(m));
+  return n && ms.length === 1 && !ms[0].person_id && D().people.filter(same).length === 1 ? ms[0] : null;
+}
+// Pictures of a person in the tree, best first: their own profile picture, then their family-tree photo
+function personPics(p) {
+  return [...new Set([linkedMember(p)?.avatar_url, p?.photo_url, nameTwinMember(p)?.avatar_url].filter(Boolean))];
+}
+const picAttrs = ([img, alt]) => `${img ? `data-img="${esc(img)}"` : ''} ${alt ? `data-img-alt="${esc(alt)}"` : ''}`;
+function personFace(p, cls = '') { const [img, alt] = personPics(p); return avatarHTML({ full_name: p?.full_name, avatar_url: img, alt_url: alt }, cls); }
 // A member's picture: their profile photo, else their family-tree photo
 function memberPic(x) { return x?.avatar_url || person(x?.person_id)?.photo_url || ''; }
 function memberAvatar(idOrMember, cls = '') {

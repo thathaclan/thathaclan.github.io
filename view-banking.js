@@ -38,7 +38,7 @@ VIEW_RENDER.banking = (el) => {
   ${can.submit(currentEvent()) ? `<div class="banner info bank-next"><span>Paid already? Record it with your proof so your administrator can confirm it.</span><button class="btn btn-gold sm" onclick="paymentForm()">I have paid · record it</button></div>` : ''}
   ${groups.some(g => g.items.length) ? `<div class="pay-grid bank-cards">${groups.flatMap(g => g.items).map(a => payCardHTML(a)).join('')}</div>` : ''}
   ${groups.some(g => g.code) ? `<div class="card pad bank-people"><div class="section-title"><span>Who to contact</span><em>country administrators</em></div>
-    <div class="bank-people-g">${groups.filter(g => g.code).map(g => `<div><b>${g.flagHtml} ${esc(g.name)}</b>${countryAdminsOf(g.code).map(m => `<button class="chip ghost" onclick="openProfile('${m.id}')">👤 ${esc(m.full_name)}</button>`).join('') || '<small class="t-muted">No country administrator yet</small>'}
+    <div class="bank-people-g">${groups.filter(g => g.code).map(g => `<div><b>${g.flagHtml} ${esc(g.name)}</b>${countryAdminsOf(g.code).map(m => `<button class="chip ghost" onclick="openProfile('${m.id}')">${memberAvatar(m, 'xs')} ${esc(m.full_name)}</button>`).join('') || '<small class="t-muted">No country administrator yet</small>'}
       ${g.items.length ? '' : '<small class="t-muted">No banking details yet</small>'}${can.rank() >= 4 || g.code === mineCode ? `<button class="btn btn-ghost xs" onclick="payAccountForm(null,'${g.code}')">＋ Add</button>` : ''}</div>`).join('')}</div></div>` : ''}
   ${!total && !payCanAdd() ? '<div class="empty">The administrators have not published banking details yet.</div>' : ''}`;
 };

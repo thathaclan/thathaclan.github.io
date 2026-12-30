@@ -32,7 +32,7 @@ function searchIndex() {
   // Houses
   activeHouses().forEach(h => add('Houses', h.name, `${grandOf(h.id)?.name || ''} · family tree`, () => openHouseTree(h.id), 'lineage', (grandOf(h.id)?.name || '') + ' house'));
   // People in the tree
-  d.people.forEach(p => add('Family tree', p.full_name, `${house(p.child_house_id)?.name || ''}${p.is_deceased ? ' · 🕯️ in memory' : ''}${p.birth_date ? ' · born ' + year(p.birth_date) : ''}`, () => hasProfile(p) ? openPersonProfile(p.id) : personForm(person(p.id)), 'lineage', (p.birth_place || '') + ' ' + (p.notes || '').slice(0, 80)));
+  d.people.forEach(p => add('Family tree', p.full_name, `${house(p.child_house_id)?.name || ''}${p.is_deceased ? ' · 🕯️ in memory' : ''}${p.birth_date ? ' · born ' + year(p.birth_date) : ''}`, () => hasProfile(p) ? openPersonProfile(p.id) : personForm(person(p.id)), 'lineage', (p.birth_place || '') + ' ' + (p.notes || '').slice(0, 80), p));
   // Members
   d.members.filter(m => m.status === 'approved' || can.rank() >= 2).forEach(m => {
     const run = m.status === 'approved' ? () => openProfile(m.id) : can.manageMember(m) ? () => memberModal(m.id) : m.child_house_id ? () => openHouseTree(m.child_house_id) : () => go('lineage');
@@ -77,7 +77,7 @@ function openSearch(prefill = '') {
     res = shown; sel = Math.min(sel, Math.max(0, res.length - 1));
     let g = '';
     list.innerHTML = res.map((r, i) => `${r.group !== g ? `<div class="cmdk-g">${esc(g = r.group)}</div>` : ''}<button role="option" class="cmdk-item ${i === sel ? 'on' : ''}" data-i="${i}">
-      ${r.group === 'Members' && r.extra ? memberAvatar(r.extra, 'xs') : `<svg viewBox="0 0 24 24">${ICONS[r.icon] || ICONS.more}</svg>`}
+      ${r.group === 'Members' && r.extra ? memberAvatar(r.extra, 'xs') : r.group === 'Family tree' && r.extra ? personFace(r.extra, 'xs') : `<svg viewBox="0 0 24 24">${ICONS[r.icon] || ICONS.more}</svg>`}
       <span><b>${esc(r.title)}</b><small>${esc(r.sub)}</small></span></button>`).join('') || `<div class="cmdk-empty">Nothing found for “${esc(input.value)}”.</div>`;
     hydrateImages(list);
     list.querySelector('.cmdk-item.on')?.scrollIntoView({ block: 'nearest' });

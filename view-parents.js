@@ -46,7 +46,7 @@ function parentCard(hid) {
   if (st === 'unknown' && !can.editTree(hid)) return '';
   const text = { joined: ['🌿 Parent of this house', 'On the family portal. Visit their profile and say hello.'], living: ['🌿 Parent of this house', 'Living, with a profile the family can visit.'], unknown: ['Parent of this house', `Is ${esc(p.full_name)} still with us? If so, give them a profile of their own.`] }[st];
   const [label, run] = parentAct(hid);
-  return `<div class="card pad parent-card">${avatarHTML({ full_name: p.full_name, avatar_url: p.photo_url || linkedMember(p)?.avatar_url })}
+  return `<div class="card pad parent-card">${personFace(p)}
     <div><small>${text[0]}</small><b>${esc(p.full_name)}</b><span>${text[1]}</span></div>
     <button class="btn btn-gold sm" onclick="${run}">${st === 'unknown' ? 'Answer' : label}</button></div>`;
 }
@@ -61,7 +61,7 @@ function houseParentsModal() {
   const all = parentsByState(), n = all.joined.length + all.living.length;
   const row = ({ h, p }) => {
     const a = parentAct(h.id), st = lifeState(p);
-    return `<div class="adopt-row"><div><b>${esc(p.full_name)}</b><small>${esc(h.name)} · ${{ joined: '🌿 on the portal', living: '🌿 living', passed: '🕯️ passed away', unknown: 'not confirmed yet' }[st]}</small></div>${a ? `<button class="btn ${st === 'unknown' ? 'btn-gold' : 'btn-ghost'} xs" data-run="${st}" data-p="${p.id}">${st === 'unknown' ? 'Answer' : 'Profile'}</button>` : ''}</div>`;
+    return `<div class="adopt-row"><div>${personFace(p, 'xs')} <b>${esc(p.full_name)}</b><small>${esc(h.name)} · ${{ joined: '🌿 on the portal', living: '🌿 living', passed: '🕯️ passed away', unknown: 'not confirmed yet' }[st]}</small></div>${a ? `<button class="btn ${st === 'unknown' ? 'btn-gold' : 'btn-ghost'} xs" data-run="${st}" data-p="${p.id}">${st === 'unknown' ? 'Answer' : 'Profile'}</button>` : ''}</div>`;
   };
   const m = openModal(`<div class="modal-head"><h3>House parents</h3><button class="x" data-x aria-label="Close">✕</button></div>
     <p class="mdesc">Every house is named after a parent. Those still with us can have a profile of their own. ${n} ${n === 1 ? 'has' : 'have'} a profile, and ${all.unknown.length} still need the family to say.</p>
@@ -91,7 +91,7 @@ VIEW_RENDER.person = (el) => {
   el.innerHTML = `
   <div class="prof-banner"><div class="prof-banner-shade"></div></div>
   <div class="prof-head">
-    <div class="prof-avatar">${avatarHTML({ full_name: p.full_name, avatar_url: p.photo_url || lm?.avatar_url }, 'xl')}</div>
+    <div class="prof-avatar">${personFace(p, 'xl')}</div>
     <div class="prof-id"><h1>${esc(p.full_name)}</h1>
       <div class="prof-sub">${p.is_house_founder ? `<span class="chip ok">🌿 Parent of ${esc(h?.name || 'this house')}</span>` : ''}${st === 'passed' ? '<span class="chip ghost">🕯️ In loving memory</span>' : ''}${free ? '<span class="chip ghost">No portal account yet</span>' : ''}${p.occupation ? `<span class="chip ghost">💼 ${esc(p.occupation)}</span>` : ''}</div>
       <p>${esc(houseLabel(p.child_house_id))}${p.lives_in ? ' · ' + esc(p.lives_in) : ''}</p></div>

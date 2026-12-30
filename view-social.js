@@ -185,15 +185,20 @@ function closeFamilyHTML(id, a) {
   return `<div class="grid-auto"><div class="card pad c6"><div class="section-title"><span>Who is close</span><em>by private messages</em></div>${networkSVG(id, a.conns.slice(0, 12))}</div>
     <div class="card pad c6"><div class="section-title"><span>Closest family</span><em>${a.conns.length}</em></div><div class="ov-dates">${a.conns.map(c => connRow(c, a.conns[0].n)).join('')}</div></div></div>`;
 }
+// A round profile picture inside the network drawing, over the initials
+function netFace(id, x, y, r) {
+  const m = member(id), pic = memberPic(m), alt = person(m?.person_id)?.photo_url;
+  return pic ? `<image ${picAttrs([pic, alt !== pic ? alt : ''])} x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}" preserveAspectRatio="xMidYMid slice" style="clip-path:circle(50%)"/>` : '';
+}
 // Small radial network: the member in the middle, close family around, thicker lines for closer bonds
 function networkSVG(id, conns) {
   const W = 420, H = 320, cx = W / 2, cy = H / 2, R = 120, max = conns[0]?.n || 1;
   const pts = conns.map((c, i) => { const ang = -Math.PI / 2 + i / conns.length * Math.PI * 2; return { ...c, x: cx + Math.cos(ang) * R, y: cy + Math.sin(ang) * R * .9 }; });
   return `<svg class="net" viewBox="0 0 ${W} ${H}">
     ${pts.map(p => `<line x1="${cx}" y1="${cy}" x2="${p.x}" y2="${p.y}" stroke="rgba(244,169,30,${(.25 + .6 * p.n / max).toFixed(2)})" stroke-width="${(1.5 + 6 * p.n / max).toFixed(1)}" stroke-linecap="round"/>`).join('')}
-    ${pts.map(p => `<g class="net-n" onclick="openProfile('${p.id}')"><circle cx="${p.x}" cy="${p.y}" r="20" fill="var(--surf-solid)" stroke="#F4A91E" stroke-width="1.5"/><text x="${p.x}" y="${p.y + 4}" text-anchor="middle">${esc(initials(memberName(p.id)))}</text><text class="lbl" x="${p.x}" y="${p.y + 34}" text-anchor="middle">${esc(firstOf(p.id))} · ${p.n}</text></g>`).join('')}
+    ${pts.map(p => `<g class="net-n" onclick="openProfile('${p.id}')"><circle cx="${p.x}" cy="${p.y}" r="20" fill="var(--surf-solid)" stroke="#F4A91E" stroke-width="1.5"/><text x="${p.x}" y="${p.y + 4}" text-anchor="middle">${esc(initials(memberName(p.id)))}</text>${netFace(p.id, p.x, p.y, 19)}<text class="lbl" x="${p.x}" y="${p.y + 34}" text-anchor="middle">${esc(firstOf(p.id))} · ${p.n}</text></g>`).join('')}
     <circle cx="${cx}" cy="${cy}" r="30" fill="url(#ng)"/><defs><radialGradient id="ng"><stop offset="0" stop-color="#FFE7A3"/><stop offset="1" stop-color="#C9830B"/></radialGradient></defs>
-    <text x="${cx}" y="${cy + 5}" text-anchor="middle" class="me">${esc(initials(memberName(id)))}</text></svg>`;
+    <text x="${cx}" y="${cy + 5}" text-anchor="middle" class="me">${esc(initials(memberName(id)))}</text>${netFace(id, cx, cy, 28)}</svg>`;
 }
 function editProfileInfo() {
   const me = S.me;
