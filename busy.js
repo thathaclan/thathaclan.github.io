@@ -65,7 +65,7 @@ document.addEventListener('submit', (e) => {
 // Wrap every call to the database
 function withBusy(api) {
   if (!api || api.__busy) return api;
-  const quiet = new Set(['mode', 'init']);
+  const quiet = new Set(['mode', 'init', 'viewStory', 'mediaSpace']);
   for (const k of Object.keys(api)) {
     const fn = api[k];
     if (typeof fn !== 'function' || quiet.has(k)) continue;

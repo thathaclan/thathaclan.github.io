@@ -129,6 +129,7 @@ VIEW_RENDER.profile = (el) => {
     <div><b>${a.tributes}</b><span>Wishes &amp; candles</span></div>
     <div><b>${goalsOf(id).size}</b><span>Goals reached</span></div>
   </div>
+  ${keptStoriesHTML(id)}
   <div class="toolbar"><div class="seg">
     <button class="${tab === 'about' ? 'on' : ''}" onclick="S.profTab='about';renderView()">About</button>
     <button class="${tab === 'gallery' ? 'on' : ''}" onclick="S.profTab='gallery';renderView()">Gallery<em>${media.length}</em></button>
@@ -337,7 +338,7 @@ function postHTML(p) {
       ${mineP || admin || can.rank() >= 4 ? `<button class="post-dots" data-pmenu aria-label="Post options">•••</button>` : ''}</header>
     ${(isAct ? activityRest(p) : p.body) ? `<div class="post-body ${!p.media_ref && !p.poll && p.body.length < 90 && !isAct ? 'big' : ''}">${linkify(isAct ? activityRest(p) : p.body)}</div>` : ''}
     ${pollHTML(p)}
-    ${p.media_ref ? (isAudio(p.media_ref) ? `<div class="post-audio"><span>🎙️</span><audio controls preload="none" data-src="${esc(p.media_ref)}"></audio></div>` : `<button class="post-media ${isVideo(p.media_ref) ? 'video' : ''}" ${isVideo(p.media_ref) ? '' : `data-img="${esc(p.media_ref)}"`} data-open-media>${isVideo(p.media_ref) ? '<span class="gal-play">▶</span>' : ''}</button>`) : ''}
+    ${p.media_ref ? (isAudio(p.media_ref) ? `<div class="post-audio"><span>🎙️</span><audio controls preload="none" data-src="${esc(p.media_ref)}"></audio></div>` : `<button class="post-media ${isVideo(p.media_ref) ? 'video' : ''}" ${isVideo(p.media_ref) ? (p.poster_ref ? `data-img="${esc(p.poster_ref)}"` : '') : `data-img="${esc(p.media_ref)}"`} data-open-media>${isVideo(p.media_ref) ? '<span class="gal-play">▶</span>' : ''}</button>`) : ''}
     ${rx.length || cm.length ? `<div class="post-sum">
       ${rx.length ? `<button class="rx-sum" data-rxwho><span class="rx-stack">${top.map(e => `<i>${esc(e)}</i>`).join('')}</span>${esc(who)}</button>` : '<span></span>'}
       ${cm.length ? `<button class="link-btn" data-focus-cmt>${cm.length} comment${cm.length === 1 ? '' : 's'}</button>` : ''}</div>` : ''}
@@ -491,7 +492,7 @@ function wirePosts(root) {
     el.querySelectorAll('[data-focus-cmt]').forEach(b => b.onclick = () => focusComment(id));
     el.querySelector('[data-share]').onclick = () => sharePost(p);
     el.querySelectorAll('[data-more]').forEach(b => b.onclick = () => { S.openComments = { ...(S.openComments || {}), [id]: true }; renderView(); });
-    el.querySelector('[data-open-media]')?.addEventListener('click', () => openLightbox([{ ref: p.media_ref, by: p.author_id, at: p.created_at, kind: isVideo(p.media_ref) ? 'video' : 'photo' }]));
+    el.querySelector('[data-open-media]')?.addEventListener('click', () => isVideo(p.media_ref) ? openReels(p.id) : openLightbox([{ ref: p.media_ref, by: p.author_id, at: p.created_at, kind: 'photo' }]));
     wireComments(el, p);
     const f = el.querySelector('[data-cform]'); if (f) wireCommentBox(f, id, null);
     el.querySelector('[data-pmenu]')?.addEventListener('click', (e) => postMenu(p, e.currentTarget));
@@ -529,13 +530,14 @@ VIEW_RENDER.board = (el) => {
   el.innerHTML = `
   <div class="fb-wall ${feed === 'side' ? 'side-on' : ''}">
     <div class="fb-feed">
-      ${photos.length ? `<div class="fb-stories">${photos.map(x => `<button class="fb-story" onclick="openProfile('${x.owner_id}');S.profTab='gallery'"><span class="fb-story-img" data-img="${esc(x.ref)}"></span>${memberAvatar(x.owner_id, 'xs')}<b>${esc(firstOf(x.owner_id))}</b></button>`).join('')}</div>` : ''}
+      ${storiesBarHTML(photos)}
       <div class="card composer fb-cmp">
         <div class="cmp-top">${memberAvatar(meId(), 'sm')}<textarea id="cmp-text" rows="1" maxlength="5000" placeholder="What's on your mind, ${esc(firstOf(meId()))}?" onfocus="this.closest('.fb-cmp').classList.add('open')" oninput="S.wallDraft=this.value;this.style.height='auto';this.style.height=Math.min(260,this.scrollHeight)+'px'">${esc(S.wallDraft || '')}</textarea></div>
         <div id="cmp-feel"></div><div id="cmp-preview"></div><div id="cmp-poll"></div>
         <div class="fb-cmp-bar">
           <label class="fb-tool"><i style="color:#45BD62">🖼️</i> Photo / video<input type="file" accept="image/*,video/*,audio/*" hidden onchange="pickPostMedia(this)"></label>
           <button class="fb-tool" onclick="pickFeeling()"><i>😊</i> Feeling</button>
+          <button class="fb-tool" onclick="createReel()"><i>🎬</i> Reel</button>
           <button class="fb-tool" onclick="togglePoll()"><i>📊</i> Poll</button>
         </div>
         <div class="fb-cmp-more">
@@ -554,6 +556,7 @@ VIEW_RENDER.board = (el) => {
     <aside class="fb-right" aria-label="Around the family">${wallSideHTML()}
     </aside>
   </div>`;
+  placeReelsStrip(el);
   el.querySelector('.fb-right').scrollTop = sideTop;   // the side keeps its place when the wall refreshes
   hydrateImages(el); wirePosts(el); renderPollEditor(); renderFeeling();
   if (S.wallDraft || postMedia || composerPoll || S.wallFeeling) el.querySelector('.fb-cmp')?.classList.add('open');

@@ -262,6 +262,8 @@ function createDemoApi() {
         contributions: appr ? db.contributions : [], announcements: appr ? db.announcements : [], tributes: appr ? (db.tributes || (db.tributes = [])) : [],
         messages: appr ? (db.messages || []).filter(x => x.sender_id === m.id || x.recipient_id === m.id) : [],
         posts: appr ? (db.posts || []) : [], comments: appr ? (db.comments || []) : [], reactions: appr ? (db.reactions || []) : [], commentReactions: appr ? (db.commentReactions || []) : [],
+        stories: appr ? (db.stories || []).filter(x => x.kept || x.author_id === m.id || new Date(x.expires_at) > new Date()) : [],
+        storyViews: appr ? (db.storyViews || []).filter(v => v.viewer_id === m.id || (db.stories || []).some(x => x.id === v.story_id && x.author_id === m.id)) : [],
         messageReactions: appr ? (db.messageReactions || []).filter(r => (db.messages || []).some(x => x.id === r.message_id && (x.sender_id === m.id || x.recipient_id === m.id))) : [],
         media: appr ? (db.media || []) : [], pphotos: appr ? (db.pphotos || []) : [],
         connections: appr ? demoConnections() : [],
@@ -458,7 +460,7 @@ function createDemoApi() {
       if (!String(p.body || '').trim()) fail('Write something first.');
       if ((p.kind === 'notice' || p.pinned || p.send_email) && !hasRank('country_admin')) fail('Only administrators can post notices.');
       db.posts = db.posts || []; if (p.poll && !(p.poll.options?.length >= 2 && p.poll.options.length <= 6)) fail('A poll needs 2 to 6 options.');
-      const row = { id: uid(), author_id: a.id, kind: p.kind || 'post', audience: p.audience || 'ALL', body: p.body, poll: p.poll || null, media_ref: p.media_ref || null, pinned: !!p.pinned, send_email: !!p.send_email, created_at: now(), edited_at: null };
+      const row = { id: uid(), author_id: a.id, kind: p.kind || 'post', audience: p.audience || 'ALL', body: p.body, poll: p.poll || null, media_ref: p.media_ref || null, poster_ref: p.poster_ref || null, pinned: !!p.pinned, send_email: !!p.send_email, created_at: now(), edited_at: null };
       db.posts.unshift(row); if (row.kind === 'post') demoCheck(a.id); save(); return row;
     },
     async updatePost(id, patch) {
@@ -469,6 +471,15 @@ function createDemoApi() {
       Object.assign(x, patch); save();
     },
     async deletePost(id) { const a = approved(); const x = (db.posts || []).find(p => p.id === id); if (!x) return; if (x.author_id !== a?.id && !hasRank('clan_admin')) fail('Not authorised.'); db.posts = db.posts.filter(p => p.id !== id); db.comments = (db.comments || []).filter(c => c.post_id !== id); db.reactions = (db.reactions || []).filter(r => r.post_id !== id); save(); },
+    async addStory(s) {
+      const a = approved(); if (!a) fail('Not authorised.'); if (s.kind === 'text' ? !String(s.body || '').trim() : !s.ref) fail('Add something to your story first.');
+      const row = { id: uid(), author_id: a.id, kind: s.kind, ref: s.ref || null, poster_ref: s.poster_ref || null, body: s.body || null, bg: s.bg || null, kept: false, created_at: now(), expires_at: new Date(Date.now() + 864e5).toISOString() };
+      db.stories = [row, ...(db.stories || [])]; save(); return row;
+    },
+    async keepStory(id, kept) { const a = approved(); const x = (db.stories || []).find(s => s.id === id); if (!x || x.author_id !== a?.id) fail('Not authorised.'); x.kept = kept; save(); },
+    async deleteStory(id) { const a = approved(); const x = (db.stories || []).find(s => s.id === id); if (!x) return; if (x.author_id !== a?.id && !hasRank('clan_admin')) fail('Not authorised.'); db.stories = db.stories.filter(s => s.id !== id); db.storyViews = (db.storyViews || []).filter(v => v.story_id !== id); save(); },
+    async viewStory(id) { const a = approved(); if (!a) return; db.storyViews = db.storyViews || []; if (!db.storyViews.some(v => v.story_id === id && v.viewer_id === a.id)) { db.storyViews.push({ story_id: id, viewer_id: a.id, emoji: null, at: now() }); save(); } },
+    async reactStory(id, emoji) { const a = approved(); const v = (db.storyViews || []).find(x => x.story_id === id && x.viewer_id === a?.id); if (v) { v.emoji = emoji; save(); } },
     async addComment(post_id, body, parent_id = null, x = {}) {
       const a = approved(); if (!a) fail('Not authorised.'); if (!String(body || '').trim()) fail('Write a comment first.');
       db.comments = db.comments || [];

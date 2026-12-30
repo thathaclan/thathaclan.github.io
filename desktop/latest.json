@@ -1,17 +1,19 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.10.2",
-  "released": "2026-12-30T16:01:12.026Z",
+  "version": "2.11.0",
+  "released": "2026-12-30T16:09:17.329Z",
   "notes": [
-    "React with any emoji on posts, comments and private messages. Thumbs up and thumbs down are first in the row, and ＋ opens every other emoji with a search box and skin colours",
-    "Send animated emojis, GIFs and pictures in comments and private messages: tap 😊 next to the message box",
-    "Private messages now have Like, Reply, Share and Star under each one. A reply shows the message it answers",
-    "Reactions to private messages are seen only by the two people in the conversation"
+    "Stories: share photos, a video of up to 60 seconds or a few words at the top of the Family Wall. The whole family can see them for 24 hours",
+    "React to a story or reply privately. You can see who viewed yours, and keep the ones you love on your profile",
+    "Reels: a new page of short family videos of up to 90 seconds. Swipe up for the next one, and react, comment, give stars or share as on the Family Wall",
+    "Choose the part of a video to share and its cover picture. Videos are made smaller on your device first, so they open quickly for everyone",
+    "Videos and voice recordings now play on the website and in the desktop app, where they could be blocked before",
+    "Super Console: the import form on Data & Backups no longer runs off the edge of the screen"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.10.2.exe",
-    "sha256": "d53138892de32d5f77be12030870fc6f67869419a0ecfc26fb414440473ace8f",
-    "size": 3671183,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.11.0.exe",
+    "sha256": "d00d1d088d02462b39bb53fcef012587680d2056f2be2135e92d92fa39ba6c7e",
+    "size": 3684520,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },

@@ -6,6 +6,7 @@
 const ICONS = {
   champions: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0zM7 6H4v2a3 3 0 003 3M17 6h3v2a3 3 0 01-3 3"/>',
   board: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/>',
+  reels: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 9v6l5-3z"/>',
   inbox: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
   person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   celebrate: '<path d="M4 21h16M5 21v-7a2 2 0 012-2h10a2 2 0 012 2v7M5 16c2 1.5 3 1.5 4.7 0s3-1.5 4.6 0 3 1.5 4.7 0M12 12V8M12 4.5c.8.8.8 2 0 2.5-.8-.5-.8-1.7 0-2.5z"/>',
@@ -32,10 +33,11 @@ const ICONS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
 };
 // The colourful icons of the left menu
-const NAV_ICONS = { board: '🏠', dashboard: '📊', inbox: '💬', champions: '🏆', events: '📅', lineage: '🌳', celebrate: '🎂', ledger: '💰', banking: '🏦', reports: '📈', confirm: '✅', members: '👥', console: '⚡', settings: '⚙️' };
+const NAV_ICONS = { board: '🏠', reels: '🎬', dashboard: '📊', inbox: '💬', champions: '🏆', events: '📅', lineage: '🌳', celebrate: '🎂', ledger: '💰', banking: '🏦', reports: '📈', confirm: '✅', members: '👥', console: '⚡', settings: '⚙️' };
 const NAV = [
   { sec: 'Clan' },
   { id: 'board', label: 'Family Wall', min: 1 },
+  { id: 'reels', label: 'Reels', min: 1 },
   { id: 'dashboard', label: 'Dashboard', min: 1 },
   { id: 'inbox', label: 'Messages', min: 1 },
   { id: 'champions', label: 'Family Champions', min: 1 },
@@ -52,7 +54,7 @@ const NAV = [
   { sec: 'You' },
   { id: 'settings', label: 'Settings', min: 1 }
 ];
-const TITLES = { banking: 'Banking Details', champions: 'Family Champions', board: 'Family Wall', inbox: 'Messages', profile: 'Profile', person: 'Profile', celebrate: 'Birthdays & Remembrance', dashboard: 'Dashboard', events: 'Events & History', lineage: 'Family Tree', ledger: 'Contributions', reports: 'Reports', confirm: 'Confirm Payments', members: 'Members', console: 'Super Console', settings: 'Settings' };
+const TITLES = { banking: 'Banking Details', champions: 'Family Champions', board: 'Family Wall', reels: 'Reels', inbox: 'Messages', profile: 'Profile', person: 'Profile', celebrate: 'Birthdays & Remembrance', dashboard: 'Dashboard', events: 'Events & History', lineage: 'Family Tree', ledger: 'Contributions', reports: 'Reports', confirm: 'Confirm Payments', members: 'Members', console: 'Super Console', settings: 'Settings' };
 
 // ---------------- Connection ----------------
 // Built-in settings come encoded from config.js and are never shown on screen.
@@ -439,7 +441,7 @@ function renderView() {
   const el = $('#view-' + S.view);
   try { fn(el); } catch (e) { console.error(e); el.innerHTML = `<div class="banner warn">Something went wrong showing this page: ${esc(e.message)}</div>`; }
   hydrateImages(el);
-  navRecord(); renderNavBits();
+  navRecord(); renderNavBits(); mediaSync();
 }
 // ---------------- Navigation: back / forward / home, breadcrumbs, section pager ----------------
 // Every place you visit (page, tab, house tree) becomes a browser history entry, so the
@@ -466,6 +468,7 @@ function navRestore(st) {
 function closeOverlays() {
   let closed = false;
   const m = [...document.querySelectorAll('.modal')].pop(); if (m) { closeModal(m); closed = true; }
+  else if (closeMediaOverlay()) closed = true;
   else if (document.getElementById('cmdk')) { closeSearch(); closed = true; }
   else if (document.body.classList.contains('drawer-open')) { toggleDrawer(false); closed = true; }
   else if (document.getElementById('bell-menu')) { closeBell(); closed = true; }
