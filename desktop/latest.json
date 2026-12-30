@@ -1,17 +1,16 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.7.9",
-  "released": "2026-12-29T18:17:48.622Z",
+  "version": "2.8.0",
+  "released": "2026-12-30T07:51:52.821Z",
   "notes": [
-    "Country administrators can now add houses and correct their names, as well as adding and editing people. Moving, archiving or removing a house stays with Clan Administrators",
-    "Add house, Add person, Open tree and Edit buttons are now under every house in the Super Console and in the Grand House windows on the Family Tree, with matching buttons in Contributions and on each house's page",
-    "A new person starts as a child of the house founder; change the parent if needed",
-    "Message the administrators is back on the Family Wall on computers"
+    "The family app can now be installed on any phone from one link: thathaclan.github.io/install. On Android, tap Install. On iPhone, the page shows the three taps Apple asks for",
+    "Send the link to the family on WhatsApp straight from that page",
+    "On a phone, \"Install the app on this phone\" is on the sign-in page and in your account menu"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.7.9.exe",
-    "sha256": "745b6b7dfce1cc2135a02f573ad5190125550e71274efe8082ef80379beadfd0",
-    "size": 1166695,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.8.0.exe",
+    "sha256": "b60d31137e25ad4a3e5e1c00cd472916513b26f78739e6a4ab66cbde49d6d955",
+    "size": 1170008,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },

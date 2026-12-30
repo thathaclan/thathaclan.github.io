@@ -136,6 +136,10 @@ if (hasUpdater()) {
   });
 }
 
+// Website: the phone app is installed from install.html. Hidden once the portal runs as an installed app.
+const onPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const canGetPhoneApp = () => !window.desktop && !matchMedia('(display-mode: standalone)').matches && navigator.standalone !== true;
+
 // Website: offer the Windows app (always the newest full installer from the manifest)
 async function getWindowsApp() {
   try {

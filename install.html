@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="green">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'" />
+  <title>Install the Thatha Descendants app</title>
+  <meta name="description" content="Put the family portal on your phone: the family wall, family tree and contributions, one tap away." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Install the Thatha Descendants app" />
+  <meta property="og:description" content="Put the family portal on your phone: the family wall, family tree and contributions, one tap away." />
+  <meta property="og:url" content="https://thathaclan.github.io/install" />
+  <meta property="og:image" content="https://thathaclan.github.io/icon-512.png" />
+  <meta name="theme-color" content="#072826" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Thatha" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="stylesheet" href="fonts.css" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    html { background: var(--bg0); }
+    html, body { height: auto; min-height: 100%; overflow: auto; user-select: auto; }
+    body { background: radial-gradient(900px 520px at 50% -8%, var(--bg-glow1), transparent 70%), linear-gradient(180deg, var(--bg1), var(--bg0)); background-repeat: no-repeat; min-height: 100vh; color: var(--text); }
+    .ins { box-sizing: border-box; max-width: 460px; margin: 0 auto; padding: calc(28px + env(safe-area-inset-top)) 18px calc(32px + env(safe-area-inset-bottom)); text-align: center; }
+    .ins-icon { width: 104px; height: 104px; border-radius: 24px; margin: 0 auto 16px; display: block; box-shadow: 0 18px 44px -16px var(--shadow), 0 0 0 1px var(--line); }
+    .ins h1 { font-family: 'Cinzel', serif; font-weight: 800; font-size: 25px; line-height: 1.25; margin: 0; color: var(--gold-text); }
+    .ins-lead { margin: 10px auto 22px; max-width: 360px; font-size: 14.5px; line-height: 1.55; color: var(--muted); }
+    .ins-card { text-align: left; padding: 18px; border-radius: 18px; background: var(--surf); border: 1px solid var(--line); }
+    .ins-card h2 { font-size: 15.5px; font-weight: 800; margin: 0 0 12px; color: var(--text-strong); }
+    .ins-card p { font-size: 13.5px; line-height: 1.55; margin: 0 0 12px; color: var(--text); }
+    .ins-card p:last-child { margin-bottom: 0; }
+    .ins .btn { width: 100%; min-height: 48px; justify-content: center; font-size: 15px; box-sizing: border-box; white-space: normal; text-align: center; }
+    .ins .btn + .btn { margin-top: 10px; }
+    .ins ol { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+    .ins li { counter-increment: s; position: relative; padding: 4px 0 14px 42px; font-size: 14.5px; line-height: 1.5; }
+    .ins li:last-child { padding-bottom: 2px; }
+    .ins li::before { content: counter(s); position: absolute; left: 0; top: 1px; width: 28px; height: 28px; line-height: 28px; text-align: center; border-radius: 50%; font-weight: 800; font-size: 13px; color: #072826; background: linear-gradient(160deg, var(--gold-l), var(--gold)); }
+    .ins li small { display: block; color: var(--muted); font-size: 12.5px; }
+    .ins .ic { display: inline-block; vertical-align: -5px; width: 22px; height: 22px; fill: none; stroke: var(--gold-text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .ins-bar { height: 6px; margin: 14px 0 10px; border-radius: 9px; background: var(--track); overflow: hidden; }
+    .ins-bar i { display: block; height: 100%; width: 0; border-radius: 9px; background: linear-gradient(90deg, var(--gold-d), var(--gold-l)); transition: width .5s linear; }
+    #ins-manual, .ins-links { margin-top: 14px; }
+    .ins-links a, .ins-links button { display: inline-block; padding: 12px 10px; background: none; border: 0; font: inherit; font-size: 13.5px; font-weight: 700; color: var(--gold-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .ins-card .ins-note { font-size: 12.5px; line-height: 1.5; color: var(--muted); margin: 14px 0 0; text-align: center; }
+    .ins [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="antialiased">
+  <main class="ins">
+    <img class="ins-icon" src="icon-512.png" alt="" />
+    <h1>Thatha Descendants</h1>
+    <p class="ins-lead">Put the family app on your phone. The family wall, family tree and contributions, one tap away.</p>
+    <div id="ins-body" aria-live="polite"><div class="ins-card"><a class="btn btn-gold" href="index.html">Open the family portal</a></div></div>
+    <div class="ins-links">
+      <button type="button" id="ins-share">Send this link on WhatsApp</button>
+      <a href="index.html" id="ins-web">Use it in the browser instead</a>
+    </div>
+  </main>
+  <script src="install.js"></script>
+</body>
+</html>

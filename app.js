@@ -218,6 +218,7 @@ function renderSignIn(a, tab) {
     ${authCardHead('Clan Treasury &amp; Family Tree', 'The Charles Thatha Ncube family portal, for descendants in South Africa, the UK, Zimbabwe and around the world.')}
     <div class="auth-tabs"><div class="seg"><button class="${tab === 'signin' ? 'on' : ''}" onclick="renderSignIn($('#auth'),'signin')">Sign in</button><button class="${tab === 'register' ? 'on' : ''}" onclick="renderSignIn($('#auth'),'register')">Register</button></div></div>
     <div id="auth-body"></div>
+    ${canGetPhoneApp() && onPhone() ? '<a class="btn btn-ghost" style="width:100%;margin-top:14px;justify-content:center;box-sizing:border-box" href="install.html">Install the app on this phone</a>' : ''}
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:18px;gap:10px;flex-wrap:wrap">
       <span class="t-muted" style="font-size:11.5px">${demo ? '<b class="t-warn">Demo mode</b> · data stays on this device' : '🔒 Secured by Supabase'}</span>
       ${demo ? '<button class="linkish" onclick="connectionForm()">Database connection</button>' : ''}
@@ -367,6 +368,7 @@ function renderUserMenu() {
       ${item('bell', 'Notifications', "openSettings('notifications')")}
       ${item('sliders', 'Preferences', "openSettings('preferences')")}
       ${item('download', 'My data &amp; activity', "openSettings('data')")}
+      ${canGetPhoneApp() ? item('download', onPhone() ? 'Install the app on this phone' : 'Get the phone app', "location.href='install.html'") : ''}
       ${!window.desktop && !/Android|iPhone|iPad/i.test(navigator.userAgent) ? item('download', 'Get the Windows app', 'getWindowsApp()') : ''}
       ${window.desktop?.updates ? item('refresh', UPD.s?.state === 'ready' ? `Update to ${esc(UPD.s.latest.version)} now` : 'App updates', UPD.s?.state === 'ready' ? 'updInstall()' : "openSettings('updates')", UPD.s?.state === 'ready' ? 'um-update' : '') : ''}
     </div>
@@ -405,6 +407,7 @@ function showHelp() {
           <li>Record a payment under <b>Contributions</b>; your country's administrator confirms it.</li>
           <li>Find yourself under <b>Family Tree</b> and press <b>This is me</b>.</li>
           <li>Change your photo, password, theme and e-mails under <b>Settings</b>.</li>
+          <li>Want it on a phone? Open <b>thathaclan.github.io/install</b> on that phone.</li>
           <li>Not receiving e-mails? Check Spam and add <b>thatha.descendants@gmail.com</b> to your contacts.</li>
         </ul></div>
       <p class="t-muted" style="font-size:12px">Questions or problems: contact your house representative or the family administrators via the e-mail address above. Version ${esc(window.APP_VERSION || '2.1')} · ${S.api?.mode === 'demo' ? 'Demo mode' : 'Live'}.</p>
