@@ -171,7 +171,8 @@ function openChat(id) {
 }
 function msgBubble(x) {
   const att = x.attachment_ref ? (isAudio(x.attachment_ref) ? `<audio controls preload="none" data-src="${esc(x.attachment_ref)}"></audio>` : isVideo(x.attachment_ref) ? `<button class="msg-att video" data-att="${esc(x.attachment_ref)}"><span class="gal-play">▶</span></button>` : `<button class="msg-att" data-img="${esc(x.attachment_ref)}" data-att="${esc(x.attachment_ref)}"></button>`) : '';
-  return `<div class="ib-m ${x.sender_id === meId() ? 'me' : ''}">${att}${x.body ? `<p>${linkify(x.body)}</p>` : ''}<small>${new Date(x.created_at).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })}${x.sender_id === meId() ? (x.read_at ? ' · ✓✓' : ' · ✓') : ''}</small></div>`;
+  const st = stickerHTML(x.sticker, 'big');
+  return `<div class="ib-w ${x.sender_id === meId() ? 'me' : ''}" data-msg="${x.id}"><div class="ib-m ${x.sender_id === meId() ? 'me' : ''} ${st ? 'stk' : ''}">${msgQuote(x)}${att}${st}${x.body && !st ? `<p>${linkify(x.body)}</p>` : ''}<small>${new Date(x.created_at).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })}${x.sender_id === meId() ? (x.read_at ? ' · ✓✓' : ' · ✓') : ''}</small></div>${msgExtras(x)}</div>`;
 }
 function chatWin(id) {
   const msgs = (D().messages || []).filter(x => (x.sender_id === id && x.recipient_id === meId()) || (x.sender_id === meId() && x.recipient_id === id)).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).slice(-60);
@@ -179,7 +180,7 @@ function chatWin(id) {
   return `<div class="chat-win ${DOCK.min[id] ? 'min' : ''}" data-w="${id}">
     <div class="chat-head" data-min>${avatarP(id)}<span><b>${esc(memberName(id))}</b><small>${lastSeenText(id)}</small></span>${unread ? `<em>${unread}</em>` : ''}<span class="dock-acts"><button title="Appreciate" data-star>⭐</button><button title="Open profile" data-prof>👤</button><button title="Close" data-close>✕</button></span></div>
     ${DOCK.min[id] ? '' : `<div class="chat-body">${msgs.map(msgBubble).join('') || `<div class="ib-empty"><span>👋🏾</span><small>Say hello to ${esc(firstOf(id))}</small></div>`}</div>
-    <form class="chat-send"><label class="chat-att" title="Attach a photo, video or audio">📎<input type="file" accept="image/*,video/*,audio/*" hidden></label><textarea rows="1" maxlength="4000" placeholder="Write a message…"></textarea><button class="btn btn-gold xs" type="submit">Send</button></form>`}
+    ${replyBarHTML(id)}<form class="chat-send"><label class="chat-att" title="Attach a photo, video or audio">📎<input type="file" accept="image/*,video/*,audio/*" hidden></label><button type="button" class="chat-att" data-emo title="Emojis, animations and GIFs" aria-label="Emojis, animations and GIFs">😊</button><textarea rows="1" maxlength="4000" placeholder="Write a message…"></textarea><button class="btn btn-gold xs" type="submit">Send</button></form>`}
   </div>`;
 }
 function wireChat(w) {
@@ -188,19 +189,20 @@ function wireChat(w) {
   w.querySelector('[data-close]').onclick = () => { DOCK.chats = DOCK.chats.filter(x => x !== id); saveDock(); renderDock(); };
   w.querySelector('[data-prof]').onclick = () => openProfile(id);
   w.querySelector('[data-star]').onclick = () => giveStars(id);
-  const body = w.querySelector('.chat-body'); if (body) { body.scrollTop = body.scrollHeight; wireAttachments(body); }
+  const body = w.querySelector('.chat-body'); if (body) { body.scrollTop = body.scrollHeight; wireAttachments(body); wireMessages(body); }
   if (!DOCK.min[id] && (D().messages || []).some(x => x.sender_id === id && x.recipient_id === meId() && !x.read_at)) S.api.markRead(id).then(() => { (D().messages || []).forEach(x => { if (x.sender_id === id && x.recipient_id === meId()) x.read_at = x.read_at || new Date().toISOString(); }); renderChrome(); }).catch(() => {});
   const f = w.querySelector('.chat-send'); if (!f) return;
   const ta = f.querySelector('textarea');
   ta.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); f.requestSubmit(); } };
   ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = Math.min(110, ta.scrollHeight) + 'px'; };
+  f.querySelector('[data-emo]').onclick = () => chatPicker(id, () => document.querySelector(`.chat-win[data-w="${id}"] textarea`));
   f.querySelector('input[type=file]').onchange = async (e) => { const file = e.target.files[0]; e.target.value = ''; if (file) await sendWithAttachment(id, ta.value.trim(), file); };
-  f.onsubmit = async (e) => { e.preventDefault(); const v = ta.value.trim(); if (!v) return nudgeEmpty(ta, 'Type a message first.'); ta.disabled = true; try { const row = await S.api.sendMessage(id, v); (D().messages = D().messages || []).unshift(row); ta.value = ''; DRAFTS[id] = ''; renderDock(); refresh(); } catch (er) { ta.disabled = false; toast(er.message, true); } };
+  f.onsubmit = async (e) => { e.preventDefault(); const v = ta.value.trim(); if (!v) return nudgeEmpty(ta, 'Type a message first.'); ta.disabled = true; try { await sendMessageTo(id, v); ta.value = ''; DRAFTS[id] = ''; renderDock(); refresh(); } catch (er) { ta.disabled = false; toast(er.message, true); } };
 }
 async function sendWithAttachment(to, text, file) {
   if (file.size > 50 * 1024 * 1024) return toast('Please choose a file under 50 MB.', true);
   const f = /^image\//.test(file.type) ? await shrinkImage(file) : file;
-  await act(async () => { const ref = await S.api.uploadFile('media', f); const row = await S.api.sendMessage(to, text, ref); (D().messages = D().messages || []).unshift(row); }, 'Sent.');
+  await act(async () => { const ref = await S.api.uploadFile('media', f); await sendMessageTo(to, text, ref); DRAFTS[to] = ''; const t = document.querySelector(`.chat-win[data-w="${to}"] textarea`); if (t) t.value = ''; }, 'Sent.');
   renderDock(); if (S.view === 'inbox') renderView();
 }
 function wireAttachments(root) {

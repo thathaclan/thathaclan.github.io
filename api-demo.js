@@ -262,6 +262,7 @@ function createDemoApi() {
         contributions: appr ? db.contributions : [], announcements: appr ? db.announcements : [], tributes: appr ? (db.tributes || (db.tributes = [])) : [],
         messages: appr ? (db.messages || []).filter(x => x.sender_id === m.id || x.recipient_id === m.id) : [],
         posts: appr ? (db.posts || []) : [], comments: appr ? (db.comments || []) : [], reactions: appr ? (db.reactions || []) : [], commentReactions: appr ? (db.commentReactions || []) : [],
+        messageReactions: appr ? (db.messageReactions || []).filter(r => (db.messages || []).some(x => x.id === r.message_id && (x.sender_id === m.id || x.recipient_id === m.id))) : [],
         media: appr ? (db.media || []) : [], pphotos: appr ? (db.pphotos || []) : [],
         connections: appr ? demoConnections() : [],
         endorsements: appr ? (db.endorsements || []) : [], votes: appr ? (db.votes || []) : [], views: appr ? (db.views || []).filter(v => v.viewed_id === m.id || v.viewer_id === m.id) : [],
@@ -439,12 +440,17 @@ function createDemoApi() {
       if (on) db.endorsements.push({ endorser_id: a.id, member_id: member, skill, created_at: now() }); save();
     },
     async vote(post_id, option) { const a = approved(); if (!a) fail('Not authorised.'); db.votes = (db.votes || []).filter(v => !(v.post_id === post_id && v.member_id === a.id)); db.votes.push({ post_id, member_id: a.id, option, created_at: now() }); save(); },
-    async sendMessage(to, body, attachment_ref) {
+    async sendMessage(to, body, attachment_ref, x = {}) {
       const a = approved(); if (!a) fail('Not authorised.');
       if (!String(body || '').trim() && !attachment_ref) fail('Write a message first.');
       if (to === a.id) fail('You cannot message yourself.');
       if (!db.profiles.some(p => p.id === to && p.status === 'approved')) fail('That person is not an approved member.');
-      db.messages = db.messages || []; const row = { id: uid(), sender_id: a.id, recipient_id: to, body: body || '', attachment_ref: attachment_ref || null, created_at: now(), read_at: null }; db.messages.unshift(row); demoCheck(a.id); demoCheck(to); save(); return row;
+      db.messages = db.messages || []; const row = { id: uid(), sender_id: a.id, recipient_id: to, body: body || '', attachment_ref: attachment_ref || null, reply_to: x.reply_to || null, sticker: x.sticker || null, created_at: now(), read_at: null }; db.messages.unshift(row); demoCheck(a.id); demoCheck(to); save(); return row;
+    },
+    async reactMessage(message_id, emoji) {
+      const a = approved(); const x = (db.messages || []).find(m => m.id === message_id); if (!a || !x || ![x.sender_id, x.recipient_id].includes(a.id)) fail('Not authorised.');
+      db.messageReactions = (db.messageReactions || []).filter(r => !(r.message_id === message_id && r.member_id === a.id));
+      if (emoji) db.messageReactions.push({ message_id, member_id: a.id, emoji, created_at: now() }); save();
     },
     async markRead(from) { const a = approved(); let n = 0; (db.messages || []).forEach(x => { if (x.recipient_id === a?.id && x.sender_id === from && !x.read_at) { x.read_at = now(); n++; } }); save(); return n; },
     async addPost(p) {
@@ -463,11 +469,11 @@ function createDemoApi() {
       Object.assign(x, patch); save();
     },
     async deletePost(id) { const a = approved(); const x = (db.posts || []).find(p => p.id === id); if (!x) return; if (x.author_id !== a?.id && !hasRank('clan_admin')) fail('Not authorised.'); db.posts = db.posts.filter(p => p.id !== id); db.comments = (db.comments || []).filter(c => c.post_id !== id); db.reactions = (db.reactions || []).filter(r => r.post_id !== id); save(); },
-    async addComment(post_id, body, parent_id = null) {
+    async addComment(post_id, body, parent_id = null, x = {}) {
       const a = approved(); if (!a) fail('Not authorised.'); if (!String(body || '').trim()) fail('Write a comment first.');
       db.comments = db.comments || [];
       if (parent_id && !db.comments.some(c => c.id === parent_id && c.post_id === post_id)) fail('The comment you are replying to is no longer there.');
-      const row = { id: uid(), post_id, parent_id, author_id: a.id, body, created_at: now(), edited_at: null }; db.comments.push(row); demoCheck(a.id); save(); return row;
+      const row = { id: uid(), post_id, parent_id, author_id: a.id, body, sticker: x.sticker || null, media_ref: x.media_ref || null, created_at: now(), edited_at: null }; db.comments.push(row); demoCheck(a.id); save(); return row;
     },
     async updateComment(id, body) {
       const a = approved(); const x = (db.comments || []).find(c => c.id === id); if (!x) fail('Comment not found.');

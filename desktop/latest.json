@@ -1,18 +1,17 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.10.1",
-  "released": "2026-12-30T15:56:49.989Z",
+  "version": "2.10.2",
+  "released": "2026-12-30T16:01:12.026Z",
   "notes": [
-    "Family Wall on a computer: the far right now holds much more. \"Family you may know\" has moved there, next to the Star of the Family, with a Hello button for each person",
-    "New: Recent activity sums up what the family has been doing, with this week's numbers. Tap a line to go to that post, \"Expand all\" to see everything, or share the week on WhatsApp",
-    "Family members shows the 5 most recently active. \"Expand all\" opens the whole family with a search, when each person was last active and the last thing they did",
-    "Also on the right: open family events and how far along they are, the posts most talked about, and new members to welcome",
-    "On a phone or tablet, the same is under the new \"What's new\" tab on the Family Wall"
+    "React with any emoji on posts, comments and private messages. Thumbs up and thumbs down are first in the row, and ＋ opens every other emoji with a search box and skin colours",
+    "Send animated emojis, GIFs and pictures in comments and private messages: tap 😊 next to the message box",
+    "Private messages now have Like, Reply, Share and Star under each one. A reply shows the message it answers",
+    "Reactions to private messages are seen only by the two people in the conversation"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.10.1.exe",
-    "sha256": "ae8e3bfd9bb2c46b820572a5900f48108a9c6b257af2503063bb96bc811d973f",
-    "size": 1181184,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.10.2.exe",
+    "sha256": "d53138892de32d5f77be12030870fc6f67869419a0ecfc26fb414440473ace8f",
+    "size": 3671183,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },

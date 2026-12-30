@@ -287,7 +287,7 @@ VIEW_RENDER.inbox = (el) => {
   </div>`;
   hydrateImages(el);
   if (w) {
-    const box = $('.ib-msgs', el); if (box) { box.scrollTop = box.scrollHeight; wireAttachments(box); }
+    const box = $('.ib-msgs', el); if (box) { box.scrollTop = box.scrollHeight; wireAttachments(box); wireMessages(box); }
     if ((D().messages || []).some(x => x.sender_id === w && x.recipient_id === meId() && !x.read_at)) S.api.markRead(w).then(() => { (D().messages || []).forEach(x => { if (x.sender_id === w && x.recipient_id === meId() && !x.read_at) x.read_at = new Date().toISOString(); }); renderChrome(); }).catch(() => {});
     const ta = $('#ib-text', el); if (ta && matchMedia('(hover: hover)').matches) ta.focus({ preventScroll: true });
   }
@@ -300,7 +300,7 @@ function threadHTML(w) {
       <button class="ib-who" onclick="openProfile('${w}')">${avatarP(w)}<span><b>${esc(memberName(w))}</b><small>${lastSeenText(w)} · ${esc(houseLabel(member(w).child_house_id))}${conn ? ` · ${bondLabel(conn.n)}` : ''}</small></span></button><button class="btn btn-ghost xs" style="margin-left:auto" onclick="giveStars('${w}')" title="Appreciate">⭐</button></div>
     <div class="ib-msgs">${msgs.map(x => { const d = fmtDate(x.created_at, { weekday: 'short', day: 'numeric', month: 'short' }); const sep = d !== lastDay ? `<div class="ib-day">${d}</div>` : ''; lastDay = d;
       return `${sep}${msgBubble(x)}`; }).join('') || `<div class="ib-empty"><span>👋🏾</span><b>Say hello to ${esc(firstOf(w))}</b></div>`}</div>
-    <form class="ib-send" onsubmit="event.preventDefault();sendMsg('${w}')"><label class="chat-att" title="Attach a photo, video or audio">📎<input type="file" accept="image/*,video/*,audio/*" hidden onchange="const f=this.files[0];this.value='';if(f)sendWithAttachment('${w}',document.getElementById('ib-text').value.trim(),f)"></label><textarea id="ib-text" rows="1" maxlength="4000" placeholder="Write a message…" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&matchMedia('(hover: hover)').matches){event.preventDefault();sendMsg('${w}')}" oninput="this.style.height='auto';this.style.height=Math.min(140,this.scrollHeight)+'px'"></textarea><button class="btn btn-gold" type="submit">Send</button></form>`;
+    ${replyBarHTML(w)}<form class="ib-send" onsubmit="event.preventDefault();sendMsg('${w}')"><label class="chat-att" title="Attach a photo, video or audio">📎<input type="file" accept="image/*,video/*,audio/*" hidden onchange="const f=this.files[0];this.value='';if(f)sendWithAttachment('${w}',document.getElementById('ib-text').value.trim(),f)"></label><button type="button" class="chat-att" onclick="chatPicker('${w}',()=>document.getElementById('ib-text'))" title="Emojis, animations and GIFs" aria-label="Emojis, animations and GIFs">😊</button><textarea id="ib-text" rows="1" maxlength="4000" placeholder="Write a message…" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&matchMedia('(hover: hover)').matches){event.preventDefault();sendMsg('${w}')}" oninput="this.style.height='auto';this.style.height=Math.min(140,this.scrollHeight)+'px'"></textarea><button class="btn btn-gold" type="submit">Send</button></form>`;
 }
 function newMessageHTML() {
   return `<div class="ib-top"><button class="nb nb-round ib-back" onclick="S.inboxNew=false;renderView()" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><b style="margin-left:6px">New message</b></div>
@@ -312,19 +312,19 @@ function newMessageHTML() {
 async function sendMsg(to) {
   const ta = $('#ib-text'); const body = (ta?.value || '').trim(); if (!body) return nudgeEmpty(ta, 'Type a message first.');
   ta.disabled = true;
-  try { const row = await S.api.sendMessage(to, body); (D().messages = D().messages || []).unshift(row); S.inboxWith = to; S.inboxNew = false; renderView(); refresh(); }
+  try { await sendMessageTo(to, body); S.inboxWith = to; S.inboxNew = false; renderView(); refresh(); }
   catch (e) { ta.disabled = false; toast(e.message || 'Could not send.', true); }
 }
 
 // ---------------- Family wall ----------------
 // Facebook-style post: header, text, full-width media, reaction summary, Like · Comment · Share bar, bubble comments
-const RX_LABEL = { '👍': 'Like', '❤️': 'Love', '🙏': 'Amen', '😂': 'Haha', '🎉': 'Celebrate', '😢': 'Sad' };
-const RX_ORDER = ['👍', '❤️', '🙏', '😂', '🎉', '😢'];
+const RX_LABEL = { '👍': 'Like', '👎': 'Dislike', '❤️': 'Love', '🙏': 'Amen', '😂': 'Haha', '🎉': 'Celebrate', '😢': 'Sad' };
+const RX_ORDER = ['👍', '👎', '❤️', '🙏', '😂', '🎉', '😢'];
 function postHTML(p) {
   const rx = (D().reactions || []).filter(r => r.post_id === p.id), cm = (D().comments || []).filter(c => c.post_id === p.id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
   const mineP = p.author_id === meId(), admin = can.countryAdmin();
   const myRx = rx.find(r => r.member_id === meId());
-  const top = RX_ORDER.map(e => [e, rx.filter(r => r.emoji === e).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const top = topReactions(rx);
   const others = rx.length - (myRx ? 1 : 0);
   const who = myRx ? (others ? `You and ${others} other${others === 1 ? '' : 's'}` : 'You') : rx.length ? (rx.length === 1 ? memberName(rx[0].member_id) : `${firstOf(rx[0].member_id)} and ${rx.length - 1} other${rx.length - 1 === 1 ? '' : 's'}`) : '';
   const hs = house(member(p.author_id)?.child_house_id)?.name;
@@ -339,18 +339,18 @@ function postHTML(p) {
     ${pollHTML(p)}
     ${p.media_ref ? (isAudio(p.media_ref) ? `<div class="post-audio"><span>🎙️</span><audio controls preload="none" data-src="${esc(p.media_ref)}"></audio></div>` : `<button class="post-media ${isVideo(p.media_ref) ? 'video' : ''}" ${isVideo(p.media_ref) ? '' : `data-img="${esc(p.media_ref)}"`} data-open-media>${isVideo(p.media_ref) ? '<span class="gal-play">▶</span>' : ''}</button>`) : ''}
     ${rx.length || cm.length ? `<div class="post-sum">
-      ${rx.length ? `<button class="rx-sum" data-rxwho><span class="rx-stack">${top.map(([e]) => `<i>${e}</i>`).join('')}</span>${esc(who)}</button>` : '<span></span>'}
+      ${rx.length ? `<button class="rx-sum" data-rxwho><span class="rx-stack">${top.map(e => `<i>${esc(e)}</i>`).join('')}</span>${esc(who)}</button>` : '<span></span>'}
       ${cm.length ? `<button class="link-btn" data-focus-cmt>${cm.length} comment${cm.length === 1 ? '' : 's'}</button>` : ''}</div>` : ''}
     <div class="post-actions">
-      <div class="rx-wrap"><button class="pa ${myRx ? 'on' : ''}" data-like>${myRx ? `<span class="pa-e">${myRx.emoji}</span> ${RX_LABEL[myRx.emoji] || 'Like'}` : '<span class="pa-i">👍</span> Like'}</button>
-        <div class="rx-pick" role="menu">${RX_ORDER.map(e => `<button data-rx="${e}" title="${RX_LABEL[e]}">${e}</button>`).join('')}</div></div>
+      <div class="rx-wrap"><button class="pa ${myRx ? 'on' : ''}" data-like>${myRx ? rxLabel(myRx) : '<span class="pa-i">👍</span> Like'}</button>
+        ${rxPickHTML('rx')}</div>
       <button class="pa" data-focus-cmt><span class="pa-i">💬</span> Comment</button>
       <button class="pa" data-share><span class="pa-i">↗</span> Share</button>
       ${p.author_id !== meId() ? `<button class="pa" onclick="giveStars('${p.author_id}','post:${p.id}')" title="Appreciate ${esc(memberName(p.author_id))}"><span class="pa-i">⭐</span> ${p.kind === 'achievement' ? 'Congratulate' : 'Star'}</button>` : ''}
     </div>
     <div class="post-comments">
       ${threadsHTML(p, cm)}
-      <form class="cmt-new" data-cform>${memberAvatar(meId(), 'sm')}<div class="cmt-pill"><input maxlength="2000" placeholder="Write a comment…" enterkeyhint="send" value="${esc(S.cmtDraft?.[p.id] || '')}"><button type="submit" aria-label="Post comment">➤</button></div></form>
+      <form class="cmt-new" data-cform>${memberAvatar(meId(), 'sm')}<div class="cmt-pill"><input maxlength="2000" placeholder="Write a comment…" enterkeyhint="send" value="${esc(S.cmtDraft?.[p.id] || '')}"><button type="button" data-emo aria-label="Emojis, animations and GIFs">😊</button><button type="submit" aria-label="Post comment">➤</button></div></form>
     </div>
   </article>`;
 }
@@ -379,19 +379,23 @@ function threadsHTML(p, cm) {
 function commentHTML(c, answers) {
   const rx = (D().commentReactions || []).filter(r => r.comment_id === c.id), my = rx.find(r => r.member_id === meId()), mine = c.author_id === meId();
   const stars = (D().stars || []).filter(s => s.context === 'comment:' + c.id), nStars = stars.reduce((n, s) => n + s.stars, 0);
-  const faces = RX_ORDER.filter(e => rx.some(r => r.emoji === e)).slice(0, 3);
-  return `<div class="cmt">${memberAvatar(c.author_id, 'sm')}<div class="cmt-col"><div class="cmt-bub"><b onclick="openProfile('${c.author_id}')">${esc(memberName(c.author_id))}</b>${answers ? `<em class="cmt-to">↪ ${esc(firstOf(answers.author_id))}</em>` : ''}<span>${linkify(c.body)}</span></div>
-    ${rx.length || nStars ? `<div class="cmt-sum">${rx.length ? `<button class="rx-sum" data-crxwho aria-label="See who reacted"><span class="rx-stack">${faces.map(e => `<i>${e}</i>`).join('')}</span>${rx.length}</button>` : ''}${nStars ? `<span title="${esc(stars.map(s => memberName(s.giver_id)).join(', '))}">⭐ ${nStars}</span>` : ''}</div>` : ''}
+  const faces = topReactions(rx), st = stickerHTML(c.sticker, 'big'), words = st || (c.media_ref && c.body === PHOTO_ONLY) ? '' : linkify(c.body);
+  return `<div class="cmt">${memberAvatar(c.author_id, 'sm')}<div class="cmt-col"><div class="cmt-bub"><b onclick="openProfile('${c.author_id}')">${esc(memberName(c.author_id))}</b>${answers ? `<em class="cmt-to">↪ ${esc(firstOf(answers.author_id))}</em>` : ''}${words ? `<span>${words}</span>` : ''}${st}${c.media_ref ? `<button class="cmt-pic" data-img="${esc(c.media_ref)}" data-cpic aria-label="Open the picture"></button>` : ''}</div>
+    ${rx.length || nStars ? `<div class="cmt-sum">${rx.length ? `<button class="rx-sum" data-crxwho aria-label="See who reacted"><span class="rx-stack">${faces.map(e => `<i>${esc(e)}</i>`).join('')}</span>${rx.length}</button>` : ''}${nStars ? `<span title="${esc(stars.map(s => memberName(s.giver_id)).join(', '))}">⭐ ${nStars}</span>` : ''}</div>` : ''}
     <div class="cmt-meta"><span title="${esc(fmtDateTime(c.created_at))}">${timeAgo(c.created_at)}${c.edited_at ? ' · edited' : ''}</span>
-      <div class="rx-wrap"><button class="${my ? 'on' : ''}" data-clike>${my ? `${my.emoji} ${RX_LABEL[my.emoji] || 'Like'}` : '<i>👍</i> Like'}</button><div class="rx-pick" role="menu">${RX_ORDER.map(e => `<button data-crx="${e}" title="${RX_LABEL[e]}">${e}</button>`).join('')}</div></div>
+      <div class="rx-wrap"><button class="${my ? 'on' : ''}" data-clike>${my ? rxLabel(my) : '<i>👍</i> Like'}</button>${rxPickHTML('crx')}</div>
       <button data-reply><i>💬</i> Reply</button><button data-cshare><i>↗</i> Share</button>
-      ${mine ? '<button data-cedit><i>✏️</i> Edit</button>' : `<button data-cstar title="Appreciate ${esc(memberName(c.author_id))}"><i>⭐</i> Star</button>`}
+      ${mine ? (st ? '' : '<button data-cedit><i>✏️</i> Edit</button>') : `<button data-cstar title="Appreciate ${esc(memberName(c.author_id))}"><i>⭐</i> Star</button>`}
       ${mine || can.rank() >= 4 ? '<button data-dc>Remove</button>' : ''}</div></div></div>`;
 }
-const replyFormHTML = (c) => `<form class="cmt-new" data-rform="${c.id}">${memberAvatar(meId(), 'sm')}<div class="cmt-pill"><input maxlength="2000" placeholder="Reply to ${esc(firstOf(c.author_id))}…" enterkeyhint="send" value="${esc(S.cmtDraft?.[c.id] || '')}"><button type="button" data-rcancel aria-label="Cancel reply">✕</button><button type="submit" aria-label="Post reply">➤</button></div></form>`;
+const replyFormHTML = (c) => `<form class="cmt-new" data-rform="${c.id}">${memberAvatar(meId(), 'sm')}<div class="cmt-pill"><input maxlength="2000" placeholder="Reply to ${esc(firstOf(c.author_id))}…" enterkeyhint="send" value="${esc(S.cmtDraft?.[c.id] || '')}"><button type="button" data-emo aria-label="Emojis, animations and GIFs">😊</button><button type="button" data-rcancel aria-label="Cancel reply">✕</button><button type="submit" aria-label="Post reply">➤</button></div></form>`;
 // Comment and reply boxes keep what was typed while the wall refreshes; it is cleared once the comment is saved
 function wireCommentBox(f, postId, parentId) {
   const i = f.querySelector('input'), key = parentId || postId;
+  const box = () => document.querySelector(parentId ? `[data-rform="${parentId}"] input` : `[data-post="${postId}"] [data-cform] input`);
+  const send = (body, extra) => act(async () => { await S.api.addComment(postId, body, parentId, typeof extra === 'function' ? await extra() : extra); S.openComments = { ...(S.openComments || {}), [postId]: true }; if (S.replyTo === parentId) S.replyTo = null; });
+  f.querySelector('[data-emo]').onclick = () => openEmojiPicker({ title: 'Emojis, animations and GIFs', onEmoji: (e) => { const b = box(); if (b) insertAt(b, e); }, onSticker: (e, code) => send(e, { sticker: code }),
+    onFile: (file) => { const words = (S.cmtDraft?.[key] || '').trim(); send(words || PHOTO_ONLY, async () => ({ media_ref: await S.api.uploadFile('media', await shrinkImage(file)) })).then(ok => { if (ok) { delete S.cmtDraft?.[key]; renderView(); } }); } });
   i.oninput = () => { S.cmtDraft = { ...(S.cmtDraft || {}), [key]: i.value }; };
   f.onsubmit = async (e) => {
     e.preventDefault(); const v = i.value.trim(); if (!v) return nudgeEmpty(i, parentId ? 'Write a reply first.' : 'Write a comment first.');
@@ -404,7 +408,8 @@ function wireComments(el, p) {
     const c = (D().comments || []).find(x => x.id === t.dataset.cmt), box = t.querySelector('.cmt'); if (!c) return;
     const on = (sel, fn) => box.querySelector(sel)?.addEventListener('click', fn), rxOf = () => (D().commentReactions || []).filter(r => r.comment_id === c.id);
     wireLike(box.querySelector('[data-clike]'), box.querySelector('.rx-wrap'), () => rxOf().find(r => r.member_id === meId()), (e) => setCommentReaction(c.id, e));
-    box.querySelectorAll('[data-crx]').forEach(b => b.onclick = () => { box.querySelector('.rx-wrap').classList.remove('show'); setCommentReaction(c.id, b.dataset.crx); });
+    wireRxPick(box.querySelector('.rx-wrap'), 'crx', (e) => setCommentReaction(c.id, e));
+    on('[data-cpic]', () => openLightbox([{ ref: c.media_ref, by: c.author_id, at: c.created_at, kind: 'photo' }]));
     on('[data-crxwho]', () => reactionsWho(rxOf()));
     on('[data-reply]', () => { S.replyTo = c.id; renderView(); const f = document.querySelector(`[data-rform="${c.id}"]`); f?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); f?.querySelector('input').focus({ preventScroll: true }); });
     on('[data-cshare]', () => shareComment(c, p));
@@ -463,7 +468,7 @@ function shareWallText(title, text, copied) {
 }
 function reactionsWho(rx) {
   const m = openModal(`<div class="modal-head"><h3>Reactions · ${rx.length}</h3><button class="x" data-x>✕</button></div>
-    <div class="pm-list">${rx.map(r => `<button class="um-item" onclick="closeModal();openProfile('${r.member_id}')">${memberAvatar(r.member_id, 'sm')}<span>${esc(memberName(r.member_id))}</span><b style="margin-left:auto;font-size:18px">${r.emoji}</b></button>`).join('')}</div>`);
+    <div class="pm-list">${rx.map(r => `<button class="um-item" onclick="closeModal();openProfile('${r.member_id}')">${memberAvatar(r.member_id, 'sm')}<span>${esc(memberName(r.member_id))}</span><b style="margin-left:auto;font-size:18px">${esc(r.emoji)}</b></button>`).join('')}</div>`);
   m.querySelector('[data-x]').onclick = () => closeModal(m);
 }
 // Tap Like to like or undo; hold it (or hover on a computer) to pick another reaction
@@ -481,7 +486,7 @@ function wirePosts(root) {
     const id = el.dataset.post, p = (D().posts || []).find(x => x.id === id); if (!p) return;
     const wrap = el.querySelector('.post-actions .rx-wrap');
     wireLike(el.querySelector('[data-like]'), wrap, () => (D().reactions || []).find(r => r.post_id === id && r.member_id === meId()), (e) => setMyReaction(id, e));
-    el.querySelectorAll('[data-rx]').forEach(b => b.onclick = () => { wrap.classList.remove('show'); setMyReaction(id, b.dataset.rx); });
+    wireRxPick(wrap, 'rx', (e) => setMyReaction(id, e));
     el.querySelector('[data-rxwho]')?.addEventListener('click', () => reactionsWho((D().reactions || []).filter(r => r.post_id === id)));
     el.querySelectorAll('[data-focus-cmt]').forEach(b => b.onclick = () => focusComment(id));
     el.querySelector('[data-share]').onclick = () => sharePost(p);
