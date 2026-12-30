@@ -1,17 +1,18 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.10.0",
-  "released": "2026-12-30T15:51:53.699Z",
+  "version": "2.10.1",
+  "released": "2026-12-30T15:56:49.989Z",
   "notes": [
-    "Stars now say what they are really for: a post, a comment, a family milestone or something else the person did in the portal. No reason is chosen for you any more",
-    "Thanking someone for something outside the portal? Say it in your own words, and the family sees exactly those words",
-    "Earlier stars are all kept. Labels such as \"helpful\" or \"a great storyteller\" are no longer shown where nothing supports them",
-    "The e-mail about a star also says what it is for"
+    "Family Wall on a computer: the far right now holds much more. \"Family you may know\" has moved there, next to the Star of the Family, with a Hello button for each person",
+    "New: Recent activity sums up what the family has been doing, with this week's numbers. Tap a line to go to that post, \"Expand all\" to see everything, or share the week on WhatsApp",
+    "Family members shows the 5 most recently active. \"Expand all\" opens the whole family with a search, when each person was last active and the last thing they did",
+    "Also on the right: open family events and how far along they are, the posts most talked about, and new members to welcome",
+    "On a phone or tablet, the same is under the new \"What's new\" tab on the Family Wall"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.10.0.exe",
-    "sha256": "91a29e7c0c59a0756f6ab4a952ba495261c589fc12d92503ca390169c75d02bf",
-    "size": 1177098,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.10.1.exe",
+    "sha256": "ae8e3bfd9bb2c46b820572a5900f48108a9c6b257af2503063bb96bc811d973f",
+    "size": 1181184,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },

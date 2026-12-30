@@ -519,12 +519,10 @@ VIEW_RENDER.board = (el) => {
   const lastAct = (p) => [p.created_at, ...(D().comments || []).filter(c => c.post_id === p.id).map(c => c.created_at)].sort().pop();
   posts.sort((a, b) => (b.pinned - a.pinned) || String(lastAct(b)).localeCompare(String(lastAct(a))));
   const shown = S.wallMore || 30, more = posts.length > shown; posts = posts.slice(0, shown);
-  const approved = D().members.filter(m => m.status === 'approved' && m.id !== meId());
-  const online = approved.filter(m => isOnline(m.id)), contacts = [...online, ...approved.filter(m => !isOnline(m.id)).sort((a, b) => String(lastSeenOf(b.id) || '').localeCompare(String(lastSeenOf(a.id) || '')))].slice(0, 14);
   const photos = (D().media || []).filter(x => x.kind === 'photo').slice(0, 10);
-  const today = familyDates(0), soon = familyDates(7).filter(d => d.inDays > 0).slice(0, 4);
+  const sideTop = el.querySelector('.fb-right')?.scrollTop || 0;
   el.innerHTML = `
-  <div class="fb-wall">
+  <div class="fb-wall ${feed === 'side' ? 'side-on' : ''}">
     <div class="fb-feed">
       ${photos.length ? `<div class="fb-stories">${photos.map(x => `<button class="fb-story" onclick="openProfile('${x.owner_id}');S.profTab='gallery'"><span class="fb-story-img" data-img="${esc(x.ref)}"></span>${memberAvatar(x.owner_id, 'xs')}<b>${esc(firstOf(x.owner_id))}</b></button>`).join('')}</div>` : ''}
       <div class="card composer fb-cmp">
@@ -543,28 +541,24 @@ VIEW_RENDER.board = (el) => {
           <button class="btn btn-gold fb-post-btn" onclick="submitPost()">Post</button>
         </div>
       </div>
-      <div class="fb-tabs">${[['foryou', 'For you'], ['family', 'My family']].map(([k, l]) => `<button class="${feed === k ? 'on' : ''}" onclick="S.wallFeed='${k}';renderView()">${l}</button>`).join('')}</div>
+      <div class="fb-tabs">${[['foryou', 'For you'], ['family', 'My family'], ['side', "What's new"]].map(([k, l]) => `<button class="${feed === k ? 'on' : ''} tab-${k}" onclick="S.wallFeed='${k}';renderView()">${l}</button>`).join('')}</div>
       <div class="seg seg-scroll fb-filter">${[['all', 'Everything'], ['posts', '💬 Posts'], ['activity', '⚡ Activity'], ['notices', '📣 Notices'], ['goals', '🏆 Milestones'], ['photos', '📷 Photos'], ['mine', 'Mine']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" onclick="S.wallFilter='${k}';renderView()">${l}</button>`).join('')}</div>
       <div class="wall">${posts.map((p, i) => postHTML(p) + (i === 2 ? feedPeopleCard() : '')).join('') || '<div class="card pad"><div class="empty">Nothing here yet, be the first to post! 🎉</div></div>'}</div>
       ${more ? `<div style="text-align:center;margin:16px 0"><button class="btn btn-ghost" onclick="S.wallMore=(S.wallMore||30)+30;renderView()">See older posts</button></div>` : ''}
     </div>
-    <aside class="fb-right">
-      ${today.length || soon.length ? `<div class="fb-box"><h4>🎁 ${today.length ? 'Today' : 'Coming up'}</h4>${[...today, ...soon].slice(0, 4).map(d => `<button class="fb-row" onclick="tributeWall('${d.p.id}','${d.kind}',${d.date.getFullYear()})"><i>${OCC[d.kind].icon}</i><span><b>${esc(d.p.full_name)}</b> ${esc(occLine(d))}<small>${whenText(d.inDays)}</small></span></button>`).join('')}</div>` : ''}
-      ${familyStar() ? `<div class="fb-box"><h4>👑 Star of the Family</h4><button class="fb-row" onclick="openProfile('${familyStar().member_id}')">${memberAvatar(familyStar().member_id, 'sm')}<span><b>${esc(memberName(familyStar().member_id))}</b><small>${familyStar().points.toLocaleString('en-ZA')} points</small></span></button></div>` : ''}
-      <div class="fb-box"><h4>Family members<em>${online.length ? online.length + ' online' : ''}</em></h4>
-        ${contacts.map(m => `<button class="fb-row contact" onclick="openChat('${m.id}')">${avatarP(m.id, 'sm')}<span><b>${esc(m.full_name)}</b><small>${esc(lastSeenText(m.id))}</small></span></button>`).join('') || '<div class="t-muted" style="font-size:12.5px">Family members will appear here.</div>'}
-        <button class="link-btn" onclick="openInbox()" style="margin-top:6px">All messages →</button><button class="link-btn" onclick="messageAdmins()" style="margin-top:6px">✉️ Message the administrators</button></div>
+    <aside class="fb-right" aria-label="Around the family">${wallSideHTML()}
     </aside>
   </div>`;
+  el.querySelector('.fb-right').scrollTop = sideTop;   // the side keeps its place when the wall refreshes
   hydrateImages(el); wirePosts(el); renderPollEditor(); renderFeeling();
   if (S.wallDraft || postMedia || composerPoll || S.wallFeeling) el.querySelector('.fb-cmp')?.classList.add('open');
   if (postMedia) { const url = URL.createObjectURL(postMedia); $('#cmp-preview').innerHTML = `<div class="cmp-prev">${/^audio\//.test(postMedia.type) ? `<audio src="${url}" controls></audio>` : /^video\//.test(postMedia.type) ? `<video src="${url}" muted playsinline></video>` : `<img src="${url}" alt=""/>`}<button onclick="postMedia=null;this.parentElement.remove()">✕</button></div>`; }
   try { localStorage.setItem('thatha_wall_seen', new Date().toISOString()); } catch (_) {}
 };
-// Inside the feed, like "Recommended for you": family members to connect with
+// On phones and tablets, inside the feed; on a computer it sits on the far right (view-wallside.js)
 function feedPeopleCard() {
   const list = peopleYouMayKnow(3); if (!list.length) return '';
-  return `<div class="card fb-reco"><div class="fb-reco-h"><b>Family you may know</b><button class="link-btn" onclick="go('champions')">See all</button></div>
+  return `<div class="card fb-reco"><div class="fb-reco-h"><b>Family you may know</b><button class="link-btn" onclick="allPeopleYouMayKnow()">See all</button></div>
     ${list.map(c => `<div class="fb-reco-row"><button class="fb-reco-who" onclick="openProfile('${c.x.id}')">${avatarP(c.x.id, 'md')}<span><b>${esc(c.x.full_name)}</b><small>${esc([houseLabel(c.x.child_house_id), c.why].filter(Boolean).join(' · '))}</small></span></button>
       <button class="btn btn-ghost sm" onclick="openChat('${c.x.id}')">💬 Message</button></div>`).join('')}</div>`;
 }
