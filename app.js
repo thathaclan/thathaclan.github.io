@@ -52,7 +52,7 @@ const NAV = [
   { sec: 'You' },
   { id: 'settings', label: 'Settings', min: 1 }
 ];
-const TITLES = { banking: 'Banking Details', champions: 'Family Champions', board: 'Family Wall', inbox: 'Messages', profile: 'Profile', celebrate: 'Birthdays & Remembrance', dashboard: 'Dashboard', events: 'Events & History', lineage: 'Family Tree', ledger: 'Contributions', reports: 'Reports', confirm: 'Confirm Payments', members: 'Members', console: 'Super Console', settings: 'Settings' };
+const TITLES = { banking: 'Banking Details', champions: 'Family Champions', board: 'Family Wall', inbox: 'Messages', profile: 'Profile', person: 'Profile', celebrate: 'Birthdays & Remembrance', dashboard: 'Dashboard', events: 'Events & History', lineage: 'Family Tree', ledger: 'Contributions', reports: 'Reports', confirm: 'Confirm Payments', members: 'Members', console: 'Super Console', settings: 'Settings' };
 
 // ---------------- Connection ----------------
 // Built-in settings come encoded from config.js and are never shown on screen.
@@ -247,6 +247,7 @@ function renderSignIn(a, tab) {
       <label class="field"><span>City / town</span><input name="city"></label>
       <label class="field full"><span>Country (if "Other")</span><input name="country" placeholder="e.g. Botswana, USA, Canada"></label>
       <label class="field full"><span>Your Children House</span><select name="child_house_id" required>${houseOptions('')}</select><small>The house you descend from. An administrator confirms this when approving you.</small></label>
+      <label class="toggle full" style="font-size:13px;color:var(--text)"><input type="checkbox" name="house_parent"><span></span> This house is named after me</label>
       <label class="field full"><span>How are you connected?</span><input name="relationship_note" placeholder="e.g. Grandchild of Grace, son of Sibusiso"></label>
       <div class="full" id="auth-msg"></div>
       <button class="btn btn-gold shine full" data-busy-text="Creating your account…">Create account</button>
@@ -263,6 +264,7 @@ async function doSignIn(form, demoEmail) {
 async function doRegister(form) {
   const f = formData(form); const msg = $('#auth-msg');
   if (f.password !== f.password2) return msg.innerHTML = '<div class="err">The passwords do not match.</div>';
+  if (f.house_parent) f.relationship_note = [HOUSE_PARENT_NOTE, f.relationship_note].filter(Boolean).join('. ');
   try {
     const r = await S.api.signUp(f);
     if (r.needsConfirm) { msg.innerHTML = `<div class="okmsg">Almost there! We sent a confirmation link to ${esc(f.email)}. Confirm it, then sign in, an administrator will then approve your account. No e-mail after a few minutes? Check Spam, or ask your house representative or country administrator to confirm it for you.</div>`; form.querySelector('button.btn').disabled = true; }
@@ -423,7 +425,7 @@ function placeGlider() {
 }
 function go(view, after) {
   closeUserMenu();
-  if (!navVisible().some(n => n.id === view) && !(view === 'profile' && S.me?.status === 'approved')) view = homeView();
+  if (!navVisible().some(n => n.id === view) && !(['profile', 'person'].includes(view) && S.me?.status === 'approved')) view = homeView();
   S.view = view; toggleDrawer(false);
   $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
   $('#main').scrollTop = 0;
@@ -442,7 +444,7 @@ function renderView() {
 // Every place you visit (page, tab, house tree) becomes a browser history entry, so the
 // phone's back gesture, the browser buttons and our own Back / Next buttons all agree.
 const NAVH = { i: -1, max: -1, restoring: false };
-const TAB_KEYS = ['membersTab', 'consoleTab', 'settingsTab', 'reportTab', 'confirmTab', 'profileId', 'profTab', 'inboxWith', 'celTab', 'wallFilter'];
+const TAB_KEYS = ['membersTab', 'consoleTab', 'settingsTab', 'reportTab', 'confirmTab', 'profileId', 'personId', 'profTab', 'inboxWith', 'celTab', 'wallFilter'];
 function navState() { const t = {}; TAB_KEYS.forEach(k => t[k] = S[k]); return { v: S.view, ht: S.houseTree || null, t }; }
 function navRecord() {
   if (NAVH.restoring || !S.me) return;

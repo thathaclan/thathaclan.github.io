@@ -108,7 +108,7 @@ VIEW_RENDER.profile = (el) => {
       <h1>${esc(m.full_name)}${familyStar()?.member_id === id ? ' <span class="crown-tag" title="Star of the Family">👑</span>' : ''}</h1>
       <div class="prof-presence ${isOnline(id) ? 'on' : ''}"><i></i>${lastSeenText(id)}</div>
       <div class="prof-rate">${ratingHTML(id, true)}<span class="prof-pts">${a.score.toLocaleString('en-ZA')} points</span></div>
-      <div class="prof-sub">${roleBadge(m.role)} <span class="chip ghost">${a.level[0]} ${a.level[1]}</span>${m.occupation ? ` <span class="chip ghost">💼 ${esc(m.occupation)}</span>` : ''}</div>
+      <div class="prof-sub">${roleBadge(m.role)} <span class="chip ghost">${a.level[0]} ${a.level[1]}</span>${tp?.is_house_founder ? ` <span class="chip ok">🌿 Parent of ${esc(house(tp.child_house_id)?.name || 'a house')}</span>` : ''}${m.occupation ? ` <span class="chip ghost">💼 ${esc(m.occupation)}</span>` : ''}</div>
       ${badgesHTML(id, 10)}
       <p>${m.child_house_id ? esc(houseLabel(m.child_house_id)) + ' · ' : ''}${flag(m.region_code)} ${esc([m.city, m.country || region(m.region_code).name].filter(Boolean).join(', '))} · member since ${fmtDate(m.approved_at || m.created_at, { month: 'long', year: 'numeric' })}</p>
     </div>

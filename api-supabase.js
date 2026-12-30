@@ -196,10 +196,10 @@ function createSupabaseApi(url, key, siteUrl) {
     async reviewContribution(id, decision, note, fx) { return unwrap(await sb.rpc('review_contribution', { p_id: id, p_decision: decision, p_note: note || null, p_fx: fx || null })); },
 
     async saveGrandHouse(g) { unwrap(await sb.from('grand_houses').upsert(g)); },
-    async saveChildHouse(h) {
+    async saveChildHouse(h, life = {}) {
       const exists = unwrap(await sb.from('child_houses').select('id').eq('id', h.id)).length > 0;
       unwrap(await sb.from('child_houses').upsert(h));
-      if (!exists) unwrap(await sb.from('people').insert({ child_house_id: h.id, full_name: h.name.replace(/\s*House$/i, ''), is_house_founder: true }));
+      if (!exists) unwrap(await sb.from('people').insert({ child_house_id: h.id, full_name: h.name.replace(/\s*House$/i, ''), is_house_founder: true, ...life }));
     },
     async saveAnnouncement(a) {
       if (a.id) unwrap(await sb.from('announcements').update({ title: a.title, body: a.body, pinned: a.pinned }).eq('id', a.id));

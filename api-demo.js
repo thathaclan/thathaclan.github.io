@@ -351,7 +351,7 @@ function createDemoApi() {
         const L = p.life, per = db.people.find(x => x.id === pid);
         if (L.death_date && L.birth_date && L.death_date < L.birth_date) fail('Date of death cannot be before date of birth.');
         const dead = !!L.is_deceased || !!L.death_date;
-        Object.assign(per, { is_deceased: dead, death_date: dead ? L.death_date || null : null, resting_place: dead ? (L.resting_place || '').trim() || null : null, updated_at: now(), updated_by: a.id });
+        Object.assign(per, { is_deceased: dead, death_date: dead ? L.death_date || null : null, resting_place: dead ? (L.resting_place || '').trim() || null : null, life_confirmed: !dead && !!per.life_confirmed, updated_at: now(), updated_by: a.id });
         if ('birth_date' in L) per.birth_date = L.birth_date || null;
         if ('gender' in L) per.gender = L.gender || null;
         audit('people.update', 'people', per.id, { name: per.full_name, life: dead ? 'deceased' : 'alive' });
@@ -373,6 +373,7 @@ function createDemoApi() {
       if (p.death_date && p.birth_date && p.death_date < p.birth_date) fail('Date of death cannot be before date of birth.');
       if (p.burial_date && ((p.death_date && p.burial_date < p.death_date) || (p.birth_date && p.burial_date < p.birth_date))) fail('The burial date cannot be before the date of passing.');
       const row = { ...p, is_deceased: !!(p.is_deceased || p.death_date), updated_at: now(), updated_by: a.id };
+      if (row.is_deceased) row.life_confirmed = false;
       if (p.id) { const i = db.people.findIndex(x => x.id === p.id); if (i < 0) fail('Person not found.'); const before = db.people[i].full_name; db.people[i] = { ...db.people[i], ...row }; demoRenamePerson(db.people[i], before); audit('people.update', 'people', p.id, { name: row.full_name }); save(); return db.people[i]; }
       row.id = uid(); row.created_at = now(); row.created_by = a.id; db.people.push(row);
       demoActivity(a.id, `🌳 added ${row.full_name} to the ${db.houses.find(h => h.id === house)?.name || 'family'} family tree${row.is_deceased ? ' (in loving memory 🕯️)' : ''}.`, 'person:' + row.id);
@@ -573,7 +574,7 @@ function createDemoApi() {
       if (i >= 0) db.grand[i] = { ...db.grand[i], ...g }; else db.grand.push({ sort: db.grand.length + 1, ...g });
       audit('grand_houses.' + (i >= 0 ? 'update' : 'insert'), 'grand_houses', g.id, g); save();
     },
-    async saveChildHouse(h) {
+    async saveChildHouse(h, life = {}) {
       if (!hasRank('country_admin')) fail('Not authorised.');
       const i = db.houses.findIndex(x => x.id === h.id);
       if (i >= 0 && !hasRank('clan_admin') && (h.grand_house_id !== db.houses[i].grand_house_id || !!h.archived !== !!db.houses[i].archived)) fail('Only a Clan Administrator can move or archive a house.');
@@ -581,7 +582,7 @@ function createDemoApi() {
       if (i >= 0) db.houses[i] = { ...db.houses[i], ...h };
       else {
         db.houses.push({ archived: false, sort: db.houses.filter(x => x.grand_house_id === h.grand_house_id).length + 1, ...h });
-        db.people.push({ id: uid(), child_house_id: h.id, parent_id: null, full_name: h.name.replace(/\s*House$/i, ''), is_house_founder: true, is_deceased: false, created_at: now(), updated_at: now() });
+        db.people.push({ id: uid(), child_house_id: h.id, parent_id: null, full_name: h.name.replace(/\s*House$/i, ''), is_house_founder: true, is_deceased: false, ...life, created_at: now(), updated_at: now() });
       }
       if (beforeName && h.name && beforeName !== h.name) demoRenameHouse(h.id, beforeName, h.name);
       audit('child_houses.' + (i >= 0 ? 'update' : 'insert'), 'child_houses', h.id, h); save();

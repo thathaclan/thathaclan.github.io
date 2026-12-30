@@ -1,16 +1,18 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.8.0",
-  "released": "2026-12-30T07:51:52.821Z",
+  "version": "2.9.0",
+  "released": "2026-12-30T15:02:04.638Z",
   "notes": [
-    "The family app can now be installed on any phone from one link: thathaclan.github.io/install. On Android, tap Install. On iPhone, the page shows the three taps Apple asks for",
-    "Send the link to the family on WhatsApp straight from that page",
-    "On a phone, \"Install the app on this phone\" is on the sign-in page and in your account menu"
+    "House parents who are still with us can now have a profile of their own, even without a portal account. Open a house's family tree and answer \"Is this parent still with us?\"",
+    "House parents: a new button on the Family Tree shows every house, who has a profile and who the family still needs to tell us about. Ask the family on WhatsApp from there",
+    "Everyone living in the family tree, such as the children of a house parent, has a profile with their story, where they live, their work, children and memories",
+    "Invite a parent to the portal on WhatsApp. When they register they can tick \"This house is named after me\", and their account is linked when they are approved",
+    "When adding a new house, you can say straight away whether its parent is still living"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.8.0.exe",
-    "sha256": "b60d31137e25ad4a3e5e1c00cd472916513b26f78739e6a4ab66cbde49d6d955",
-    "size": 1170008,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.9.0.exe",
+    "sha256": "07b40e91cdd56f989ccb778ef4cc5e31e627ee6391793200c986947814234729",
+    "size": 1173122,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },

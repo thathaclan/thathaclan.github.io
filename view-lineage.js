@@ -12,7 +12,7 @@ VIEW_RENDER.lineage = (el) => {
   <div class="view-head">
     <div><div class="eyebrow">Lineage Architecture</div><h1 class="h-display">The Charles Thatha Ncube Family Tree</h1>
       <p class="sub">Seven Founding Grand Houses from Julia to Nyasha and every Children House beneath them. Click a Grand House to see its houses, or a Children House to open its family tree and add people.</p></div>
-    <div class="head-actions">${admin ? '<button class="btn btn-gold sm" onclick="addPerson()">+ Add person</button><button class="btn btn-ghost sm" onclick="childForm()">+ Add house</button>' : S.me.child_house_id ? '<button class="btn btn-gold sm" onclick="addPerson(S.me.child_house_id)">+ Add person to my house</button>' : ''}${eventPicker('Status for')}<button class="btn btn-ghost sm" onclick="treeCSV()">Family tree CSV</button></div>
+    <div class="head-actions">${admin ? '<button class="btn btn-gold sm" onclick="addPerson()">+ Add person</button><button class="btn btn-ghost sm" onclick="childForm()">+ Add house</button>' : S.me.child_house_id ? '<button class="btn btn-gold sm" onclick="addPerson(S.me.child_house_id)">+ Add person to my house</button>' : ''}${eventPicker('Status for')}<button class="btn btn-ghost sm" onclick="houseParentsModal()">House parents</button><button class="btn btn-ghost sm" onclick="treeCSV()">Family tree CSV</button></div>
   </div>
   <div class="ft-stats" style="margin-bottom:18px">
     <div class="ft-stat"><b>${D().grand.length}</b><span>Grand Houses</span></div>
@@ -100,7 +100,7 @@ function focusBranch(id) {
 // The same quick buttons under every house, wherever houses are listed
 function houseActs(hid) {
   const b = (label, run, cls = 'btn-ghost') => `<button class="btn ${cls} xs" onclick="event.stopPropagation();${run}">${label}</button>`;
-  return `<div class="house-acts">${can.editTree(hid) ? b('+ Add person', `addPerson('${hid}')`, 'btn-gold') : ''}${b('Open tree', `openHouseTree('${hid}')`)}${can.editHouses() ? b('Edit', `childForm('${hid}')`) : ''}</div>`;
+  return `<div class="house-acts">${can.editTree(hid) ? b('+ Add person', `addPerson('${hid}')`, 'btn-gold') : ''}${b('Open tree', `openHouseTree('${hid}')`)}${parentAct(hid) ? b(...parentAct(hid)) : ''}${can.editHouses() ? b('Edit', `childForm('${hid}')`) : ''}</div>`;
 }
 // Add someone to a house (asked first when not given); they start as a child of the house founder, which can be changed
 function addPerson(hid) {
@@ -116,7 +116,7 @@ function grandHouseModal(gid) {
   const g = D().grand.find(x => x.id === gid); if (!g) return;
   const m = openModal(`<h3>${esc(g.name)} Grand House</h3><p class="mdesc">Choose a house to open its family tree. You can add people there if you belong to that house or are an administrator.</p>
     <div class="pay-list" style="margin-top:12px">${housesOf(gid).map(h => { const n = D().people.filter(p => p.child_house_id === h.id).length;
-      return `<div class="pay house-row" data-house="${h.id}"><div><div class="who">${esc(h.name)}</div><div class="meta">${n} ${n === 1 ? 'person' : 'people'} in the tree</div></div>${can.editTree(h.id) ? houseActs(h.id) : '<span class="t-gold">Open tree</span>'}</div>`; }).join('') || '<div class="empty">No houses here yet.</div>'}</div>
+      return `<div class="pay house-row" data-house="${h.id}"><div><div class="who">${esc(h.name)}</div><div class="meta">${n} ${n === 1 ? 'person' : 'people'} in the tree${parentTag(h.id)}</div></div>${can.editTree(h.id) ? houseActs(h.id) : '<span class="t-gold">Open tree</span>'}</div>`; }).join('') || '<div class="empty">No houses here yet.</div>'}</div>
     <div class="modal-actions">${can.editHouses() ? '<button class="btn btn-gold" data-addh style="margin-right:auto">+ Add house</button>' : ''}<button class="btn btn-ghost" data-x>Close</button></div>`);
   m.querySelector('[data-x]').onclick = () => closeModal(m);
   m.querySelector('[data-addh]')?.addEventListener('click', () => { closeModal(m); childForm(null, gid); });
@@ -158,6 +158,7 @@ function renderHouseTree(el, hid) {
     <div class="ft-stat"><b>${gens}</b><span>Generations</span></div>
     <div class="ft-stat"><b>${b ? fmt(b.confirmed) : '-'}</b><span>${ev ? 'Given · ' + esc(ev.title.slice(0, 22)) : 'Contribution'}</span></div>
   </div>
+  ${parentCard(hid)}
   <div class="card ft-wrap ${reduceMotion() ? '' : 'ft-glow'}"><div class="ft"><ul>${roots.map(node).join('') || '<li><div class="empty">No people recorded yet.</div></li>'}</ul></div></div>
   <div class="grid-auto" style="margin-top:18px">
     <div class="card pad c7"><div class="section-title"><span>🕯️ In Loving Memory</span><em>${deceased.length} remembered</em></div>
@@ -195,12 +196,15 @@ function personForm(p) {
   const mine = S.me.child_house_id === p.child_house_id && p.id && S.me.person_id !== p.id;
   const m = openModal(`<h3>${p.is_deceased ? '🕯️ ' : ''}${isNew ? 'Add a family member' : esc(p.full_name)}</h3>
     <p class="mdesc">${esc(houseLabel(p.child_house_id))}${p.is_house_founder ? ' · House founder' : ''}</p>
+    ${!isNew && edit && lifeState(p) === 'unknown' ? `<div class="banner info" style="margin:12px 0 0"><span>Is ${esc(p.full_name)} still with us?</span> <button type="button" class="btn btn-gold xs" data-living>Answer</button></div>` : ''}
     <div class="form-grid" style="margin-top:14px">
       <label class="field full"><span>Full name</span><input name="full_name" value="${esc(p.full_name || '')}" ${dis} required></label>
       <label class="field"><span>Gender</span><select name="gender" ${dis}><option value="">-</option>${['female', 'male', 'other'].map(gv => `<option value="${gv}" ${p.gender === gv ? 'selected' : ''}>${gv[0].toUpperCase() + gv.slice(1)}</option>`).join('')}</select></label>
       <label class="field"><span>Parent</span><select name="parent_id" ${dis || (p.is_house_founder ? 'disabled' : '')}>${parentOpts}</select></label>
       <label class="field"><span>Date of birth</span><input name="birth_date" type="date" value="${esc(p.birth_date || '')}" ${dis}></label>
       <label class="field"><span>Place of birth</span><input name="birth_place" value="${esc(p.birth_place || '')}" ${dis}></label>
+      <label class="field"><span>Lives in</span><input name="lives_in" maxlength="120" value="${esc(p.lives_in || '')}" placeholder="e.g. Bulawayo" ${dis}></label>
+      <label class="field"><span>Work / occupation</span><input name="occupation" maxlength="120" value="${esc(p.occupation || '')}" ${dis}></label>
       <label class="toggle full" style="font-size:13px;color:var(--text)"><input type="checkbox" name="is_deceased" ${p.is_deceased ? 'checked' : ''} ${dis} onchange="this.closest('.modal-card').querySelector('#death-fields').style.display=this.checked?'contents':'none'"><span></span> This person has passed away</label>
       <div id="death-fields" style="display:${p.is_deceased ? 'contents' : 'none'}">
         <label class="field"><span>Date of passing</span><input name="death_date" type="date" value="${esc(p.death_date || '')}" ${dis}></label>
@@ -222,7 +226,8 @@ function personForm(p) {
     <div class="modal-actions">
       ${!isNew && can.deletePerson(p) ? '<button class="btn btn-danger" data-del style="margin-right:auto">Remove</button>' : ''}
       ${!isNew ? `<button class="btn btn-ghost" onclick="memoriesModal('${p.id}')">📸 Memories${memoriesOf(p.id).length ? ` (${memoriesOf(p.id).length})` : ''}</button>` : ''}
-      ${mine ? '<button class="btn btn-ghost" data-me>This is me</button>' : ''}
+      ${!isNew && hasProfile(p) ? '<button class="btn btn-ghost" data-profile>View profile</button>' : ''}
+      ${mine && !linkedMember(p) ? '<button class="btn btn-ghost" data-me>This is me</button>' : ''}
       ${!isNew && edit ? `<button class="btn btn-ghost" data-child>+ Add child</button>` : ''}
       <button class="btn btn-ghost" data-x>${edit ? 'Cancel' : 'Close'}</button>
       ${edit ? `<button class="btn btn-gold" data-ok>${isNew ? 'Add to tree' : 'Save changes'}</button>` : ''}
@@ -238,6 +243,8 @@ function personForm(p) {
   m.querySelector('[data-tree-clear]')?.addEventListener('click', () => { pickedPhoto = null; photoRef = null; showPv(''); });
   m.querySelector('[data-tree-member]')?.addEventListener('click', async () => { pickedPhoto = null; photoRef = linkedMember(p).avatar_url; showPv(await resolveUrl(photoRef)); });
   m.querySelector('[data-open-member]')?.addEventListener('click', () => { closeModal(m); memberModal(linkedMember(p).id); });
+  m.querySelector('[data-profile]')?.addEventListener('click', () => { closeModal(m); openPersonProfile(p.id); });
+  m.querySelector('[data-living]')?.addEventListener('click', () => { closeModal(m); askLiving(p.id); });
   m.querySelector('[data-child]')?.addEventListener('click', () => { closeModal(m); personForm({ child_house_id: p.child_house_id, parent_id: p.id }); });
   m.querySelector('[data-me]')?.addEventListener('click', async () => { if (await act(() => S.api.updateMyProfile({ person_id: p.id }), 'Linked: this person is you.')) closeModal(m); });
   m.querySelector('[data-del]')?.addEventListener('click', async () => {
@@ -246,7 +253,7 @@ function personForm(p) {
   m.querySelector('[data-ok]')?.addEventListener('click', async () => {
     const f = formData(m);
     if (!f.full_name) return toast('Enter a name.', true);
-    const row = { ...p, full_name: f.full_name, gender: f.gender || null, parent_id: p.is_house_founder ? null : (f.parent_id || null), birth_date: f.birth_date || null, birth_place: f.birth_place,
+    const row = { ...p, full_name: f.full_name, gender: f.gender || null, parent_id: p.is_house_founder ? null : (f.parent_id || null), birth_date: f.birth_date || null, birth_place: f.birth_place, lives_in: f.lives_in || null, occupation: f.occupation || null,
       is_deceased: !!f.is_deceased, death_date: f.is_deceased ? (f.death_date || null) : null, burial_date: f.is_deceased ? (f.burial_date || null) : null, resting_place: f.is_deceased ? f.resting_place : null, notes: f.notes };
     const btn = m.querySelector('[data-ok]'); btn.disabled = true;
     if (photoRef !== undefined) row.photo_url = photoRef;

@@ -17,6 +17,7 @@ function searchIndex() {
   if (ev && ev.status === 'open') add('Actions', 'Record a payment', `For ${ev.title}`, () => paymentForm(), 'ledger', 'pay contribute add new');
   if (can.editHouses() || S.me.child_house_id) add('Actions', 'Add a family member', 'Add a person to the family tree', () => addPerson(can.editHouses() ? null : S.me.child_house_id), 'lineage', 'add new person child baby born member tree');
   if (can.editHouses()) add('Actions', 'Add a house', 'New Children House under a Grand House', () => childForm(), 'lineage', 'add new house children family');
+  add('Actions', 'House parents', 'Who is still with us, and their profiles', () => houseParentsModal(), 'lineage', 'parent living alive founder house profile');
   add('Actions', 'Share cards', 'Picture cards with event progress, who still has to pay, exempt houses and more', () => { S.reportTab = 'cards'; go('reports'); }, 'reports', 'share card picture image whatsapp summary infographic poster');
   add('Actions', 'Where to pay', 'Banking details for every country', () => go('banking'), 'banking', 'bank banking account details pay where to pay eft mobile money cash');
   add('Actions', 'Bank accounts & contacts report', 'Accounts for collecting money and the administrators in each country', () => { S.reportTab = 'paycontacts'; go('reports'); }, 'reports', 'bank account banking details pay payment contacts admin administrator country report');
@@ -31,7 +32,7 @@ function searchIndex() {
   // Houses
   activeHouses().forEach(h => add('Houses', h.name, `${grandOf(h.id)?.name || ''} · family tree`, () => openHouseTree(h.id), 'lineage', (grandOf(h.id)?.name || '') + ' house'));
   // People in the tree
-  d.people.forEach(p => add('Family tree', p.full_name, `${house(p.child_house_id)?.name || ''}${p.is_deceased ? ' · 🕯️ in memory' : ''}${p.birth_date ? ' · born ' + year(p.birth_date) : ''}`, () => personForm(person(p.id)), 'lineage', (p.birth_place || '') + ' ' + (p.notes || '').slice(0, 80)));
+  d.people.forEach(p => add('Family tree', p.full_name, `${house(p.child_house_id)?.name || ''}${p.is_deceased ? ' · 🕯️ in memory' : ''}${p.birth_date ? ' · born ' + year(p.birth_date) : ''}`, () => hasProfile(p) ? openPersonProfile(p.id) : personForm(person(p.id)), 'lineage', (p.birth_place || '') + ' ' + (p.notes || '').slice(0, 80)));
   // Members
   d.members.filter(m => m.status === 'approved' || can.rank() >= 2).forEach(m => {
     const run = m.status === 'approved' ? () => openProfile(m.id) : can.manageMember(m) ? () => memberModal(m.id) : m.child_house_id ? () => openHouseTree(m.child_house_id) : () => go('lineage');
