@@ -322,7 +322,7 @@ const RX_LABEL = { '👍': 'Like', '❤️': 'Love', '🙏': 'Amen', '😂': 'Ha
 const RX_ORDER = ['👍', '❤️', '🙏', '😂', '🎉', '😢'];
 function postHTML(p) {
   const rx = (D().reactions || []).filter(r => r.post_id === p.id), cm = (D().comments || []).filter(c => c.post_id === p.id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
-  const mineP = p.author_id === meId(), admin = can.countryAdmin(), open = S.openComments?.[p.id] || cm.length <= 2;
+  const mineP = p.author_id === meId(), admin = can.countryAdmin();
   const myRx = rx.find(r => r.member_id === meId());
   const top = RX_ORDER.map(e => [e, rx.filter(r => r.emoji === e).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 3);
   const others = rx.length - (myRx ? 1 : 0);
@@ -349,12 +349,73 @@ function postHTML(p) {
       ${p.author_id !== meId() ? `<button class="pa" onclick="giveStars('${p.author_id}','post:${p.id}')" title="Appreciate ${esc(memberName(p.author_id))}"><span class="pa-i">⭐</span> ${p.kind === 'achievement' ? 'Congratulate' : 'Star'}</button>` : ''}
     </div>
     <div class="post-comments">
-      ${!open ? `<button class="link-btn" data-more>View ${cm.length - 2} earlier comment${cm.length - 2 === 1 ? '' : 's'}</button>` : ''}
-      ${(open ? cm : cm.slice(-2)).map(c => `<div class="cmt">${memberAvatar(c.author_id, 'sm')}<div class="cmt-col"><div class="cmt-bub"><b onclick="openProfile('${c.author_id}')">${esc(memberName(c.author_id))}</b><span>${linkify(c.body)}</span></div>
-        <div class="cmt-meta"><span title="${esc(fmtDateTime(c.created_at))}">${timeAgo(c.created_at)}</span><a data-reply="${esc(firstOf(c.author_id))}">Reply</a>${c.author_id === meId() || can.rank() >= 4 ? `<a data-dc="${c.id}">Remove</a>` : ''}</div></div></div>`).join('')}
-      <form class="cmt-new" data-cform>${memberAvatar(meId(), 'sm')}<div class="cmt-pill"><input maxlength="2000" placeholder="Write a comment…" enterkeyhint="send"><button type="submit" aria-label="Post comment">➤</button></div></form>
+      ${threadsHTML(p, cm)}
+      <form class="cmt-new" data-cform>${memberAvatar(meId(), 'sm')}<div class="cmt-pill"><input maxlength="2000" placeholder="Write a comment…" enterkeyhint="send" value="${esc(S.cmtDraft?.[p.id] || '')}"><button type="submit" aria-label="Post comment">➤</button></div></form>
     </div>
   </article>`;
+}
+// Comment threads: a reply sits indented under the comment it answers. Indenting stops after three
+// levels so long conversations stay readable on a phone; "↪ Name" shows who is being answered.
+function threadsHTML(p, cm) {
+  const ids = new Set(cm.map(c => c.id)), kids = {};
+  cm.forEach(c => { const k = ids.has(c.parent_id) ? c.parent_id : ''; (kids[k] = kids[k] || []).push(c); });
+  const under = (id) => (kids[id] || []).reduce((n, c) => n + 1 + under(c.id), 0);
+  const open = S.openComments?.[p.id], roots = kids[''] || [], shown = open ? roots : roots.slice(-2);
+  const hidden = roots.slice(0, roots.length - shown.length).reduce((n, c) => n + 1 + under(c.id), 0);
+  const one = (c, depth, parent) => {
+    const n = under(c.id), fold = !open && !depth && n > 3;
+    return `<div class="cmt-thread" data-cmt="${c.id}">${commentHTML(c, depth > 1 ? parent : null)}
+      ${S.replyTo === c.id || n ? `<div class="cmt-kids d${Math.min(depth + 1, 4)}">${S.replyTo === c.id ? replyFormHTML(c) : ''}${fold ? `<button class="link-btn" data-more>View ${n} replies</button>` : (kids[c.id] || []).map(k => one(k, depth + 1, c)).join('')}</div>` : ''}</div>`;
+  };
+  return (hidden ? `<button class="link-btn" data-more>View ${hidden} earlier comment${hidden === 1 ? '' : 's'}</button>` : '') + shown.map(c => one(c, 0)).join('');
+}
+function commentHTML(c, answers) {
+  const rx = (D().commentReactions || []).filter(r => r.comment_id === c.id), my = rx.find(r => r.member_id === meId()), mine = c.author_id === meId();
+  const stars = (D().stars || []).filter(s => s.context === 'comment:' + c.id), nStars = stars.reduce((n, s) => n + s.stars, 0);
+  const faces = RX_ORDER.filter(e => rx.some(r => r.emoji === e)).slice(0, 3);
+  return `<div class="cmt">${memberAvatar(c.author_id, 'sm')}<div class="cmt-col"><div class="cmt-bub"><b onclick="openProfile('${c.author_id}')">${esc(memberName(c.author_id))}</b>${answers ? `<em class="cmt-to">↪ ${esc(firstOf(answers.author_id))}</em>` : ''}<span>${linkify(c.body)}</span></div>
+    ${rx.length || nStars ? `<div class="cmt-sum">${rx.length ? `<button class="rx-sum" data-crxwho aria-label="See who reacted"><span class="rx-stack">${faces.map(e => `<i>${e}</i>`).join('')}</span>${rx.length}</button>` : ''}${nStars ? `<span title="${esc(stars.map(s => memberName(s.giver_id)).join(', '))}">⭐ ${nStars}</span>` : ''}</div>` : ''}
+    <div class="cmt-meta"><span title="${esc(fmtDateTime(c.created_at))}">${timeAgo(c.created_at)}${c.edited_at ? ' · edited' : ''}</span>
+      <div class="rx-wrap"><button class="${my ? 'on' : ''}" data-clike>${my ? `${my.emoji} ${RX_LABEL[my.emoji] || 'Like'}` : 'Like'}</button><div class="rx-pick" role="menu">${RX_ORDER.map(e => `<button data-crx="${e}" title="${RX_LABEL[e]}">${e}</button>`).join('')}</div></div>
+      <button data-reply>Reply</button><button data-cshare>Share</button>
+      ${mine ? '<button data-cedit>Edit</button>' : `<button data-cstar title="Appreciate ${esc(memberName(c.author_id))}">Star</button>`}
+      ${mine || can.rank() >= 4 ? '<button data-dc>Remove</button>' : ''}</div></div></div>`;
+}
+const replyFormHTML = (c) => `<form class="cmt-new" data-rform="${c.id}">${memberAvatar(meId(), 'sm')}<div class="cmt-pill"><input maxlength="2000" placeholder="Reply to ${esc(firstOf(c.author_id))}…" enterkeyhint="send" value="${esc(S.cmtDraft?.[c.id] || '')}"><button type="button" data-rcancel aria-label="Cancel reply">✕</button><button type="submit" aria-label="Post reply">➤</button></div></form>`;
+// Comment and reply boxes keep what was typed while the wall refreshes; it is cleared once the comment is saved
+function wireCommentBox(f, postId, parentId) {
+  const i = f.querySelector('input'), key = parentId || postId;
+  i.oninput = () => { S.cmtDraft = { ...(S.cmtDraft || {}), [key]: i.value }; };
+  f.onsubmit = async (e) => {
+    e.preventDefault(); const v = i.value.trim(); if (!v) return nudgeEmpty(i, parentId ? 'Write a reply first.' : 'Write a comment first.');
+    i.disabled = true; S.openComments = { ...(S.openComments || {}), [postId]: true };
+    if (!(await act(async () => { await S.api.addComment(postId, v, parentId); delete S.cmtDraft?.[key]; if (S.replyTo === parentId) S.replyTo = null; }))) i.disabled = false;
+  };
+}
+function wireComments(el, p) {
+  $$('[data-cmt]', el).forEach(t => {
+    const c = (D().comments || []).find(x => x.id === t.dataset.cmt), box = t.querySelector('.cmt'); if (!c) return;
+    const on = (sel, fn) => box.querySelector(sel)?.addEventListener('click', fn), rxOf = () => (D().commentReactions || []).filter(r => r.comment_id === c.id);
+    wireLike(box.querySelector('[data-clike]'), box.querySelector('.rx-wrap'), () => rxOf().find(r => r.member_id === meId()), (e) => setCommentReaction(c.id, e));
+    box.querySelectorAll('[data-crx]').forEach(b => b.onclick = () => { box.querySelector('.rx-wrap').classList.remove('show'); setCommentReaction(c.id, b.dataset.crx); });
+    on('[data-crxwho]', () => reactionsWho(rxOf()));
+    on('[data-reply]', () => { S.replyTo = c.id; renderView(); const f = document.querySelector(`[data-rform="${c.id}"]`); f?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); f?.querySelector('input').focus({ preventScroll: true }); });
+    on('[data-cshare]', () => shareComment(c, p));
+    on('[data-cstar]', () => giveStars(c.author_id, 'comment:' + c.id));
+    on('[data-cedit]', () => editComment(c));
+    on('[data-dc]', async () => { const answered = (D().comments || []).some(x => x.parent_id === c.id); if (await confirmBox('Remove this comment?', answered ? 'The replies under it are removed too.' : '', 'Remove', true)) act(() => S.api.deleteComment(c.id), 'Comment removed.'); });
+  });
+  $$('[data-rform]', el).forEach(f => { wireCommentBox(f, p.id, f.dataset.rform); f.querySelector('[data-rcancel]').onclick = () => { delete S.cmtDraft?.[f.dataset.rform]; S.replyTo = null; renderView(); }; });
+}
+async function setCommentReaction(id, emoji) { try { await S.api.reactComment(id, emoji); await refresh(); } catch (e) { toast(e.message, true); } }
+function editComment(c) {
+  const m = openModal(`<div class="modal-head"><h3>Edit comment</h3><button class="x" data-x>✕</button></div><label class="field"><textarea rows="4" maxlength="2000" data-v>${esc(c.body)}</textarea></label><div class="modal-actions"><button class="btn btn-ghost" data-x>Cancel</button><button class="btn btn-gold" data-ok>Save</button></div>`);
+  m.querySelectorAll('[data-x]').forEach(b => b.onclick = () => closeModal(m));
+  m.querySelector('[data-ok]').onclick = async () => { const i = m.querySelector('[data-v]'), v = i.value.trim(); if (!v) return nudgeEmpty(i, 'The comment cannot be empty.'); if (v === c.body) return closeModal(m); if (await act(() => S.api.updateComment(c.id, v), 'Comment updated.')) closeModal(m); };
+}
+function shareComment(c, p) {
+  const about = (p.body || '').trim(), short = about.length > 140 ? about.slice(0, 140) + '…' : about;
+  shareWallText('Share this comment', `${memberName(c.author_id)} on the Thatha family wall:\n\n“${c.body}”\n\nIn answer to ${memberName(p.author_id)}'s post: ${short}\n\n${portalURL()}`, 'Comment copied.');
 }
 // Activity posts read like Facebook: "Thandi added a new photo", with the rest of the sentence as the post text
 const ACT_RE = /^((?:\p{Extended_Pictographic}|\uFE0F|\u200D|[\u{1F3FB}-\u{1F3FF}])+)\s+([a-z][^.:\n“]*)([.:\n“]?)/u;
@@ -381,43 +442,46 @@ async function setMyReaction(id, emoji) {
   } catch (e) { toast(e.message, true); }
 }
 function sharePost(p) {
-  const text = `${memberName(p.author_id)} on the Thatha family wall:\n\n${p.body || ''}\n\n${portalURL()}`;
-  const m = openModal(`<div class="modal-head"><h3>Share this post</h3><button class="x" data-x>✕</button></div><div class="pm-list">
+  shareWallText('Share this post', `${memberName(p.author_id)} on the Thatha family wall:\n\n${p.body || ''}\n\n${portalURL()}`, 'Post copied.');
+}
+function shareWallText(title, text, copied) {
+  const m = openModal(`<div class="modal-head"><h3>${title}</h3><button class="x" data-x>✕</button></div><div class="pm-list">
     <button class="um-item" data-wa>🟢 <span>Send on WhatsApp</span></button>
     ${navigator.share ? '<button class="um-item" data-native>📤 <span>Share with another app</span></button>' : ''}
     <button class="um-item" data-copy>📋 <span>Copy the text</span></button></div>`);
   m.querySelector('[data-x]').onclick = () => closeModal(m);
   m.querySelector('[data-wa]').onclick = () => { closeModal(m); openWhatsApp(text); };
   m.querySelector('[data-native]')?.addEventListener('click', () => { closeModal(m); navigator.share({ text }).catch(() => {}); });
-  m.querySelector('[data-copy]').onclick = () => { closeModal(m); copyOut(text, 'Post copied.'); };
+  m.querySelector('[data-copy]').onclick = () => { closeModal(m); copyOut(text, copied); };
 }
-function reactionsWho(id) {
-  const rx = (D().reactions || []).filter(r => r.post_id === id);
+function reactionsWho(rx) {
   const m = openModal(`<div class="modal-head"><h3>Reactions · ${rx.length}</h3><button class="x" data-x>✕</button></div>
     <div class="pm-list">${rx.map(r => `<button class="um-item" onclick="closeModal();openProfile('${r.member_id}')">${memberAvatar(r.member_id, 'sm')}<span>${esc(memberName(r.member_id))}</span><b style="margin-left:auto;font-size:18px">${r.emoji}</b></button>`).join('')}</div>`);
   m.querySelector('[data-x]').onclick = () => closeModal(m);
+}
+// Tap Like to like or undo; hold it (or hover on a computer) to pick another reaction
+function wireLike(like, wrap, getMine, set) {
+  let held = null, longPress = false;
+  like.addEventListener('pointerdown', () => { longPress = false; held = setTimeout(() => { longPress = true; wrap.classList.add('show'); }, 450); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => like.addEventListener(ev, () => clearTimeout(held)));
+  like.onclick = (e) => { if (longPress) { e.preventDefault(); return; } const mine = getMine(); like.classList.toggle('on', !mine); set(mine ? null : '👍'); };
+  like.addEventListener('contextmenu', (e) => { e.preventDefault(); wrap.classList.add('show'); });
 }
 function wirePosts(root) {
   wirePolls(root);
   root.querySelectorAll('audio[data-src]').forEach(async a => { a.src = await resolveUrl(a.dataset.src); });
   $$('[data-post]', root).forEach(el => {
     const id = el.dataset.post, p = (D().posts || []).find(x => x.id === id); if (!p) return;
-    const like = el.querySelector('[data-like]'), wrap = el.querySelector('.rx-wrap');
-    // Tap Like to like or undo; hold it (or hover on a computer) to pick another reaction
-    let held = null, longPress = false;
-    like.addEventListener('pointerdown', () => { longPress = false; held = setTimeout(() => { longPress = true; wrap.classList.add('show'); }, 450); });
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => like.addEventListener(ev, () => clearTimeout(held)));
-    like.onclick = (e) => { if (longPress) { e.preventDefault(); return; } const mine = (D().reactions || []).find(r => r.post_id === id && r.member_id === meId()); like.classList.toggle('on', !mine); setMyReaction(id, mine ? null : '👍'); };
-    like.addEventListener('contextmenu', (e) => { e.preventDefault(); wrap.classList.add('show'); });
+    const wrap = el.querySelector('.post-actions .rx-wrap');
+    wireLike(el.querySelector('[data-like]'), wrap, () => (D().reactions || []).find(r => r.post_id === id && r.member_id === meId()), (e) => setMyReaction(id, e));
     el.querySelectorAll('[data-rx]').forEach(b => b.onclick = () => { wrap.classList.remove('show'); setMyReaction(id, b.dataset.rx); });
-    el.querySelector('[data-rxwho]')?.addEventListener('click', () => reactionsWho(id));
+    el.querySelector('[data-rxwho]')?.addEventListener('click', () => reactionsWho((D().reactions || []).filter(r => r.post_id === id)));
     el.querySelectorAll('[data-focus-cmt]').forEach(b => b.onclick = () => focusComment(id));
     el.querySelector('[data-share]').onclick = () => sharePost(p);
-    el.querySelector('[data-more]')?.addEventListener('click', () => { S.openComments = { ...(S.openComments || {}), [id]: true }; renderView(); });
+    el.querySelectorAll('[data-more]').forEach(b => b.onclick = () => { S.openComments = { ...(S.openComments || {}), [id]: true }; renderView(); });
     el.querySelector('[data-open-media]')?.addEventListener('click', () => openLightbox([{ ref: p.media_ref, by: p.author_id, at: p.created_at, kind: isVideo(p.media_ref) ? 'video' : 'photo' }]));
-    el.querySelectorAll('[data-reply]').forEach(a => a.onclick = () => { const i = el.querySelector('[data-cform] input'); i.value = '@' + a.dataset.reply + ' '; i.focus(); });
-    el.querySelectorAll('[data-dc]').forEach(a => a.onclick = async () => { if (await confirmBox('Remove this comment?', '', 'Remove', true)) act(() => S.api.deleteComment(a.dataset.dc), 'Comment removed.'); });
-    const f = el.querySelector('[data-cform]'); if (f) f.onsubmit = async (e) => { e.preventDefault(); const i = f.querySelector('input'); const v = i.value.trim(); if (!v) return nudgeEmpty(i, 'Write a comment first.'); i.disabled = true; S.openComments = { ...(S.openComments || {}), [id]: true }; if (!(await act(() => S.api.addComment(id, v)))) i.disabled = false; };
+    wireComments(el, p);
+    const f = el.querySelector('[data-cform]'); if (f) wireCommentBox(f, id, null);
     el.querySelector('[data-pmenu]')?.addEventListener('click', (e) => postMenu(p, e.currentTarget));
   });
 }

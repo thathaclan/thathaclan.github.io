@@ -19,6 +19,7 @@ function createSupabaseApi(url, key, siteUrl) {
   function friendly(e) {
     const m = e.message || String(e);
     if (/row-level security/i.test(m)) return 'You do not have permission to do that.';
+    if (/stars_once_a_day/i.test(m)) return 'You have already appreciated this person today. Try again tomorrow.';
     if (/Invalid login credentials/i.test(m)) return 'Invalid e-mail or password.';
     if (/Email not confirmed/i.test(m)) return 'Please confirm your e-mail address first (check your inbox).';
     return m.replace(/^.*?ERROR:\s*/, '');
@@ -36,7 +37,7 @@ function createSupabaseApi(url, key, siteUrl) {
       listeners.add(cb);
       if (!channel) {
         channel = sb.channel('thatha-live');
-        ['regions', 'app_settings', 'contributions', 'events', 'event_exemptions', 'people', 'profiles', 'announcements', 'grand_houses', 'child_houses', 'tributes', 'messages', 'board_posts', 'board_comments', 'board_reactions', 'media', 'profile_photos', 'stars', 'achievements', 'endorsements', 'poll_votes', 'profile_views', 'payment_accounts']
+        ['regions', 'app_settings', 'contributions', 'events', 'event_exemptions', 'people', 'profiles', 'announcements', 'grand_houses', 'child_houses', 'tributes', 'messages', 'board_posts', 'board_comments', 'board_reactions', 'board_comment_reactions', 'media', 'profile_photos', 'stars', 'achievements', 'endorsements', 'poll_votes', 'profile_views', 'payment_accounts']
           .forEach(t => channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, notify));
         channel.subscribe((status) => { api.realtimeStatus = status; listeners.forEach(cb2 => cb2({ realtime: status })); });
       }
@@ -83,7 +84,7 @@ function createSupabaseApi(url, key, siteUrl) {
         soft(q('tributes', '*', x => x.order('created_at', { ascending: false }).limit(3000))),
         soft(q('messages', '*', x => x.order('created_at', { ascending: false }).limit(3000))),
         soft(q('board_posts', '*', x => x.order('created_at', { ascending: false }).limit(300))),
-        soft(q('board_comments', '*', x => x.order('created_at', { ascending: true }).limit(4000))),
+        soft(q('board_comments', '*', x => x.order('created_at', { ascending: false }).limit(4000)).then(r => r.reverse())),
         soft(q('board_reactions')),
         soft(q('media', '*', x => x.order('created_at', { ascending: false }).limit(1500))),
         soft(q('profile_photos', '*', x => x.order('created_at', { ascending: false }).limit(2000))),
@@ -94,7 +95,8 @@ function createSupabaseApi(url, key, siteUrl) {
         soft(q('endorsements')),
         soft(q('poll_votes')),
         soft(q('profile_views', '*', x => x.order('at', { ascending: false }).limit(500))),
-        soft(q('payment_accounts', '*', x => x.order('sort').order('created_at')))
+        soft(q('payment_accounts', '*', x => x.order('sort').order('created_at'))),
+        soft(q('board_comment_reactions', '*', x => x.order('created_at', { ascending: false })))
       ]);
       const members = meP.then(me => {
         if (me?.status !== 'approved') return me ? [me] : [];
@@ -102,9 +104,9 @@ function createSupabaseApi(url, key, siteUrl) {
         return rank >= 2 ? q('profiles', '*', x => x.order('full_name')) : q('member_directory', '*', x => x.order('full_name'));
       });
       const [me, [regions, grand, houses]] = await Promise.all([meP, base]);
-      if (me?.status !== 'approved') { rest.catch(() => {}); members.catch(() => {}); return { settings: null, regions, grand, houses, people: [], events: [], exemptions: [], contributions: [], announcements: [], members: me ? [me] : [], audit: [], tributes: [], messages: [], posts: [], comments: [], reactions: [], media: [], pphotos: [], connections: [], stars: [], achievements: [], scores: [], endorsements: [], votes: [], views: [], payAccounts: [] }; }
-      const [[settings, people, events, exemptions, contributions, announcements, audit, tributes, messages, posts, comments, reactions, media, pphotos, connections, stars, achievements, scores, endorsements, votes, views, payAccounts], mem] = await Promise.all([rest, members]);
-      return { settings, regions, grand, houses, people, events, exemptions, contributions, announcements, members: mem, audit, tributes, messages, posts, comments, reactions, media, pphotos, connections, stars, achievements, scores, endorsements, votes, views, payAccounts };
+      if (me?.status !== 'approved') { rest.catch(() => {}); members.catch(() => {}); return { settings: null, regions, grand, houses, people: [], events: [], exemptions: [], contributions: [], announcements: [], members: me ? [me] : [], audit: [], tributes: [], messages: [], posts: [], comments: [], reactions: [], commentReactions: [], media: [], pphotos: [], connections: [], stars: [], achievements: [], scores: [], endorsements: [], votes: [], views: [], payAccounts: [] }; }
+      const [[settings, people, events, exemptions, contributions, announcements, audit, tributes, messages, posts, comments, reactions, media, pphotos, connections, stars, achievements, scores, endorsements, votes, views, payAccounts, commentReactions], mem] = await Promise.all([rest, members]);
+      return { settings, regions, grand, houses, people, events, exemptions, contributions, announcements, members: mem, audit, tributes, messages, posts, comments, reactions, commentReactions, media, pphotos, connections, stars, achievements, scores, endorsements, votes, views, payAccounts };
     },
 
     async updateMyProfile(patch) { const id = await uid(); return unwrap(await sb.from('profiles').update(patch).eq('id', id).select().single()); },
@@ -162,7 +164,13 @@ function createSupabaseApi(url, key, siteUrl) {
     async addPost(p) { return unwrap(await sb.from('board_posts').insert({ body: p.body, media_ref: p.media_ref || null, poll: p.poll || null, kind: p.kind || 'post', pinned: !!p.pinned, send_email: !!p.send_email, audience: p.audience || 'ALL' }).select().single()); },
     async updatePost(id, patch) { unwrap(await sb.from('board_posts').update(patch).eq('id', id)); },
     async deletePost(id) { unwrap(await sb.from('board_posts').delete().eq('id', id)); },
-    async addComment(post_id, body) { return unwrap(await sb.from('board_comments').insert({ post_id, body }).select().single()); },
+    async addComment(post_id, body, parent_id = null) { return unwrap(await sb.from('board_comments').insert({ post_id, body, parent_id }).select().single()); },
+    async updateComment(id, body) { if (!unwrap(await sb.from('board_comments').update({ body }).eq('id', id).select('id')).length) throw new Error('You can only edit your own comments.'); },
+    async reactComment(comment_id, emoji) {
+      const member_id = await uid();
+      if (emoji) unwrap(await sb.from('board_comment_reactions').upsert({ comment_id, member_id, emoji }, { onConflict: 'comment_id,member_id' }));
+      else unwrap(await sb.from('board_comment_reactions').delete().eq('comment_id', comment_id).eq('member_id', member_id));
+    },
     async deleteComment(id) { unwrap(await sb.from('board_comments').delete().eq('id', id)); },
     async react(post_id, emoji, on) {
       if (on) unwrap(await sb.from('board_reactions').insert({ post_id, emoji }));

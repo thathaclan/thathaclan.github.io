@@ -1,18 +1,17 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.9.0",
-  "released": "2026-12-30T15:02:04.638Z",
+  "version": "2.9.1",
+  "released": "2026-12-30T15:06:56.093Z",
   "notes": [
-    "House parents who are still with us can now have a profile of their own, even without a portal account. Open a house's family tree and answer \"Is this parent still with us?\"",
-    "House parents: a new button on the Family Tree shows every house, who has a profile and who the family still needs to tell us about. Ask the family on WhatsApp from there",
-    "Everyone living in the family tree, such as the children of a house parent, has a profile with their story, where they live, their work, children and memories",
-    "Invite a parent to the portal on WhatsApp. When they register they can tick \"This house is named after me\", and their account is linked when they are approved",
-    "When adding a new house, you can say straight away whether its parent is still living"
+    "Family Wall: replies now sit indented under the comment they answer, so you can follow each conversation",
+    "Like, react to (❤️ 🙏 😂 🎉 😢), reply to, share or give stars for any comment or reply. Hold Like, or hover over it on a computer, to choose a reaction",
+    "Edit your own comments and replies at any time after posting. They are then marked \"edited\"",
+    "The bell tells you when someone replies to your comment, and what you are typing is kept while the wall refreshes"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.9.0.exe",
-    "sha256": "07b40e91cdd56f989ccb778ef4cc5e31e627ee6391793200c986947814234729",
-    "size": 1173122,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.9.1.exe",
+    "sha256": "e5d9146fc79fa6b3c6e5b0705480d94fae0a4a445d3af6fd0c08a678eaba707e",
+    "size": 1175325,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },

@@ -136,7 +136,8 @@ function pickEvent() {
 // Live changes from other devices arrive in bursts; gather them and refresh once.
 let remoteT = null;
 // Only someone typing holds an update back; everything else on screen updates straight away.
-const isTyping = () => { const a = document.activeElement; return !!a && (/INPUT|TEXTAREA|SELECT/.test(a.tagName) || a.isContentEditable) && !(a.type === 'checkbox' || a.type === 'radio' || a.type === 'button'); };
+// (choosing a reaction counts as busy too, so the row of emojis does not vanish under a finger)
+const isTyping = () => { if (document.querySelector('.rx-wrap.show, .rx-pick:hover')) return true; const a = document.activeElement; return !!a && (/INPUT|TEXTAREA|SELECT/.test(a.tagName) || a.isContentEditable) && !(a.type === 'checkbox' || a.type === 'radio' || a.type === 'button'); };
 function onRemoteChange(info) {
   if (info && info.realtime) { if (info.realtime === 'SUBSCRIBED' && S.lastSync && Date.now() - S.lastSync > 3000) refresh(); return; }
   clearTimeout(remoteT);

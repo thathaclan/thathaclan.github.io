@@ -34,7 +34,7 @@ const goalsOf = (id) => new Set((D().achievements || []).filter(a => a.member_id
 function giveStars(to, context) {
   if (!to || to === meId()) return toast('Choose someone else to appreciate.', true);
   const name = memberName(to), first = name.split(' ')[0];
-  let n = 5, why = context?.startsWith('post:') ? 'great_post' : context?.startsWith('event:') ? 'faithful' : 'helpful';
+  let n = 5, why = /^(post|comment):/.test(context || '') ? 'great_post' : context?.startsWith('event:') ? 'faithful' : 'helpful';
   const m = openModal(`<div class="modal-head"><h3>⭐ Appreciate ${esc(first)}</h3><button class="x" data-x>✕</button></div>
     <div class="gs-who">${memberAvatar(to, 'lg')}<div><b>${esc(name)}</b><small>${esc(houseLabel(member(to)?.child_house_id))}</small>${ratingHTML(to)}</div></div>
     <div class="gs-stars" role="radiogroup" aria-label="How many stars">${[1, 2, 3, 4, 5].map(i => `<button data-n="${i}" aria-label="${i} stars">★</button>`).join('')}</div>

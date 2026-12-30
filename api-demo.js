@@ -104,6 +104,10 @@ function createDemoApi() {
     const p1 = post(1, 'So proud of our family, 30 houses contributed to the Easter gathering! Let us do even better this time. 💛', 20);
     const p2 = post(4, 'Does anyone have old photos of Gogo Julia? I would love to add them to the family tree.', 6);
     db.comments.push({ id: uid(), post_id: p2.id, author_id: ids[1], body: 'I have a few from 1985, will scan them this week!', created_at: ago(5) }, { id: uid(), post_id: p1.id, author_id: ids[2], body: 'The UK side is ready 🇬🇧', created_at: ago(18) }, { id: uid(), post_id: n1.id, author_id: ids[3], body: 'Paulos House will be there.', created_at: ago(30) });
+    // A short thread, so replies and their reactions can be seen in the demo
+    { const c1 = db.comments[0], r = (a, parent, body, h) => { const c = { id: uid(), post_id: p2.id, parent_id: parent.id, author_id: ids[a], body, created_at: ago(h), edited_at: null }; db.comments.push(c); return c; };
+      const r1 = r(4, c1, 'Thank you so much, that would mean the world to us.', 4.5), r2 = r(0, r1, 'Please add them to the Memories page as well. 🙏🏾', 4); r(1, r2, 'I will do that on Saturday.', 3);
+      db.commentReactions = [[c1, 0, '❤️'], [c1, 4, '🙏'], [r1, 1, '👍']].map(([c, i, e]) => ({ comment_id: c.id, member_id: ids[i], emoji: e, created_at: now() })); }
     [[p1, 0, '❤️'], [p1, 2, '🎉'], [p1, 3, '👍'], [n1, 1, '🙏'], [n1, 2, '👍'], [p2, 0, '❤️']].forEach(([p, i, e]) => ids[i] && db.reactions.push({ post_id: p.id, member_id: ids[i], emoji: e, created_at: now() }));
     db.profiles.forEach((p, i) => { p.last_seen = i % 3 === 0 ? now() : new Date(Date.now() - (i + 1) * 3 * 3600e3).toISOString(); });
     db.profiles[0].skills = ['IT & computers', 'Project management', 'Family history']; if (db.profiles[1]) db.profiles[1].skills = ['Accounting', 'Cooking', 'Event planning'];
@@ -247,7 +251,7 @@ function createDemoApi() {
         people: appr ? db.people : [], events: appr ? db.events : [], exemptions: appr ? db.exemptions : [],
         contributions: appr ? db.contributions : [], announcements: appr ? db.announcements : [], tributes: appr ? (db.tributes || (db.tributes = [])) : [],
         messages: appr ? (db.messages || []).filter(x => x.sender_id === m.id || x.recipient_id === m.id) : [],
-        posts: appr ? (db.posts || []) : [], comments: appr ? (db.comments || []) : [], reactions: appr ? (db.reactions || []) : [],
+        posts: appr ? (db.posts || []) : [], comments: appr ? (db.comments || []) : [], reactions: appr ? (db.reactions || []) : [], commentReactions: appr ? (db.commentReactions || []) : [],
         media: appr ? (db.media || []) : [], pphotos: appr ? (db.pphotos || []) : [],
         connections: appr ? demoConnections() : [],
         endorsements: appr ? (db.endorsements || []) : [], votes: appr ? (db.votes || []) : [], views: appr ? (db.views || []).filter(v => v.viewed_id === m.id || v.viewer_id === m.id) : [],
@@ -448,8 +452,28 @@ function createDemoApi() {
       Object.assign(x, patch); save();
     },
     async deletePost(id) { const a = approved(); const x = (db.posts || []).find(p => p.id === id); if (!x) return; if (x.author_id !== a?.id && !hasRank('clan_admin')) fail('Not authorised.'); db.posts = db.posts.filter(p => p.id !== id); db.comments = (db.comments || []).filter(c => c.post_id !== id); db.reactions = (db.reactions || []).filter(r => r.post_id !== id); save(); },
-    async addComment(post_id, body) { const a = approved(); if (!a) fail('Not authorised.'); if (!String(body || '').trim()) fail('Write a comment first.'); db.comments = db.comments || []; const row = { id: uid(), post_id, author_id: a.id, body, created_at: now() }; db.comments.push(row); demoCheck(a.id); save(); return row; },
-    async deleteComment(id) { const a = approved(); const x = (db.comments || []).find(p => p.id === id); if (!x) return; if (x.author_id !== a?.id && !hasRank('clan_admin')) fail('Not authorised.'); db.comments = db.comments.filter(p => p.id !== id); save(); },
+    async addComment(post_id, body, parent_id = null) {
+      const a = approved(); if (!a) fail('Not authorised.'); if (!String(body || '').trim()) fail('Write a comment first.');
+      db.comments = db.comments || [];
+      if (parent_id && !db.comments.some(c => c.id === parent_id && c.post_id === post_id)) fail('The comment you are replying to is no longer there.');
+      const row = { id: uid(), post_id, parent_id, author_id: a.id, body, created_at: now(), edited_at: null }; db.comments.push(row); demoCheck(a.id); save(); return row;
+    },
+    async updateComment(id, body) {
+      const a = approved(); const x = (db.comments || []).find(c => c.id === id); if (!x) fail('Comment not found.');
+      if (x.author_id !== a?.id) fail('You can only edit your own comments.'); if (!String(body || '').trim()) fail('The comment cannot be empty.');
+      if (x.body !== body) { x.body = body; x.edited_at = now(); save(); }
+    },
+    async deleteComment(id) {
+      const a = approved(); const x = (db.comments || []).find(p => p.id === id); if (!x) return;
+      if (x.author_id !== a?.id && !hasRank('clan_admin')) fail('Not authorised.');
+      const gone = new Set([id]); let n; do { n = gone.size; db.comments.forEach(c => { if (gone.has(c.parent_id)) gone.add(c.id); }); } while (gone.size > n);
+      db.comments = db.comments.filter(c => !gone.has(c.id)); db.commentReactions = (db.commentReactions || []).filter(r => !gone.has(r.comment_id)); save();
+    },
+    async reactComment(comment_id, emoji) {
+      const a = approved(); if (!a) fail('Not authorised.');
+      db.commentReactions = (db.commentReactions || []).filter(r => !(r.comment_id === comment_id && r.member_id === a.id));
+      if (emoji) db.commentReactions.push({ comment_id, member_id: a.id, emoji, created_at: now() }); save();
+    },
     async react(post_id, emoji, on) { const a = approved(); if (!a) fail('Not authorised.'); db.reactions = (db.reactions || []).filter(r => !(r.post_id === post_id && r.member_id === a.id && r.emoji === emoji)); if (on) db.reactions.push({ post_id, member_id: a.id, emoji, created_at: now() }); save(); },
     async addTribute(t) {
       const a = approved(); if (!a) fail('Not authorised.');
