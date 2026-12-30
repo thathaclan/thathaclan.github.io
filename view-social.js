@@ -354,18 +354,25 @@ function postHTML(p) {
     </div>
   </article>`;
 }
-// Comment threads: a reply sits indented under the comment it answers. Indenting stops after three
-// levels so long conversations stay readable on a phone; "↪ Name" shows who is being answered.
+// Comment threads: every reply sits under the exact comment it answers, one step further right at every
+// level (the steps get smaller deep down so it stays readable on a phone); "↪ Name" shows who is answered.
+// Replies from before threads existed only start with "@Name": they join the latest earlier comment by that person.
+function answeredId(c, cm, ids) {
+  if (ids.has(c.parent_id)) return c.parent_id;
+  if (c.parent_id || c.body[0] !== '@') return '';
+  const to = cm.filter(x => x.id !== c.id && x.created_at < c.created_at && c.body.toLowerCase().startsWith('@' + firstOf(x.author_id).toLowerCase() + ' '));
+  return (to.filter(x => x.author_id !== c.author_id).pop() || to.pop())?.id || '';
+}
 function threadsHTML(p, cm) {
   const ids = new Set(cm.map(c => c.id)), kids = {};
-  cm.forEach(c => { const k = ids.has(c.parent_id) ? c.parent_id : ''; (kids[k] = kids[k] || []).push(c); });
+  cm.forEach(c => { const k = answeredId(c, cm, ids); (kids[k] = kids[k] || []).push(c); });
   const under = (id) => (kids[id] || []).reduce((n, c) => n + 1 + under(c.id), 0);
-  const open = S.openComments?.[p.id], roots = kids[''] || [], shown = open ? roots : roots.slice(-2);
+  const open = S.openComments?.[p.id] || cm.length <= 12, roots = kids[''] || [], shown = open ? roots : roots.slice(-2);
   const hidden = roots.slice(0, roots.length - shown.length).reduce((n, c) => n + 1 + under(c.id), 0);
   const one = (c, depth, parent) => {
     const n = under(c.id), fold = !open && !depth && n > 3;
     return `<div class="cmt-thread" data-cmt="${c.id}">${commentHTML(c, depth > 1 ? parent : null)}
-      ${S.replyTo === c.id || n ? `<div class="cmt-kids d${Math.min(depth + 1, 4)}">${S.replyTo === c.id ? replyFormHTML(c) : ''}${fold ? `<button class="link-btn" data-more>View ${n} replies</button>` : (kids[c.id] || []).map(k => one(k, depth + 1, c)).join('')}</div>` : ''}</div>`;
+      ${S.replyTo === c.id || n ? `<div class="cmt-kids ${depth < 3 ? '' : depth < 8 ? 'mid' : depth < 14 ? 'deep' : 'end'}">${S.replyTo === c.id ? replyFormHTML(c) : ''}${fold ? `<button class="link-btn" data-more>View ${n} replies</button>` : (kids[c.id] || []).map(k => one(k, depth + 1, c)).join('')}</div>` : ''}</div>`;
   };
   return (hidden ? `<button class="link-btn" data-more>View ${hidden} earlier comment${hidden === 1 ? '' : 's'}</button>` : '') + shown.map(c => one(c, 0)).join('');
 }
@@ -376,9 +383,9 @@ function commentHTML(c, answers) {
   return `<div class="cmt">${memberAvatar(c.author_id, 'sm')}<div class="cmt-col"><div class="cmt-bub"><b onclick="openProfile('${c.author_id}')">${esc(memberName(c.author_id))}</b>${answers ? `<em class="cmt-to">↪ ${esc(firstOf(answers.author_id))}</em>` : ''}<span>${linkify(c.body)}</span></div>
     ${rx.length || nStars ? `<div class="cmt-sum">${rx.length ? `<button class="rx-sum" data-crxwho aria-label="See who reacted"><span class="rx-stack">${faces.map(e => `<i>${e}</i>`).join('')}</span>${rx.length}</button>` : ''}${nStars ? `<span title="${esc(stars.map(s => memberName(s.giver_id)).join(', '))}">⭐ ${nStars}</span>` : ''}</div>` : ''}
     <div class="cmt-meta"><span title="${esc(fmtDateTime(c.created_at))}">${timeAgo(c.created_at)}${c.edited_at ? ' · edited' : ''}</span>
-      <div class="rx-wrap"><button class="${my ? 'on' : ''}" data-clike>${my ? `${my.emoji} ${RX_LABEL[my.emoji] || 'Like'}` : 'Like'}</button><div class="rx-pick" role="menu">${RX_ORDER.map(e => `<button data-crx="${e}" title="${RX_LABEL[e]}">${e}</button>`).join('')}</div></div>
-      <button data-reply>Reply</button><button data-cshare>Share</button>
-      ${mine ? '<button data-cedit>Edit</button>' : `<button data-cstar title="Appreciate ${esc(memberName(c.author_id))}">Star</button>`}
+      <div class="rx-wrap"><button class="${my ? 'on' : ''}" data-clike>${my ? `${my.emoji} ${RX_LABEL[my.emoji] || 'Like'}` : '<i>👍</i> Like'}</button><div class="rx-pick" role="menu">${RX_ORDER.map(e => `<button data-crx="${e}" title="${RX_LABEL[e]}">${e}</button>`).join('')}</div></div>
+      <button data-reply><i>💬</i> Reply</button><button data-cshare><i>↗</i> Share</button>
+      ${mine ? '<button data-cedit><i>✏️</i> Edit</button>' : `<button data-cstar title="Appreciate ${esc(memberName(c.author_id))}"><i>⭐</i> Star</button>`}
       ${mine || can.rank() >= 4 ? '<button data-dc>Remove</button>' : ''}</div></div></div>`;
 }
 const replyFormHTML = (c) => `<form class="cmt-new" data-rform="${c.id}">${memberAvatar(meId(), 'sm')}<div class="cmt-pill"><input maxlength="2000" placeholder="Reply to ${esc(firstOf(c.author_id))}…" enterkeyhint="send" value="${esc(S.cmtDraft?.[c.id] || '')}"><button type="button" data-rcancel aria-label="Cancel reply">✕</button><button type="submit" aria-label="Post reply">➤</button></div></form>`;

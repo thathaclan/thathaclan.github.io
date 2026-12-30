@@ -1,17 +1,17 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.9.1",
-  "released": "2026-12-30T15:06:56.093Z",
+  "version": "2.9.2",
+  "released": "2026-12-30T15:34:41.769Z",
   "notes": [
-    "Family Wall: replies now sit indented under the comment they answer, so you can follow each conversation",
-    "Like, react to (❤️ 🙏 😂 🎉 😢), reply to, share or give stars for any comment or reply. Hold Like, or hover over it on a computer, to choose a reaction",
-    "Edit your own comments and replies at any time after posting. They are then marked \"edited\"",
-    "The bell tells you when someone replies to your comment, and what you are typing is kept while the wall refreshes"
+    "Family Wall: every reply now sits under the exact comment it answers and moves one step to the right at every level, with a line joining them like a family tree",
+    "Older replies that start with @name now join the comment they were answering",
+    "Like, Reply, Share and Star are easier to see on every comment and reply, and short conversations open in full",
+    "New versions now show straight away in the browser instead of sometimes keeping the old page"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.9.1.exe",
-    "sha256": "e5d9146fc79fa6b3c6e5b0705480d94fae0a4a445d3af6fd0c08a678eaba707e",
-    "size": 1175325,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.9.2.exe",
+    "sha256": "3f2d6166a753ebbc50602f88b4b919ade332abc8d90daf095f5260b61ec79fb9",
+    "size": 1175577,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },
