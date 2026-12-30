@@ -1,6 +1,7 @@
 /* STARS · RATINGS · ACTIVITY POINTS · GOALS · FAMILY CHAMPIONS · LIVE NOTIFICATIONS */
 'use strict';
 
+// Reasons on stars given before 2.10. New stars say what they are for (context, about) or carry the giver's own words (note).
 const STAR_REASONS = {
   helpful: ['🙌🏾', 'Helpful'], generous: ['🎁', 'Generous'], kind: ['💛', 'Kind words'], organiser: ['📋', 'Great organiser'],
   in_touch: ['📞', 'Keeps in touch'], great_post: ['✍🏾', 'Great post'], faithful: ['🤝🏾', 'Always contributes'], wisdom: ['🦉', 'Wise counsel']
@@ -12,7 +13,7 @@ const GOAL_LIST = [
   ['stars_10', '⭐', '10 stars', 'Receive 10 stars of appreciation'], ['stars_50', '🌟', '50 stars', 'Receive 50 stars of appreciation'],
   ['rated_high', '🏅', 'Highly rated', 'Rated 4.5+ by 5 family members'], ['storyteller', '📖', 'Storyteller', 'Share 10 posts'],
   ['photographer', '📸', 'Photographer', 'Add 10 photos or videos'], ['remembrancer', '🕯️', 'Remembrancer', 'Leave 10 wishes, candles or memories'],
-  ['giver', '🎁', 'Faithful giver', 'Contribute to 3 family events'], ['appreciator', '💛', 'Appreciator', 'Thank 10 people with stars'],
+  ['giver', '🎁', 'Faithful giver', 'Contribute to 3 family events'], ['appreciator', '💛', 'Appreciator', 'Give stars of appreciation 10 times'],
   ['points_100', '🌱', 'Growing roots', 'Reach 100 points'], ['points_300', '🌿', 'Connector', 'Reach 300 points'], ['points_1000', '🌳', 'Family pillar', 'Reach 1,000 points']
 ];
 const POINT_RULES = [['✍🏾', 'Post on the family wall', 5], ['💬', 'Comment on a post', 2], ['✉️', 'Send a private message (up to 50 a day)', 1], ['🎂', 'Birthday wish, candle or memory', 3], ['📸', 'Add a photo or video', 2], ['⭐', 'Each star you receive', 1], ['💛', 'Appreciate someone with stars', 1], ['🤝🏾', 'Each close family member (you have messaged)', 10], ['🎁', 'Contribute to a family event', 20]];
@@ -30,41 +31,92 @@ function ratingHTML(id, big) {
 }
 const goalsOf = (id) => new Set((D().achievements || []).filter(a => a.member_id === id).map(a => a.code));
 
+// ---------------- What a star is for ----------------
+// "Helpful" was already chosen whenever the old star window opened, so on its own it says nothing and is not shown.
+// "Great post" and "Always contributes" are shown only when the person has posted or contributed. The rest the giver picked.
+function oldReason(s) {
+  const sc = scoreOf(s.receiver_id);
+  if (s.about || s.context || !STAR_REASONS[s.reason] || s.reason === 'helpful') return null;
+  if (s.reason === 'great_post' && !sc.posts) return null;
+  if (s.reason === 'faithful' && !sc.events) return null;
+  return STAR_REASONS[s.reason];
+}
+const oneLine = (t, n = 110) => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length > n ? x.slice(0, n - 1).trimEnd() + '…' : x; };
+// The words of the post or comment a star is for, while they can still be read by the whole family
+function starQuote(s) {
+  const [k, id] = String(s.context || '').split(':');
+  const c = k === 'comment' ? (D().comments || []).find(x => x.id === id) : null, p = (D().posts || []).find(x => x.id === (c ? c.post_id : k === 'post' ? id : ''));
+  if (!p || (p.audience && p.audience !== 'ALL') || (!c && !['post', 'notice'].includes(p.kind))) return '';
+  return oneLine((c || p).body);
+}
+const starFor = (s) => s.about ? 'For ' + (s.receiver_id === meId() ? s.about.replace(/\btheir\b/g, 'your') : s.about) : oldReason(s)?.[1] || '';
+const starWhy = (s) => [starFor(s), s.note ? `“${s.note}”` : ''].filter(Boolean).join(' · ') || 'With appreciation';
+// Wall posts about stars are worded from the star itself, so older ones no longer claim what nobody said.
+// Only what is shown changes: the saved posts stay as they were, and a post its author edited keeps their words.
+const OLD_STAR_RE = /^(⭐+ appreciated [^\n]+?) for being (?:helpful|generous|kind|a great organiser|someone who keeps in touch|a great storyteller|someone who always contributes|wise)(?=\n|$)/u;
+function wordStarPosts() {
+  const stars = new Map((D()?.stars || []).map(s => [s.id, s]));
+  (D()?.posts || []).forEach(p => {
+    if (p.kind !== 'activity' || !p.activity_ref?.startsWith('star:') || p.edited_at) return;
+    const s = stars.get(p.activity_ref.slice(5));
+    if (!s) { p.body = p.body.replace(OLD_STAR_RE, '$1'); return; }
+    const q = s.about ? starQuote(s) : '', old = oldReason(s);
+    p.body = `${'⭐'.repeat(s.stars)} appreciated ${memberName(s.receiver_id)}${s.about ? ' for ' + s.about : ''}${q ? `\n“${q}”` : ''}${old ? `\n${old[0]} ${old[1]}` : ''}${s.note ? `\n${q ? firstOf(s.giver_id) + ' says: ' : ''}“${s.note}”` : ''}`;
+  });
+}
+
 // ---------------- Give stars ----------------
+// Real things this person has done that a star can be for, newest first
+function starMoments(id) {
+  const out = [];
+  (D().posts || []).filter(p => p.author_id === id && p.kind !== 'achievement' && !p.activity_ref?.startsWith('star:')).forEach(p => out.push(postMoment(p)));
+  (D().comments || []).filter(c => c.author_id === id).forEach(c => out.push({ ctx: 'comment:' + c.id, i: '💬', t: 'Their comment', q: oneLine(c.body), at: c.created_at }));
+  (D().achievements || []).filter(a => a.member_id === id).forEach(a => { const g = GOAL_LIST.find(x => x[0] === a.code); if (g) out.push({ ctx: 'goal:' + a.code, i: g[1], t: 'Family milestone: ' + g[2], q: '', at: a.achieved_at }); });
+  return out.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+}
+function postMoment(p) {
+  const x = p.kind === 'activity' ? activitySplit(p) : null, m = { ctx: 'post:' + p.id, at: p.created_at };
+  if (p.kind === 'achievement') return { ...m, i: '🏆', t: 'Their family milestone', q: oneLine(p.body.split('!')[0]) };
+  if (p.kind === 'activity') return { ...m, i: x?.icon || '⚡', t: x ? x.verb[0].toUpperCase() + x.verb.slice(1) : 'On the Family Wall', q: x ? '' : oneLine(p.body) };
+  return { ...m, i: p.kind === 'notice' ? '📣' : p.media_ref ? '📷' : '✍🏾', t: p.kind === 'notice' ? 'Their family notice' : p.body ? 'Their post' : 'What they shared', q: oneLine(p.body) };
+}
 function giveStars(to, context) {
   if (!to || to === meId()) return toast('Choose someone else to appreciate.', true);
-  const name = memberName(to), first = name.split(' ')[0];
-  let n = 5, why = /^(post|comment):/.test(context || '') ? 'great_post' : context?.startsWith('event:') ? 'faithful' : 'helpful';
+  const name = memberName(to), first = name.split(' ')[0], all = starMoments(to);
+  const post = context?.startsWith('post:') ? (D().posts || []).find(p => p.id === context.slice(5) && p.author_id === to) : null;
+  const given = post ? postMoment(post) : all.find(x => x.ctx === context), list = given ? [given] : all.slice(0, 5);
+  let n = 5, ctx = given?.ctx || null;
   const m = openModal(`<div class="modal-head"><h3>⭐ Appreciate ${esc(first)}</h3><button class="x" data-x>✕</button></div>
     <div class="gs-who">${memberAvatar(to, 'lg')}<div><b>${esc(name)}</b><small>${esc(houseLabel(member(to)?.child_house_id))}</small>${ratingHTML(to)}</div></div>
     <div class="gs-stars" role="radiogroup" aria-label="How many stars">${[1, 2, 3, 4, 5].map(i => `<button data-n="${i}" aria-label="${i} stars">★</button>`).join('')}</div>
     <div class="gs-label" data-lbl></div>
-    <div class="field"><span>For being…</span><div class="gs-reasons">${Object.entries(STAR_REASONS).map(([k, [i, l]]) => `<button class="chip" data-r="${k}">${i} ${l}</button>`).join('')}</div></div>
-    <label class="field"><span>A few words (optional)</span><textarea data-note rows="2" maxlength="300" placeholder="Thank you for…"></textarea></label>
-    <p class="t-muted" style="font-size:11.5px;margin:0">You can appreciate each person once a day. ${esc(first)} will see it on their profile and get a notification.</p>
+    ${list.length ? `<div class="field"><span>What are you thanking ${esc(first)} for?</span><div class="gs-moments">${list.map((x, i) => `<button type="button" class="gs-moment" data-m="${i}" aria-pressed="false"><i>${x.i}</i><span><b>${esc(x.t)}</b><small>${x.q ? `“${esc(x.q)}” · ` : ''}${timeAgo(x.at)}</small></span><em>✓</em></button>`).join('')}</div></div>` : ''}
+    <label class="field"><span data-nlbl></span><textarea data-note rows="2" maxlength="300" placeholder="Thank you for…"></textarea></label>
+    <p class="t-muted" style="font-size:11.5px;margin:0">You can appreciate each person once a day. The family sees what you are thanking ${esc(first)} for, and ${esc(first)} gets a notification.</p>
     <div class="modal-actions"><button class="btn btn-ghost" data-x>Cancel</button><button class="btn btn-gold shine" data-send>Send stars</button></div>`);
+  const note = m.querySelector('[data-note]');
   const paint = () => {
     m.querySelectorAll('[data-n]').forEach(b => b.classList.toggle('on', Number(b.dataset.n) <= n));
     m.querySelector('[data-lbl]').textContent = ['', 'Thank you', 'Good', 'Great', 'Wonderful', 'Outstanding!'][n];
-    m.querySelectorAll('[data-r]').forEach(b => b.classList.toggle('on', b.dataset.r === why));
+    m.querySelectorAll('[data-m]').forEach(b => { const on = list[b.dataset.m].ctx === ctx; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    m.querySelector('[data-nlbl]').textContent = ctx ? 'Add a few words (optional)' : list.length ? 'Or say it in your own words' : `What did ${first} do? Say it in your own words`;
   };
   m.querySelectorAll('[data-x]').forEach(b => b.onclick = () => closeModal(m));
   m.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { n = Number(b.dataset.n); paint(); });
-  m.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { why = b.dataset.r; paint(); });
+  m.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { const c = list[b.dataset.m].ctx; ctx = ctx === c ? null : c; paint(); });
   m.querySelector('[data-send]').onclick = async () => {
-    const note = m.querySelector('[data-note]').value.trim();
-    if (await act(() => S.api.giveStars({ to, stars: n, reason: why, note, context }), `${'⭐'.repeat(n)} sent to ${first}!`)) { closeModal(m); Burst.at(innerWidth / 2, innerHeight / 2, 36); }
+    const words = note.value.trim();
+    if (!ctx && words.length < 3) return nudgeEmpty(note, list.length ? `Choose what you are thanking ${first} for, or say it in a few words.` : `Say in a few words what you are thanking ${first} for.`);
+    if (await act(() => S.api.giveStars({ to, stars: n, reason: ctx ? 'moment' : 'words', note: words, context: ctx }), `${'⭐'.repeat(n)} sent to ${first}!`)) { closeModal(m); Burst.at(innerWidth / 2, innerHeight / 2, 36); }
   };
   paint();
 }
 
 // ---------------- Profile pieces ----------------
 function starsReceivedHTML(id) {
-  const list = (D().stars || []).filter(s => s.receiver_id === id).slice(0, 12);
-  if (!list.length) return `<div class="t-muted" style="font-size:12.5px">No stars yet${id !== meId() ? `, be the first to appreciate ${esc(firstOf(id))}!` : '. Be active and kind; the family will notice.'}</div>`.replace(', ', ', ');
-  const byReason = {}; (D().stars || []).filter(s => s.receiver_id === id).forEach(s => byReason[s.reason] = (byReason[s.reason] || 0) + 1);
-  return `<div class="gs-tally">${Object.entries(byReason).sort((a, b) => b[1] - a[1]).map(([k, c]) => `<span class="chip ghost">${STAR_REASONS[k]?.[0] || '⭐'} ${STAR_REASONS[k]?.[1] || k} <b>${c}</b></span>`).join('')}</div>
-    <div class="ov-dates" style="margin-top:10px">${list.map(s => `<div class="ov-date" onclick="openProfile('${s.giver_id}')">${memberAvatar(s.giver_id, 'sm')}<span><b>${esc(memberName(s.giver_id))} <span class="t-gold">${'★'.repeat(s.stars)}</span></b><small>${STAR_REASONS[s.reason]?.[0] || ''} ${STAR_REASONS[s.reason]?.[1] || ''}${s.note ? ` · “${esc(s.note)}”` : ''} · ${timeAgo(s.created_at)}</small></span></div>`).join('')}</div>`;
+  const got = (D().stars || []).filter(s => s.receiver_id === id), list = got.slice(0, 12);
+  if (!list.length) return `<div class="t-muted" style="font-size:12.5px">No stars yet${id !== meId() ? `, be the first to appreciate ${esc(firstOf(id))}!` : '. Be active and kind; the family will notice.'}</div>`;
+  return `<div class="ov-dates" style="margin-top:10px">${list.map(s => `<div class="ov-date" onclick="openProfile('${s.giver_id}')">${memberAvatar(s.giver_id, 'sm')}<span><b>${esc(memberName(s.giver_id))} <span class="t-gold">${'★'.repeat(s.stars)}</span></b><small>${esc(starWhy(s))} · ${timeAgo(s.created_at)}</small></span></div>`).join('')}</div>`;
 }
 function goalsHTML(id) {
   const got = goalsOf(id);
@@ -104,7 +156,7 @@ VIEW_RENDER.champions = (el) => {
     <div class="card spot pad c6"><div class="section-title"><span>🌟 Most appreciated</span><em>stars in the last 30 days</em></div><div class="ch-list">${starsMonth.map(([id, n], i) => row(scoreOf(id), i, `${n} ★`)).join('') || '<div class="empty">No stars this month yet.</div>'}</div></div>
     <div class="card spot pad c6"><div class="section-title"><span>🤝🏾 Most connected</span><em>close family members</em></div><div class="ch-list">${connected.map((s, i) => row(s, i, `${s.close_family} close`)).join('') || '<div class="empty">Send a message to start.</div>'}</div></div>
     <div class="card spot pad c6"><div class="section-title"><span>🎉 Goals reached</span><em>latest</em></div>
-      <div class="ov-dates">${recentGoals.map(a => { const g = GOAL_LIST.find(x => x[0] === a.code); return `<div class="ov-date" onclick="openProfile('${a.member_id}')"><i>${g?.[1] || '🏆'}</i><span><b>${esc(memberName(a.member_id))}</b><small>${esc(g?.[2] || a.code)} · ${timeAgo(a.achieved_at)}</small></span>${a.member_id !== meId() ? `<button class="btn btn-ghost xs" onclick="event.stopPropagation();giveStars('${a.member_id}')">Congratulate</button>` : ''}</div>`; }).join('') || '<div class="empty">No goals reached yet.</div>'}</div></div>
+      <div class="ov-dates">${recentGoals.map(a => { const g = GOAL_LIST.find(x => x[0] === a.code); return `<div class="ov-date" onclick="openProfile('${a.member_id}')"><i>${g?.[1] || '🏆'}</i><span><b>${esc(memberName(a.member_id))}</b><small>${esc(g?.[2] || a.code)} · ${timeAgo(a.achieved_at)}</small></span>${a.member_id !== meId() ? `<button class="btn btn-ghost xs" onclick="event.stopPropagation();giveStars('${a.member_id}','goal:${a.code}')">Congratulate</button>` : ''}</div>`; }).join('') || '<div class="empty">No goals reached yet.</div>'}</div></div>
     <div class="card spot pad c6"><div class="section-title"><span>How to earn points</span></div>
       <div class="ch-rules">${POINT_RULES.map(([i, t, p]) => `<div><i>${i}</i><span>${t}</span><b>+${p}</b></div>`).join('')}</div>
       <div class="section-title" style="margin-top:16px"><span>Levels</span></div>
@@ -129,7 +181,7 @@ function liveNotify(prev) {
   const pm = was('messages'), pp = was('posts'), ps = was('stars');
   const fresh = [], recent = (t) => Date.now() - new Date(t).getTime() < 15 * 60e3;
   (D().messages || []).filter(x => x.recipient_id === meId() && !pm.has(x.id) && recent(x.created_at)).forEach(x => fresh.push({ t: `💬 ${memberName(x.sender_id)}`, b: x.body.slice(0, 120), run: () => openInbox(x.sender_id), who: x.sender_id }));
-  (D().stars || []).filter(x => x.receiver_id === meId() && !ps.has(x.id) && recent(x.created_at)).forEach(x => fresh.push({ t: `${'⭐'.repeat(x.stars)} from ${memberName(x.giver_id)}`, b: (STAR_REASONS[x.reason]?.[1] || '') + (x.note ? `: “${x.note}”` : ''), run: () => openProfile(), who: x.giver_id }));
+  (D().stars || []).filter(x => x.receiver_id === meId() && !ps.has(x.id) && recent(x.created_at)).forEach(x => fresh.push({ t: `${'⭐'.repeat(x.stars)} from ${memberName(x.giver_id)}`, b: starWhy(x), run: () => openProfile(), who: x.giver_id }));
   (D().posts || []).filter(p => !pp.has(p.id) && recent(p.created_at) && p.author_id !== meId() && (p.kind === 'notice' || p.kind === 'achievement')).forEach(p => fresh.push({ t: p.kind === 'notice' ? `📣 Family notice from ${memberName(p.author_id)}` : '🏆 A family milestone', b: p.body.slice(0, 140), run: () => go('board'), who: p.author_id }));
   (D().posts || []).filter(p => !pp.has(p.id) && recent(p.created_at) && p.author_id === meId() && p.kind === 'achievement').forEach(p => fresh.push({ t: '🎉 You reached a new goal!', b: p.body.slice(0, 140), run: () => go('champions'), who: meId() }));
   fresh.slice(0, 3).forEach((n, i) => setTimeout(() => popNotice(n), i * 900));

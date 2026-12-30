@@ -111,7 +111,7 @@ async function refresh() {
       S.me = await S.api.myProfile();
       // pop-ups only compare against a previous load for the same signed-in member
       const prevData = S.data && S.data.messages && S._liveFor === S.me?.id ? S.data : null;
-      S.data = await S.api.loadAll(S.me);
+      S.data = await S.api.loadAll(S.me); wordStarPosts();
       if (prevData && typeof liveNotify === 'function') setTimeout(() => liveNotify(prevData), 50);
       saveDataCache();
       S._liveFor = S.me?.status === 'approved' ? S.me.id : null;
@@ -180,7 +180,7 @@ async function startFromCache() {
     const snap = JSON.parse(raw);
     if (!snap || Date.now() - snap.at > 14 * 864e5) return false;
     const uid = await S.api.sessionUid(); if (!uid || uid !== snap.uid) return false;
-    S.me = snap.me; S.data = snap.data;
+    S.me = snap.me; S.data = snap.data; wordStarPosts();
     if (typeof buildDatalists === 'function') buildDatalists();
     pickEvent(); showShell(); renderChrome(); renderView();
     return true;

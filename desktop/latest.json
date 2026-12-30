@@ -1,17 +1,17 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.9.2",
-  "released": "2026-12-30T15:34:41.769Z",
+  "version": "2.10.0",
+  "released": "2026-12-30T15:51:53.699Z",
   "notes": [
-    "Family Wall: every reply now sits under the exact comment it answers and moves one step to the right at every level, with a line joining them like a family tree",
-    "Older replies that start with @name now join the comment they were answering",
-    "Like, Reply, Share and Star are easier to see on every comment and reply, and short conversations open in full",
-    "New versions now show straight away in the browser instead of sometimes keeping the old page"
+    "Stars now say what they are really for: a post, a comment, a family milestone or something else the person did in the portal. No reason is chosen for you any more",
+    "Thanking someone for something outside the portal? Say it in your own words, and the family sees exactly those words",
+    "Earlier stars are all kept. Labels such as \"helpful\" or \"a great storyteller\" are no longer shown where nothing supports them",
+    "The e-mail about a star also says what it is for"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.9.2.exe",
-    "sha256": "3f2d6166a753ebbc50602f88b4b919ade332abc8d90daf095f5260b61ec79fb9",
-    "size": 1175577,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.10.0.exe",
+    "sha256": "91a29e7c0c59a0756f6ab4a952ba495261c589fc12d92503ca390169c75d02bf",
+    "size": 1177098,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },

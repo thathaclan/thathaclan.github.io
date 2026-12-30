@@ -139,6 +139,16 @@ function createDemoApi() {
     db.posts = db.posts || []; if (ref && db.posts.some(p => p.activity_ref === ref)) return;
     db.posts.unshift({ id: uid(), author_id: author, kind: 'activity', activity_ref: ref, audience: 'ALL', body, media_ref: media || null, pinned: false, send_email: false, created_at: now(), edited_at: null });
   }
+  // What a star is for (a short version of star_about in supabase/star-reasons.sql)
+  function demoStarAbout(context, to) {
+    const [k, id] = String(context || '').split(':');
+    if (k === 'goal') return (db.achievements || []).some(a => a.member_id === to && a.code === id) ? 'their family milestone: ' + GOALS[id][1] : null;
+    if (k === 'comment') return (db.comments || []).some(c => c.id === id && c.author_id === to) ? 'their comment on the Family Wall' : null;
+    const p = k === 'post' && (db.posts || []).find(x => x.id === id && x.author_id === to); if (!p) return null;
+    if (p.kind === 'notice') return 'their family notice';
+    if (p.kind === 'achievement') return 'their family milestone: ' + p.body.split('!')[0].split(db.profiles.find(x => x.id === to).full_name + ' ').pop();
+    return p.kind === 'post' && p.body ? 'their post on the Family Wall' : 'what they shared on the Family Wall';
+  }
   function demoConnections() {
     const priv = new Set(db.profiles.filter(p => p.prefs?.private_connections).map(p => p.id)), m = {};
     (db.messages || []).forEach(x => { if (priv.has(x.sender_id) || priv.has(x.recipient_id)) return; const [a, b] = [x.sender_id, x.recipient_id].sort(); const k = a + '|' + b; m[k] = (m[k] || 0) + 1; });
@@ -162,7 +172,7 @@ function createDemoApi() {
       return { member_id: id, points, posts, comments, messages, tributes, media, stars_received, star_givers, rating, stars_sent, close_family: close.size, events };
     });
   }
-  const GOALS = { first_post: ['✍🏾', 'shared their first post on the family wall'], first_message: ['💬', 'sent their first private message'], close_5: ['🤝🏾', 'now has 5 close family members'], close_15: ['🫶🏾', 'now has 15 close family members'], stars_10: ['⭐', 'received 10 stars of appreciation'], stars_50: ['🌟', 'received 50 stars of appreciation'], rated_high: ['🏅', 'is rated 4.5 stars or more by 5 family members'], storyteller: ['📖', 'has shared 10 posts with the family'], photographer: ['📸', 'has added 10 family photos and videos'], remembrancer: ['🕯️', 'has left 10 birthday wishes, candles and memories'], giver: ['🎁', 'has contributed to 3 family events'], appreciator: ['💛', 'has thanked 10 family members with stars'], points_100: ['🌱', 'reached 100 activity points · Growing roots'], points_300: ['🌿', 'reached 300 activity points · Connector'], points_1000: ['🌳', 'reached 1,000 activity points · Family pillar'] };
+  const GOALS = { first_post: ['✍🏾', 'shared their first post on the family wall'], first_message: ['💬', 'sent their first private message'], close_5: ['🤝🏾', 'now has 5 close family members'], close_15: ['🫶🏾', 'now has 15 close family members'], stars_10: ['⭐', 'received 10 stars of appreciation'], stars_50: ['🌟', 'received 50 stars of appreciation'], rated_high: ['🏅', 'is rated 4.5 stars or more by 5 family members'], storyteller: ['📖', 'has shared 10 posts with the family'], photographer: ['📸', 'has added 10 family photos and videos'], remembrancer: ['🕯️', 'has left 10 birthday wishes, candles and memories'], giver: ['🎁', 'has contributed to 3 family events'], appreciator: ['💛', 'has given stars of appreciation 10 times'], points_100: ['🌱', 'reached 100 activity points · Growing roots'], points_300: ['🌿', 'reached 300 activity points · Connector'], points_1000: ['🌳', 'reached 1,000 activity points · Family pillar'] };
   function demoCheck(id, quiet) {
     const s = demoScores().find(x => x.member_id === id); if (!s) return;
     db.achievements = db.achievements || [];
@@ -406,10 +416,11 @@ function createDemoApi() {
       db.stars = db.stars || []; const today = new Date().toISOString().slice(0, 10);
       if (db.stars.some(x => x.giver_id === a.id && x.receiver_id === o.to && x.given_on === today)) fail('You have already appreciated this person today. Try again tomorrow.');
       if (db.stars.filter(x => x.giver_id === a.id && x.given_on === today).length >= 20) fail('You have sent 20 appreciations today. Thank you for your generosity; try again tomorrow.');
-      const row = { id: uid(), giver_id: a.id, receiver_id: o.to, stars: o.stars, reason: o.reason, note: o.note || null, context: o.context || null, created_at: now(), given_on: today };
+      const about = demoStarAbout(o.context, o.to), note = (o.note || '').trim() || null;
+      if (!about && (note || '').length < 3) fail('Please say in a few words what you are thanking them for.');
+      const row = { id: uid(), giver_id: a.id, receiver_id: o.to, stars: o.stars, reason: about ? 'moment' : 'words', note, context: about ? o.context : null, about, created_at: now(), given_on: today };
       db.stars.unshift(row);
-      const why = { helpful: 'helpful', generous: 'generous', kind: 'kind', organiser: 'a great organiser', in_touch: 'someone who keeps in touch', great_post: 'a great storyteller', faithful: 'someone who always contributes', wisdom: 'wise' }[o.reason] || 'kind';
-      demoActivity(a.id, `${'⭐'.repeat(o.stars)} appreciated ${db.profiles.find(p => p.id === o.to)?.full_name} for being ${why}${o.note ? '\n“' + o.note + '”' : ''}`, 'star:' + row.id);
+      demoActivity(a.id, `${'⭐'.repeat(o.stars)} appreciated ${db.profiles.find(p => p.id === o.to)?.full_name}${about ? ' for ' + about : ''}${note ? '\n“' + note + '”' : ''}`, 'star:' + row.id);
       demoCheck(o.to); demoCheck(a.id); save(); return row;
     },
     async deleteStar(id) { const a = approved(); const x = (db.stars || []).find(s => s.id === id); if (!x) return; if (x.giver_id !== a?.id && !hasRank('clan_admin')) fail('Not authorised.'); db.stars = db.stars.filter(s => s.id !== id); save(); },
