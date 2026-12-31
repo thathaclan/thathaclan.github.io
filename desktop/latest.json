@@ -1,16 +1,15 @@
 {
   "app": "Thatha Descendants Ledger",
-  "version": "2.11.1",
-  "released": "2026-12-30T16:27:34.809Z",
+  "version": "2.11.2",
+  "released": "2026-12-31T10:30:22.232Z",
   "notes": [
-    "Profile pictures now show everywhere. Birthdays, the family tree, new people in the tree, search, invitations, house parents and the \"Who is close\" drawing used to show initials for some people who had already added a picture",
-    "If someone has registered but is not linked to their place in the tree yet, their picture still shows there when the name and the house match exactly",
-    "Your own picture in the side menu no longer turns back into initials"
+    "A cleaner app icon on phones: the family's T in solid gold on deep green, centred and easy to see on iPhone and Android",
+    "On Android the new icon arrives by itself, though it can take a few days. On iPhone, remove the app from the Home Screen and add it again from thathaclan.github.io/install"
   ],
   "patch": {
-    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.11.1.exe",
-    "sha256": "4ad3d526cf698b312a5923321468214d05f45e34805bea0f9d9179a3ace220aa",
-    "size": 3685117,
+    "url": "https://thathaclan.github.io/desktop/Thatha-Descendants-Ledger-Update-2.11.2.exe",
+    "sha256": "f1f5e890ac1987904e796690e4331932a2fb1b70e05883e7d988baa4321a6184",
+    "size": 3680983,
     "electron": "33.4.11",
     "minVersion": "2.4.0"
   },

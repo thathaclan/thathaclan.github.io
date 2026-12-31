@@ -195,7 +195,7 @@ function popNotice(n) {
   // A system notification when the app is in the background (desktop app, or a browser tab with permission)
   try {
     if ((document.hidden || !document.hasFocus()) && 'Notification' in window && Notification.permission === 'granted' && prefs().popups !== false) {
-      const sys = new Notification(n.t, { body: n.b || '', icon: 'icon-192.png', tag: n.t });
+      const sys = new Notification(n.t, { body: n.b || '', icon: 'phone-icon-192.png', tag: n.t });
       sys.onclick = () => { window.focus(); n.run?.(); sys.close(); };
     }
   } catch (_) {}
@@ -203,7 +203,7 @@ function popNotice(n) {
 async function enablePopups() {
   if (!('Notification' in window)) return toast('This browser cannot show notifications.', true);
   const p = await Notification.requestPermission();
-  if (p === 'granted') { savePrefs({ popups: true }, 'Notifications are on for this device.'); new Notification('Thatha Descendants', { body: 'You will be notified about new messages, stars and family notices.', icon: 'icon-192.png' }); }
+  if (p === 'granted') { savePrefs({ popups: true }, 'Notifications are on for this device.'); new Notification('Thatha Descendants', { body: 'You will be notified about new messages, stars and family notices.', icon: 'phone-icon-192.png' }); }
   else toast('Notifications were not allowed. You can change this in your browser settings.', true);
   if (S.view === 'settings') renderView();
 }
